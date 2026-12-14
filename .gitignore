@@ -6,3 +6,4 @@ __pycache__/
 .pytest_cache/
 .ruff_cache/
 docs/evidence/**/*.png.tmp
+docs/evidence/M1.10/judge-calls.jsonl
