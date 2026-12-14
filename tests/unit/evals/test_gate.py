@@ -10,7 +10,7 @@ KAPPA = {"answers_request": 0.75, "correct": 0.5, "coherent": 0.2}
 
 def run(passes: list[bool], fp=FP, status="done", run_id="r") -> Run:
     js = {f"i{n}": {k: p for k in ITEMS} for n, p in enumerate(passes)}
-    return Run(run_id, "wildchat-en", 1, fp, status, js)
+    return Run(run_id, "wildchat-en", 1, f"prompt-{run_id}", fp, status, js)
 
 
 BASE = run([True] * 180 + [False] * 20, run_id="base")

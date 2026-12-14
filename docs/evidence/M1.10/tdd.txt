@@ -109,3 +109,11 @@ GREEN labels: 33 passed, 1 skipped in 1.65s
 labels s2: /tmp/claude-1000/-home-user-Downloads-Vertical/cf5a6817-807b-4410-991b-36dd8edb24ec/scratchpad/s2-again.jsonl: 300 rows, 300 excluded ; rerun identical: NO
 real-data overlap test: 2 passed in 0.02s
 s2 human pass rates {'answers_request': 0.717, 'correct': 0.763, 'coherent': 0.933} prompts shared with s1: 80
+GREEN round 2 2026-12-14T21:10:08Z: 37 passed in 3.76s
+mutations on the gate harness (integration test written before run_gate):
+KILLED baseline reuse | 1 failed, 2 passed in 1.92s
+KILLED fail closed before spending | 1 failed, 2 passed in 1.93s
+KILLED blocked run status | 1 failed, 2 passed in 1.92s
+KILLED exit 3 on a swapped judge | 1 failed, 2 passed in 1.62s
+KILLED interfaces 13 keys | 1 failed, 2 passed in 1.73s
+KILLED reuse needs status done (unit of find_baseline) | 1 failed, 1 passed in 1.77s

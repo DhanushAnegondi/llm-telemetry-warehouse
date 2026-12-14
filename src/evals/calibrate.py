@@ -22,6 +22,7 @@ MIN_KAPPA = 0.7
 PREVALENCE = (0.10, 0.90)  # outside: kappa is unstable, flagged before the run
 N_RESAMPLES = 9999
 N_PAIRS = 100
+RAW = {"answers_request": "helpfulness", "correct": "correctness", "coherent": "coherence"}
 
 
 def _mean(xs) -> float:
@@ -36,6 +37,14 @@ def position_stats(pairs: list[tuple[str, str]]) -> tuple[float, float]:
     consistency = sum(a != b for a, b in pairs) / len(pairs)
     first_win = sum((a == "A") + (b == "A") for a, b in pairs) / (2 * len(pairs))
     return consistency, first_win
+
+
+def by_score(scores: list[int], judge_: list[bool]) -> dict[str, list[int]]:
+    """Judge passes and count per human 0-4 score: where the disagreements sit."""
+    return {
+        str(h): [sum(j for s, j in zip(scores, judge_, strict=True) if s == h), scores.count(h)]
+        for h in range(5)
+    }
 
 
 def tertiles(keys: list) -> list[str]:
@@ -72,7 +81,7 @@ def draw_labels(rows: list[dict], exclude: set[str], n: int, seed: str) -> list[
     return [label_row(r) for r in stratified_sample(fresh, n, seed)]
 
 
-def _run_all(fn, args: list, workers: int) -> list:
+def run_all(fn, args: list, workers: int) -> list:
     """Map fn over args on a pool. A budget or fingerprint stop cancels the rest and raises;
     any other failure of one call is kept as that call's result."""
     with ThreadPoolExecutor(max_workers=workers) as pool:
@@ -134,7 +143,7 @@ def calibrate(
         return first, second
 
     human_rate = {k: _mean([r[k] for r in labels]) for k in ITEMS}
-    results = _run_all(one, [(r,) for r in labels], workers)
+    results = run_all(one, [(r,) for r in labels], workers)
     ok, failed = [], []
     for r, j in zip(labels, results, strict=True):
         if isinstance(j, Exception):
@@ -170,14 +179,13 @@ def calibrate(
             "length_bias": length_bias(t, jl, hl),
             "length_bias_ci": [lb_lo, lb_hi],
             "passed": kap >= MIN_KAPPA,
+            "judge_pass_by_human_score": by_score([r[RAW[k]] for r, _ in ok], jl),
         }
 
     position = None  # the pairwise prompt is not part of the fingerprint: measured once
     if pair_rows:
         pairs = pick_pairs(pair_rows, N_PAIRS, seed)
-        verdicts = [
-            v for v in _run_all(both_orders, pairs, workers) if not isinstance(v, Exception)
-        ]
+        verdicts = [v for v in run_all(both_orders, pairs, workers) if not isinstance(v, Exception)]
         pair_failed = N_PAIRS - len(verdicts)
         if not verdicts:
             raise RuntimeError("every pairwise judge call failed")
@@ -284,6 +292,11 @@ def section(r: dict) -> str:
             f" | {v['judge_pass_rate']:.3f} | {v['human_pass_rate']:.3f} | {v['low_prevalence']}"
             f" | {v['passed']} |"
         )
+    lines += ["", "Judge passes / items per human score 0-4 (a pass means a human score >= 3):", ""]
+    for k, v in r["items"].items():
+        b = v.get("judge_pass_by_human_score")
+        cells = ", ".join(f"{h}: {p}/{n}" for h, (p, n) in b.items()) if b else "not recorded"
+        lines.append(f"- {k}: {cells}")
     lines += ["", "2x2 tables (judge / human):", ""]
     for k, v in r["items"].items():
         t = v["table"]

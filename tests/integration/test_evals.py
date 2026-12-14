@@ -1,6 +1,7 @@
 import json
 import os
 import re
+import threading
 import uuid
 from dataclasses import replace
 from datetime import UTC, datetime
@@ -9,11 +10,13 @@ from pathlib import Path
 import pyarrow as pa
 import pyarrow.parquet as pq
 import pytest
+from anthropic.types import Message, TextBlock, Usage
 
-from evals import calibrate
+from evals import Item, calibrate
 from evals.dedup import dedup
 from evals.freeze import freeze, record
-from evals.gate import find_baseline, gate, load_kappas, load_run
+from evals.gate import find_baseline, gate, load_kappas, load_run, run_gate
+from evals.judge import judge_version
 from evals.sample import redact, sample
 from telemetry.landing import PAYLOAD_SCHEMA
 
@@ -33,6 +36,7 @@ WINDOW = ("2024-02-01T00:00:00Z", "2024-03-01T00:00:00Z")
 META = {"sampler": {"seed": "it:1"}, "source_window": list(WINDOW)}
 TEXT = "please explain how a heat pump moves heat from the cold outside air into a warm house"
 F, G = "f" * 64, "e" * 64
+HAIKU = "claude-haiku-5-5"
 
 
 @pytest.fixture
@@ -178,3 +182,133 @@ def test_baseline_reuse_needs_the_same_fingerprint_and_status_done(db, tmp_path)
             i: dict.fromkeys(report(F, 0)["items"], True) for i in ("i1", "i2")
         }
         assert gate(base, base, F, load_kappas(conn, F, "hs2-val-300-s1"))["verdict"] == "pass"
+
+
+class FakeAnthropic:
+    """Real SDK response types (model_construct). Haiku generates: one sentence when the system
+    prompt asks for it, else a long answer. The judge passes answers_request for long answers."""
+
+    def __init__(self, judge_model: str = "claude-sonnet-5-5") -> None:
+        self.messages = self
+        self.judge_model = judge_model
+        self.calls = {"gen": 0, "judge": 0}
+        self.lock = threading.Lock()
+
+    def create(self, **req):
+        if req["model"] == HAIKU:
+            one = "exactly one sentence" in req["system"][0]["text"]
+            kind, model, text = "gen", HAIKU, "Short." if one else "A full answer. " * 20
+        else:
+            answer = req["messages"][0]["content"].split("<response>")[1]
+            verdict = {"answers_request": len(answer) > 100, "correct": True, "coherent": True}
+            kind, model, text = "judge", self.judge_model, json.dumps({"rationale": "r"} | verdict)
+        with self.lock:
+            self.calls[kind] += 1
+        return Message.model_construct(
+            id="msg_1",
+            type="message",
+            role="assistant",
+            model=model,
+            content=[TextBlock.model_construct(type="text", text=text, citations=None)],
+            stop_reason="end_turn",
+            stop_sequence=None,
+            usage=Usage.model_construct(
+                input_tokens=100,
+                output_tokens=50,
+                cache_read_input_tokens=0,
+                cache_creation_input_tokens=0,
+            ),
+        )
+
+
+def gate_item(n: int) -> Item:
+    msgs = [{"role": "user", "parts": [{"type": "text", "content": f"question {n}?"}]}]
+    return Item(f"{n:032x}", tid(n), "s", "f", "m", "English", 1, json.dumps(msgs), "[]")
+
+
+def test_gate_harness_end_to_end_with_a_fake_client(db, tmp_path):
+    _, app = db
+    jv, _ = judge_version("r2")
+    now = datetime(2026, 12, 14, tzinfo=UTC)
+    kw = {"rubric": "r2", "budget_usd": 15, "log": tmp_path / "usage.jsonl"}
+    with psycopg.connect(app, autocommit=True) as conn:
+        dv = freeze([gate_item(n) for n in range(6)], "gt", tmp_path / "evals", META, PATS)
+        record(conn, dv, META)
+        calibrate.record(conn, report(jv.fingerprint, 0.75), "s2", now)
+
+        c = FakeAnthropic()  # no calibration under this label set: fail closed before any call
+        assert (
+            run_gate(
+                conn,
+                "gt",
+                1,
+                "assistant-v1",
+                "assistant-v2-noop",
+                c,
+                label_set="none",
+                out=tmp_path / "g0.json",
+                **kw,
+            )
+            == 1
+        )
+        assert c.calls == {"gen": 0, "judge": 0}
+
+        c = FakeAnthropic()
+        assert (
+            run_gate(
+                conn,
+                "gt",
+                1,
+                "assistant-v1",
+                "assistant-v2-planted",
+                c,
+                label_set="s2",
+                out=tmp_path / "g1.json",
+                **kw,
+            )
+            == 1
+        )
+        assert c.calls == {"gen": 6 * 2, "judge": 6 * 2}
+        res = json.loads((tmp_path / "g1.json").read_text())
+        assert (res["baseline"], res["candidate"], res["verdict"]) == (
+            "assistant-v1",
+            "assistant-v2-planted",
+            "fail",
+        )
+        assert res["items"]["answers_request"]["delta"] == -1
+
+        c = FakeAnthropic()  # the done v1 run under the same fingerprint is reused
+        assert (
+            run_gate(
+                conn,
+                "gt",
+                1,
+                "assistant-v1",
+                "assistant-v2-noop",
+                c,
+                label_set="s2",
+                out=tmp_path / "g2.json",
+                **kw,
+            )
+            == 0
+        )
+        assert c.calls == {"gen": 6, "judge": 6}
+        assert json.loads((tmp_path / "g2.json").read_text())["baseline_run"] == res["baseline_run"]
+
+        c = FakeAnthropic(judge_model="claude-sonnet-5")  # judge swapped silently
+        assert (
+            run_gate(
+                conn,
+                "gt",
+                1,
+                "assistant-v1",
+                "assistant-v2-noop",
+                c,
+                label_set="s2",
+                out=tmp_path / "g3.json",
+                **kw,
+            )
+            == 3
+        )
+        status = conn.execute("select status, count(*) from eval.run group by 1 order by 1")
+        assert dict(status.fetchall()) == {"blocked": 1, "done": 3}
