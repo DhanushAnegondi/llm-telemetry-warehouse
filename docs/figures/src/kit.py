@@ -25,9 +25,10 @@ def text(x, y, s, size=15, weight=400, fill=INK, anchor="start", mono=False, hal
         if halo
         else ""
     )
+    lig = ' style="font-variant-ligatures:none"' if mono else ""
     return (
         f'<text x="{x}" y="{y}" font-family="{fam}" font-size="{size}" font-weight="{weight}" '
-        f'fill="{fill}" text-anchor="{anchor}"{h}>{esc(s)}</text>'
+        f'fill="{fill}" text-anchor="{anchor}"{lig}{h}>{esc(s)}</text>'
     )
 
 

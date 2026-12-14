@@ -40,8 +40,8 @@ def span_journey():
             y1,
             "amber",
             "Watermark",
-            ["W = max(wm_end_ns) of landed files,", "end clamped to landed_at + 300 s."],
-            ["never now() in a value"],
+            ["W = max(wm_end_ns), per source,", "end clamped to landed_at + 300 s."],
+            ["no now() in watermarks"],
         ),
         (
             xs[2],
@@ -61,7 +61,7 @@ def span_journey():
             "green",
             "Point-in-time price",
             ["Price row valid at call start, largest", "min_prompt_tokens <= input tokens."],
-            ["1200 in x 1.50 + 414 out x 2.00", "= $0.002628  (0613 rates)"],
+            ["(1200 x $1.50 + 414 x $2.00) / 1M", "= $0.002628 (gpt-3.5-turbo-0613)"],
         ),
         (
             xs[0],
@@ -96,12 +96,11 @@ def late_span():
     def x(m, s=0):  # minutes and seconds after 13:58
         return round(T0 + (m + s / 60) * PX)
 
+    sub = "Live trace; the root span lands after the trace closed. Times are examples. "
     b = [
-        heading(
-            "Trace close and late-span restatement",
-            "Live trace; the root span lands after the trace closed. Times are examples.",
-        )
+        heading("Trace close and late-span restatement", sub + "Boxes start when they land or run.")
     ]
+    amber = FAM["amber"][1]
     b.append(f'<line x1="{T0}" y1="128" x2="{x(10)}" y2="128" stroke="{MUTED}" stroke-width="2"/>')
     for i in range(11):
         hh, mm = (13, 58 + i) if 58 + i < 60 else (14, 58 + i - 60)
@@ -113,72 +112,60 @@ def late_span():
         f'<line x1="{x(2)}" y1="140" x2="{x(2)}" y2="500" stroke="{MUTED}" stroke-dasharray="3 5"/>'
     )
     b.append(text(x(2), 160, "hour 13 | hour 14", 14, 600, MUTED, "middle", mono=True, halo=True))
-    # lane 1: spans
     for lab, y in (("Spans", 252), ("Files", 372), ("Modeler", 462)):
         b.append(text(40, y, lab, 16, 700, INK))
     bars = [
-        ("invoke_agent  root, lands late", x(1, 50), x(3, 12), 200, "rose", True),
+        ("invoke_agent (root, lands late)", x(1, 50), x(3, 12), 200, "rose", True),
         ("chat 1", x(2, 1), x(2, 30), 246, "blue", False),
         ("chat 2", x(2, 35), x(3, 10), 292, "blue", False),
     ]
     for t, x0, x1, y, fam, dashed in bars:
         b.append(rect(x0, y - 16, x1 - x0, 32, fam, dashed).replace('rx="12"', 'rx="6"'))
         b.append(text(x1 + 10, y + 5, t, 15, 500))
+    le, cx = x(3, 10), x(6, 10)
     b.append(
-        f'<line x1="{x(3, 10)}" y1="140" x2="{x(3, 10)}" y2="500" stroke="{FAM["amber"][1]}" '
-        'stroke-dasharray="3 5"/>'
+        f'<line x1="{le}" y1="140" x2="{le}" y2="500" stroke="{amber}" stroke-dasharray="3 5"/>'
     )
-    b.append(text(x(3, 10) + 8, 160, "last_end", 14, 600, MUTED, "start", mono=True, halo=True))
-    cx = x(6, 10)
-    b.append(
-        f'<line x1="{cx}" y1="140" x2="{cx}" y2="500" stroke="{FAM["amber"][1]}" stroke-width="3"/>'
-    )
-    b.append(path([(x(3, 10) + 4, 172), (cx - 4, 172)], color=FAM["amber"][1]))
+    b.append(text(le + 8, 160, "last_end", 14, 600, MUTED, "start", mono=True, halo=True))
+    b.append(f'<line x1="{cx}" y1="140" x2="{cx}" y2="500" stroke="{amber}" stroke-width="3"/>')
+    b.append(path([(le + 4, 172), (cx - 4, 172)], color=amber))
     b.append(text(cx + 10, 177, "close: W >= last_end + 3 min", 14, 600, INK, mono=True))
-    # lane 2: landed files
-    fa, fb = x(3, 40), x(8)
-    b.append(rect(fa - 95, 340, 190, 40, "green").replace('rx="12"', 'rx="8"'))
-    b.append(text(fa, 366, "file A: chat 1, chat 2", 15, 600, INK, "middle"))
-    b.append(rect(fb - 75, 340, 150, 40, "rose", True).replace('rx="12"', 'rx="8"'))
-    b.append(text(fb, 366, "file B: root", 15, 600, INK, "middle"))
-    # lane 3: modeler passes
-    p1, p2 = x(6, 50), x(9, 10)
-    b.append(rect(p1 - 90, 440, 180, 44, "amber").replace('rx="12"', 'rx="8"'))
-    b.append(text(p1, 468, "close: revision 1", 15, 600, INK, "middle"))
-    b.append(rect(p2 - 95, 440, 190, 44, "lilac").replace('rx="12"', 'rx="8"'))
-    b.append(text(p2, 468, "restate: revision 2", 15, 600, INK, "middle"))
-    b.append(path([(fa, 380), (fa, 410), (p1 - 40, 410), (p1 - 40, 438)]))
-    b.append(path([(fb, 380), (fb, 410), (p2 + 40, 410), (p2 + 40, 438)]))
-    b.append(path([(p1 + 90, 462), (p2 - 95, 462)]))
-    # results
+    box = lambda x0, y0, w, fam, dashed, s: (  # noqa: E731
+        rect(x0, y0, w, 40, fam, dashed).replace('rx="12"', 'rx="8"')
+        + text(x0 + w // 2, y0 + 26, s, 15, 600, INK, "middle")
+    )
+    fa, fb, p1, p2 = x(3, 15), x(8), cx + 10, x(8, 40)
+    b.append(box(fa, 340, 190, "green", False, "file A: chat 1, chat 2"))
+    b.append(box(fb, 340, 150, "rose", True, "file B: root"))
+    b.append(box(p1, 440, 180, "amber", False, "close: revision 1"))
+    b.append(box(p2, 440, 190, "lilac", False, "restate: revision 2"))
+    b.append(path([(fa + 95, 380), (fa + 95, 410), (p1 + 90, 410), (p1 + 90, 438)]))
+    b.append(path([(fb + 75, 380), (fb + 75, 410), (p2 + 95, 410), (p2 + 95, 438)]))
+    b.append(path([(p1 + 180, 462), (p2, 462)]))
     b.append(
         card(
             40,
             530,
-            520,
+            490,
             130,
             "amber",
             "mart.trace, revision 1",
             ["No root yet: hour 14, start 14:00:01.", "orphan_spans 2, n_calls 2."],
-            [],
-            None,
         )
     )
     b.append(
         card(
-            640,
+            670,
             530,
-            520,
+            490,
             130,
             "lilac",
             "mart.trace, revision 2",
             ["Root found: hour 13, start 13:59:50.", "orphan_spans 0; hours 14 and 13 rebuilt."],
-            [],
-            None,
         )
     )
-    b.append(path([(560, 595), (640, 595)]))
-    b.append(text(600, 580, "late span", 14, 600, MUTED, "middle", mono=True, halo=True))
+    b.append(path([(530, 595), (670, 595)]))
+    b.append(text(600, 584, "late span", 14, 600, MUTED, "middle", mono=True, halo=True))
     return svg(
         1200,
         690,
@@ -189,12 +176,8 @@ def late_span():
 
 
 def exactly_once():
-    b = [
-        heading(
-            "Exactly-once landing",
-            "Offsets in the file name, a fenced ledger commit, then the ack. One lander instance.",
-        )
-    ]
+    sub = "Offsets in the file name, a fenced ledger commit, then the ack. One lander instance."
+    b = [heading("Exactly-once landing", sub)]
     xs, w, y, h = (40, 330, 620, 910), 250, 100, 230
     top = [
         (
@@ -230,12 +213,11 @@ def exactly_once():
         b.append(card(xs[i], y, w, h, fam, t, ln, mo, num=i + 1))
         if i:
             b.append(path([(xs[i - 1] + w, y + 115), (xs[i], y + 115)]))
-    marks = [("D", xs[0] + w // 2), ("A", xs[1] + w // 2), ("B", xs[2] + 40), ("C", xs[3] + 40)]
-    for letter, mx in marks:
-        b.append(badge(mx, y + h, letter, "rose"))
+    for letter, xx in zip("ABCD", xs, strict=True):
+        b.append(badge(xx + w // 2, y + h, letter, "rose"))
     crash = [
         (
-            "D",
+            "A",
             "Two instances",
             [
                 "Session advisory lock: the",
@@ -245,7 +227,7 @@ def exactly_once():
             ["no double landing"],
         ),
         (
-            "A",
+            "B",
             "Crash mid-write",
             [
                 "Left: a .tmp file.",
@@ -255,17 +237,17 @@ def exactly_once():
             ["no loss"],
         ),
         (
-            "B",
+            "C",
             "Crash pre-commit",
             [
                 "Files are not in the manifest;",
                 "readers use the manifest only.",
                 "Offsets read again, new files.",
             ],
-            ["no loss, no double", "(trace_id, span_id) dedup"],
+            ["no loss, no double"],
         ),
         (
-            "C",
+            "D",
             "Crash pre-ack",
             [
                 "Committed, not acked. The",
@@ -287,12 +269,8 @@ def exactly_once():
 
 
 def eval_loop():
-    b = [
-        heading(
-            "The eval loop",
-            "From sampled traces to a gate verdict. Rule D-010 decides pass or fail.",
-        )
-    ]
+    sub = "Two tracks meet at the gate: the frozen dataset and the calibrated judge."
+    b = [heading("The eval loop", sub)]
     xs, w, y1, h1 = (40, 330, 620, 910), 250, 100, 215
     row1 = [
         (
@@ -328,15 +306,15 @@ def eval_loop():
         b.append(card(xs[i], y1, w, h1, fam, t, ln, mo, num=i + 1))
         if i:
             b.append(path([(xs[i - 1] + w, y1 + 108), (xs[i], y1 + 108)]))
-    y2, h2 = 370, 270
+    y2, h2 = 380, 270
     b.append(
         card(
-            910,
+            40,
             y2,
             w,
             h2,
             "amber",
-            "Judge",
+            "Judge F",
             ["Claude Sonnet 5.5 scores each", "response on 3 binary items."],
             ["F = sha256(model id,", "  prompt, rubric, params)", "model mismatch: exit 3"],
             num=5,
@@ -344,7 +322,7 @@ def eval_loop():
     )
     b.append(
         card(
-            620,
+            330,
             y2,
             w,
             h2,
@@ -355,17 +333,18 @@ def eval_loop():
             num=6,
         )
     )
+    gx, gw = 620, 540
     b.append(
         card(
-            40,
+            gx,
             y2,
-            540,
+            gw,
             h2,
             "peach",
             "Gate, rule D-010",
             [
                 "Dataset V runs with prompt v1 and v2, both",
-                "judged by one fingerprint F. Gated items:",
+                "judged by fingerprint F. Gated items:",
                 "kappa >= 0.7 under F. Per item: delta =",
                 "pass(v2) - pass(v1), paired bootstrap, 2,000",
                 "resamples, 95% CI.",
@@ -374,7 +353,7 @@ def eval_loop():
             num=7,
         )
     )
-    rx = 62
+    rx = gx + 22
     b.append(rect(rx, y2 + 192, 496, 64, "grey").replace('fill="#F1F2F4"', f'fill="{WHITE}"'))
     b.append(
         text(rx + 16, y2 + 218, "fail if a gated item has ci_high < 0", 15, 600, INK, mono=True)
@@ -383,10 +362,15 @@ def eval_loop():
         text(rx + 16, y2 + 242, "and delta <= -0.03, or no item is gated", 15, 600, INK, mono=True)
     )
     b.append(path([(910 + w // 2, y1 + h1), (910 + w // 2, y2)]))
-    b.append(path([(910, y2 + h2 // 2), (620 + w, y2 + h2 // 2)]))
-    b.append(path([(620, y2 + h2 // 2), (580, y2 + h2 // 2)]))
+    b.append(text(1045, 352, "dataset V", 14, 600, MUTED, mono=True, halo=True))
+    b.append(path([(40 + w, y2 + h2 // 2), (330, y2 + h2 // 2)]))
+    b.append(path([(330 + w, y2 + h2 // 2), (gx, y2 + h2 // 2)]))
     return svg(
-        1200, 680, "The eval loop", "Seven steps from sample to gate rule D-010.", "".join(b)
+        1200,
+        680,
+        "The eval loop",
+        "Dataset track and calibrated-judge track meet at gate rule D-010.",
+        "".join(b),
     )
 
 
@@ -398,28 +382,29 @@ def reconcile():
         )
     ]
     A, Bn = 130, 390  # lane centre lines
+
+    def tile(x0, y0, w, fam, t, sub, tsz=18):
+        cx = x0 + w // 2
+        return (
+            rect(x0, y0, w, 90, fam)
+            + text(cx, y0 + 40, t, tsz, 700, INK, "middle")
+            + text(cx, y0 + 66, sub, 14, 400, MUTED, "middle")
+        )
+
     b.append(
         rect(40, 210, 170, 100, "green")
         + text(125, 252, "Span files", 18, 700, INK, "middle")
         + text(125, 278, "Parquet lake", 15, 400, MUTED, "middle")
     )
-    b.append(text(290, 66, "Hourly path", 16, 700, MUTED))
-    b.append(text(290, 342, "Daily path", 16, 700, MUTED))
     b.append(
-        rect(290, 85, 190, 90, "amber")
-        + text(385, 124, "modeler", 18, 700, INK, "middle")
-        + text(385, 150, "pass every 30 s", 15, 400, MUTED, "middle")
+        text(290, 66, "Hourly path", 16, 700, MUTED) + text(290, 326, "Daily path", 16, 700, MUTED)
     )
-    b.append(
-        rect(290, 345, 190, 90, "amber")
-        + text(385, 384, "Spark daily", 18, 700, INK, "middle")
-        + text(385, 410, "per day, per trace", 15, 400, MUTED, "middle")
-    )
+    b.append(tile(290, 85, 190, "amber", "modeler", "pass every 30 s"))
+    b.append(tile(290, 345, 190, "amber", "Spark daily", "per day, per trace"))
     b.append(path([(210, 240), (250, 240), (250, A), (290, A)]))
     b.append(path([(210, 280), (270, 280), (270, Bn), (290, Bn)]))
-    b.append(rect(560, 60, 200, 400, "peach", sw=3))
-    b.append(text(660, 200, "telemetry.trace", 17, 700, INK, "middle", mono=True))
-    b.append(text(660, 226, ".build", 17, 700, INK, "middle", mono=True))
+    b.append(rect(540, 60, 230, 400, "peach", sw=3))
+    b.append(text(655, 200, "telemetry.trace.build", 16, 700, INK, "middle", mono=True))
     for i, ln in enumerate(
         [
             "pure function:",
@@ -429,37 +414,21 @@ def reconcile():
             "point-in-time price",
         ]
     ):
-        b.append(text(660, 262 + i * 24, ln, 15, 400, INK, "middle"))
-    b.append(path([(480, A), (560, A)]) + path([(760, A), (780, A)]))
-    b.append(path([(480, Bn), (560, Bn)]))
-    b.append(
-        rect(780, 85, 140, 90, "lilac")
-        + text(850, 124, "mart.trace", 16, 700, INK, "middle")
-        + text(850, 150, "closed traces", 14, 400, MUTED, "middle")
-    )
-    b.append(
-        rect(960, 85, 200, 90, "lilac")
-        + text(1060, 124, "mart.cost_hourly", 16, 700, INK, "middle")
-        + text(1060, 150, "touched hours rebuilt", 14, 400, MUTED, "middle")
-    )
-    b.append(path([(920, A), (960, A)]))
-    b.append(path([(760, Bn), (780, Bn)]))
-    b.append(
-        rect(780, 345, 140, 90, "green")
-        + text(850, 384, "Gold", 16, 700, INK, "middle")
-        + text(850, 410, "llm_calls", 14, 400, MUTED, "middle")
-    )
-    b.append(
-        rect(960, 345, 200, 90, "lilac")
-        + text(1060, 384, "mart.cost_daily", 16, 700, INK, "middle")
-        + text(1060, 410, "via load-daily", 14, 400, MUTED, "middle")
-    )
-    b.append(path([(920, Bn), (960, Bn)]))
-    b.append(rect(960, 211, 200, 98, "rose", sw=3))
-    b.append(text(1060, 244, "Parity check", 17, 700, INK, "middle"))
-    b.append(text(1060, 268, "hourly_vs_daily", 14, 500, MUTED, "middle", mono=True))
-    b.append(text(1060, 290, "24 hourly rows = 1 daily row", 14, 400, INK, "middle"))
-    b.append(path([(1060, 175), (1060, 209)]) + path([(1060, 345), (1060, 311)]))
+        b.append(text(655, 240 + i * 24, ln, 15, 400, INK, "middle"))
+    b.append(path([(480, A), (540, A)]) + path([(770, A), (820, A)]) + path([(480, Bn), (540, Bn)]))
+    b.append(tile(820, 85, 130, "lilac", "mart.trace", "closed traces", 16))
+    b.append(tile(990, 85, 170, "lilac", "mart.cost_hourly", "touched hours rebuilt", 16))
+    b.append(path([(950, A), (990, A)]))
+    b.append(path([(770, Bn), (820, Bn)]))
+    b.append(tile(820, 345, 130, "green", "Gold", "llm_calls", 16))
+    b.append(tile(990, 345, 170, "lilac", "mart.cost_daily", "via load-daily", 16))
+    b.append(path([(950, Bn), (990, Bn)]))
+    b.append(rect(990, 211, 170, 98, "rose", sw=3))
+    b.append(text(1075, 242, "Parity check", 17, 700, INK, "middle"))
+    b.append(text(1075, 264, "hourly_vs_daily", 14, 500, MUTED, "middle", mono=True))
+    b.append(text(1075, 286, "sum of hourly rows", 14, 400, INK, "middle"))
+    b.append(text(1075, 303, "= the daily row", 14, 400, INK, "middle"))
+    b.append(path([(1075, 175), (1075, 209)]) + path([(1075, 345), (1075, 311)]))
     b.append(
         text(
             40,
