@@ -13,24 +13,27 @@ from datetime import UTC, datetime
 from decimal import Decimal
 from pathlib import Path
 
+import anthropic
 from opentelemetry.trace import SpanKind
 
 import genai
+from telemetry.cost import Price, Usage, call_cost, pick_price
 
 MODEL = "claude-haiku-5-5"
 MAX_TOKENS = 1024
 MAX_CALLS = 4  # model calls per answer (llm-engineering rule 8 allows 6)
 AGENT = "ltw-assistant"
 
-# USD per MTok, prompts up to 100K tokens (docs/sources/claude-api.md cl-4).
-# 5-minute cache only (A-8).
-PRICE = {
-    "input": Decimal("0.10"),
-    "write": Decimal("0.125"),
-    "read": Decimal("0.01"),
-    "output": Decimal("0.50"),
-}
-MTOK = Decimal(1_000_000)
+# USD per MTok, the two Haiku 5.5 tiers by prompt length (docs/sources/claude-api.md cl-4,
+# docs/interfaces.md price table). 5-minute cache only (A-8). The math is telemetry.cost.
+PROVIDER = "anthropic"
+CHEAP_TIER_MAX_TOKENS = 100_000
+PRICES = (
+    Price(1, PROVIDER, MODEL, 0, 0, None, Decimal("0.10"), Decimal("0.50"),
+          Decimal("0.01"), Decimal("0.125")),
+    Price(2, PROVIDER, MODEL, CHEAP_TIER_MAX_TOKENS + 1, 0, None, Decimal("0.50"),
+          Decimal("2.50"), Decimal("0.05"), Decimal("0.625")),
+)  # fmt: skip
 
 TOOL = {
     "name": "check_refund",
@@ -54,9 +57,6 @@ class Stopped(Exception):
     """The model did not finish an answer (truncated, refused or out of steps)."""
 
 
-class StepLimit(Stopped): ...
-
-
 class BudgetExceeded(Exception): ...
 
 
@@ -68,7 +68,7 @@ class AgentResult:
 
 
 class Budget:
-    def __init__(self, limit_usd):
+    def __init__(self, limit_usd: float | str):
         self.limit = Decimal(str(limit_usd))
         self.spent = Decimal(0)
 
@@ -82,23 +82,24 @@ class Budget:
 
 def cost_usd(usage: dict) -> Decimal:
     """Price one logged usage block. input_tokens excludes cache tokens (cl-1)."""
-    inp = usage.get("input_tokens") or 0
-    write = usage.get("cache_creation_input_tokens") or 0
     read = usage.get("cache_read_input_tokens") or 0
-    if inp + write + read > 100_000:
-        raise ValueError("prompt over 100K tokens: the other Haiku 5.5 price tier is not loaded")
-    total = (
-        inp * PRICE["input"]
-        + write * PRICE["write"]
-        + read * PRICE["read"]
-        + (usage.get("output_tokens") or 0) * PRICE["output"]
-    )
-    return total / MTOK
+    write = usage.get("cache_creation_input_tokens") or 0
+    total_in = (usage.get("input_tokens") or 0) + read + write
+    priced = Usage(total_in, usage.get("output_tokens") or 0, read, write)
+    return call_cost(priced, pick_price(PRICES, PROVIDER, MODEL, 0, total_in))
 
 
-def reserve_usd(chars: int, max_tokens: int) -> Decimal:
-    """Worst case for the next call: every 2 characters count as an uncached write token."""
-    return (Decimal(chars) / 2 * PRICE["write"] + max_tokens * PRICE["output"]) / MTOK
+def reserve_usd(request_bytes: int, max_tokens: int) -> Decimal:
+    """Upper bound of the next call's cost, in the cheap price tier.
+
+    A token covers at least one byte of the request, so tokens <= bytes; pricing every byte
+    as an uncached write (the dearest input rate) and every output token at max_tokens
+    cannot undershoot. A request whose bound passes the tier limit is refused, not repriced.
+    """
+    if request_bytes > CHEAP_TIER_MAX_TOKENS:
+        raise Stopped(f"request of {request_bytes} bytes may pass {CHEAP_TIER_MAX_TOKENS} tokens")
+    worst = Usage(request_bytes, max_tokens, cache_write=request_bytes)
+    return call_cost(worst, PRICES[0])
 
 
 def check_refund(days_since_delivery: int, item_state: str) -> dict:
@@ -158,10 +159,17 @@ def _run_tool(producer: genai.Producer, block) -> dict:
     return {"type": "tool_result", "tool_use_id": block.id, "content": out, "is_error": err}
 
 
-def _call(producer, client, req, log, budget, attrs) -> tuple:
-    chars = len(json.dumps(req, default=lambda b: b.model_dump(mode="json")))
+def _call(
+    producer: genai.Producer,
+    client: anthropic.Anthropic,
+    req: dict,
+    log: Path,
+    budget: Budget | None,
+    attrs: dict,
+) -> tuple:
     if budget:
-        budget.check(reserve_usd(chars, MAX_TOKENS))
+        body = json.dumps(req, default=lambda b: b.model_dump(mode="json"), ensure_ascii=False)
+        budget.check(reserve_usd(len(body.encode()), MAX_TOKENS))
     started = datetime.now(UTC).isoformat()
     with genai.chat_span(producer, MODEL, "anthropic") as span:
         for k, v in attrs.items():
@@ -182,9 +190,7 @@ def _call(producer, client, req, log, budget, attrs) -> tuple:
         log.parent.mkdir(parents=True, exist_ok=True)
         with log.open("a", encoding="utf-8") as f:
             f.write(json.dumps(line) + "\n")
-        if budget:
-            budget.add(usage)
-        # only now the span: the log line above is the provider-truth side of reconciliation
+        # the span gets everything the response carries before any step that can raise
         genai.record_usage(
             span,
             resp.usage.input_tokens,
@@ -201,11 +207,20 @@ def _call(producer, client, req, log, budget, attrs) -> tuple:
             [_message("assistant", resp.content)],
             [{"type": "text", "content": req["system"][0]["text"]}],
         )
+        if budget:
+            budget.add(usage)
     return resp, cost_usd(usage)
 
 
 def answer(
-    prompt, prompt_version, client, log, budget=None, *, producer: genai.Producer
+    prompt: str,
+    prompt_version: str,
+    client: anthropic.Anthropic,
+    log: Path,
+    budget: Budget | None = None,
+    *,
+    producer: genai.Producer,
+    propagate: bool = True,
 ) -> AgentResult:
     system = [
         {
@@ -249,8 +264,11 @@ def answer(
             if resp.stop_reason != "tool_use":
                 raise Stopped(f"stop_reason {resp.stop_reason}")
             if n == MAX_CALLS:
-                raise StepLimit(f"still asking for tools after {MAX_CALLS} calls")
+                raise Stopped(f"still asking for tools after {MAX_CALLS} calls")
             uses = [b for b in resp.content if b.type == "tool_use"]
-            futures = [genai.submit_in_context(pool, _run_tool, producer, b) for b in uses]
+            futures = [
+                genai.submit_in_context(pool, _run_tool, producer, b, propagate=propagate)
+                for b in uses
+            ]
             messages.append({"role": "assistant", "content": resp.content})
             messages.append({"role": "user", "content": [f.result() for f in futures]})

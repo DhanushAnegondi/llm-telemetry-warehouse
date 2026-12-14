@@ -29,10 +29,13 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     # OTLPSpanExporter reads OTEL_EXPORTER_OTLP_ENDPOINT (interfaces 15), default localhost:4318
     producer = genai.setup("traffic", OTLPSpanExporter(), id_source=ID_SOURCE, replay_run=args.run)
-    selected = turns(args.month, args.root)
-    if args.day:
-        selected = (t for t in selected if t.event_time.date() == args.day)
-    stats = replay(selected, args.speed, producer)
+    try:
+        selected = turns(args.month, args.root)
+        if args.day:
+            selected = (t for t in selected if t.event_time.date() == args.day)
+        stats = replay(selected, args.speed, producer)
+    finally:
+        genai.shutdown(producer)
     print(
         f"run={args.run} turns_sent={stats.sent} spans_dropped={stats.spans_dropped} "
         f"export_failures={stats.export_failures}"
