@@ -317,7 +317,7 @@ Calibration report row = `eval.calibration` columns. Gate result (`docs/evidence
 | `spark-submit spark/daily.py --inputs PATH` | gold `llm_calls` | Spark's |
 | `python -m telemetry load-daily --day D --source S --run N-P` | upserts `mart.cost_daily` | 0, 2 older N |
 | `python -m telemetry monitor` | obskit loop (read-only on data) | 0 |
-| `python -m dqkit` | runs `DQ_CHECKS_DIR` | 0 pass, 1 an error check failed |
+| `python -m dqkit [--only ID] [--day D] [--allow-skip ID]...` | runs `DQ_CHECKS_DIR`; records pass, fail, error and skip in `ops.dq_result` | 0 ok, 1 an error-severity check failed or was skipped (unless named by `--allow-skip`), 2 a check crashed or the config is bad |
 | `python -m evals calibrate|freeze|gate ...` | evals | gate: 0 pass, 1 regression or no gated item, 3 fingerprint mismatch, 5 over budget |
 
 Replay and live producers print `turns_sent`, `spans_dropped`, `export_failures` at exit (SDK drops counted from the

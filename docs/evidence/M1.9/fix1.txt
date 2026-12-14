@@ -1,0 +1,52 @@
+RED (tests of fix round 1 before the checks, migration and SQL changes; runner API change already in):
+FAILED tests/integration/test_dq_checks.py::test_trace_vs_gold_clean_state_passes
+FAILED tests/integration/test_dq_checks.py::test_trace_vs_gold_reports_a_duplicate_span_once_and_does_not_double_the_cost
+FAILED tests/integration/test_dq_checks.py::test_trace_vs_gold_flags_the_one_trace_that_differs[cost_usd-value0-cost_differs]
+FAILED tests/integration/test_dq_checks.py::test_trace_vs_gold_flags_the_one_trace_that_differs[input_tokens-151-tokens_differ]
+FAILED tests/integration/test_dq_checks.py::test_trace_vs_gold_flags_the_one_trace_that_differs[output_tokens-16-tokens_differ]
+FAILED tests/integration/test_dq_checks.py::test_trace_vs_gold_flags_a_missing_run_and_a_gold_trace_the_mart_lacks
+FAILED tests/integration/test_dq_checks.py::test_trace_vs_gold_a_null_cost_is_an_unpriced_call_the_mart_must_also_count
+FAILED tests/integration/test_dq_checks.py::test_trace_vs_gold_a_null_token_count_in_gold_is_one_violation
+FAILED tests/integration/test_dq_checks.py::test_hourly_vs_daily_fails_when_a_due_day_has_hourly_rows_and_no_daily_run
+FAILED tests/integration/test_dq_checks.py::test_hourly_vs_daily_fails_on_an_idle_source_and_waits_for_a_day_that_is_not_due
+FAILED tests/integration/test_dq_checks.py::test_daily_stale_flags_a_due_day_that_has_no_daily_run
+FAILED tests/integration/test_dq_checks.py::test_bad_usage_a_landed_file_missing_from_the_lake_is_a_row
+FAILED tests/integration/test_dq_checks.py::test_bad_usage_scopes_by_day_and_by_the_last_run
+FAILED tests/integration/test_dq_checks.py::test_run_records_pass_fail_and_error_in_ops_dq_result_and_records_a_skip
+FAILED tests/integration/test_dq_checks.py::test_main_exit_code_gates_on_error_severity_violations[names3-1]
+FAILED tests/integration/test_dq_checks.py::test_main_exit_code_gates_on_error_severity_violations[names4-1]
+FAILED tests/integration/test_dq_checks.py::test_main_exit_code_gates_on_error_severity_violations[names5-0]
+FAILED tests/integration/test_dq_checks.py::test_main_allow_skip_names_the_skips_that_may_pass
+FAILED tests/integration/test_dq_checks.py::test_the_shipped_checks_pass_or_skip_on_a_migrated_empty_database
+FAILED tests/integration/test_dq_checks.py::test_hourly_equals_traces_passes_when_hourly_is_the_group_by_of_traces
+FAILED tests/integration/test_dq_checks.py::test_hourly_equals_traces_is_exact_on_every_measure[cost_usd-value0-cost_usd]
+FAILED tests/integration/test_dq_checks.py::test_hourly_equals_traces_is_exact_on_every_measure[calls-4-calls]
+FAILED tests/integration/test_dq_checks.py::test_hourly_equals_traces_flags_a_group_missing_on_either_side
+FAILED tests/integration/test_dq_checks.py::test_event_time_range_passes_at_both_bounds_and_flags_each_side_once
+FAILED tests/integration/test_dq_checks.py::test_judge_fingerprint_passes_for_a_calibrated_fingerprint
+FAILED tests/integration/test_dq_checks.py::test_judge_fingerprint_flags_results_under_an_uncalibrated_fingerprint
+FAILED tests/integration/test_dq_checks.py::test_judge_fingerprint_ignores_a_run_with_no_results
+FAILED tests/integration/test_dq_checks.py::test_mixed_model_traces_names_the_mixed_trace
+FAILED tests/integration/test_dq_checks.py::test_trace_too_long_passes_at_exactly_one_hour
+FAILED tests/integration/test_dq_checks.py::test_landing_orphans_passes_when_manifest_and_lake_agree_and_ignores_tmp_files
+FAILED tests/integration/test_dq_checks.py::test_landing_orphans_flags_a_manifest_row_without_a_file_and_a_file_without_a_row
+FAILED tests/integration/test_dq_checks.py::test_landing_orphans_skips_without_a_lake
+32 failed, 62 passed in 13.72s
+
+GREEN (same command after the fix):
+......................                                                   [100%]
+94 passed in 12.22s
+
+MUTATIONS: 22 of 22 red, see mutations.txt
+REAL SQL RUN (ltw db, read only, migration 0007 not applied there):
+daily_stale warn 3 ['daily_missing_for_due_day', 'daily_older_than_manifest']
+drill_priced error 0 []
+event_time_range error 1 ['event_hour_before_2023_04']
+hourly_equals_traces error 0 []
+hourly_vs_daily error 5 ['group_missing_in_daily']
+judge_fingerprint error 0 []
+mixed_model_traces warn 0 []
+orphan_rate warn 1 ['orphan_rate_over_1pct']
+price_scd2 error 0 []
+trace_too_long warn 0 []
+unpriced_calls error 138 ['unpriced_calls']

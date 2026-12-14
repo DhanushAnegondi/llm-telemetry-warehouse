@@ -1,0 +1,34 @@
+DQ_CHECKS_DIR=dq/checks uv run python -m dqkit
+skip error assistant_usage 0 assistant usage log usage.jsonl not found under LTW_DATA=None
+skip warn bad_usage 0 LTW_LAKE is not set
+pass warn daily_stale 0
+pass error drill_priced 0
+skip error eval_version_immutable 0 LTW_EVALS is not set
+pass error hourly_vs_daily 0
+skip error invoice_month 0 invoice file openai-2024-02.csv not found under LTW_DATA=None
+fail warn orphan_rate 1
+skip error payload_leak 0 LTW_PAYLOADS and LTW_EVALS are not set
+pass error price_scd2 0
+skip error trace_vs_gold 0 LTW_LAKE is not set
+fail error unpriced_calls 138
+make: *** [Makefile:40: dq] Error 1
+    check_id    |                                                                         ?column?                                                                         
+----------------+----------------------------------------------------------------------------------------------------------------------------------------------------------
+ unpriced_calls | {"model": "gpt-4-1106-preview", "rule_id": "unpriced_calls", "provider": "unknown", "trace_id": "033518923afe7a6be0dcd6e0f4165210", "unpriced_calls": 1}
+ orphan_rate    | {"rate": "1.000000", "source": "assistant", "n_spans": 1, "rule_id": "orphan_rate_over_1pct", "orphan_spans": 1}
+(2 rows)
+
+  source   | traces | calls | unpriced |          min           |          max           
+-----------+--------+-------+----------+------------------------+------------------------
+ other     |    139 |   138 |      138 | 1970-01-01 00:00:00+00 | 2024-04-02 15:00:00+00
+ assistant |      1 |     0 |        0 | 2024-02-17 06:00:00+00 | 2024-02-17 06:00:00+00
+ traffic   |   2476 |  2476 |        0 | 2024-02-17 00:00:00+00 | 2024-02-17 23:00:00+00
+(3 rows)
+
+ provider |       model        | traces | unpriced | calls 
+----------+--------------------+--------+----------+-------
+ unknown  | gpt-3.5-turbo-0125 |     16 |       16 |    16
+ openai   | gpt-4-0125-preview |     10 |       10 |    10
+ unknown  | gpt-4-1106-preview |    112 |      112 |   112
+(3 rows)
+
