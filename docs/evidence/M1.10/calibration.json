@@ -1,0 +1,123 @@
+{
+ "fingerprint": "a41f4932a4ba935b8c4edf21618d6557aa2297cf63bfe68a245c701717f55949",
+ "judge_model": "claude-sonnet-5-5",
+ "prompt_sha256": "e8f4744dd88e5763c2bfbe391c44abac763e909165ee20831555b4d9e6983c35",
+ "rubric_version": "r1",
+ "params": {
+  "max_tokens": 2048,
+  "effort": "low"
+ },
+ "n_labels": 300,
+ "failed_items": [
+  "c4772c7fc225626f6ea0e3591aa482da: ValueError: judge stopped with refusal"
+ ],
+ "items": {
+  "answers_request": {
+   "n": 299,
+   "kappa": 0.28432771909791615,
+   "kappa_ci": [
+    0.19071011335959126,
+    0.3778117009882087
+   ],
+   "agreement": 0.6354515050167224,
+   "table": {
+    "judge_true_human_true": 124,
+    "judge_true_human_false": 19,
+    "judge_false_human_true": 90,
+    "judge_false_human_false": 66
+   },
+   "judge_pass_rate": 0.4782608695652174,
+   "human_pass_rate": 0.7157190635451505,
+   "human_pass_rate_all": 0.7166666666666667,
+   "low_prevalence": false,
+   "length_bias": -0.05202020202020202,
+   "length_bias_ci": [
+    -0.20248291090629794,
+    0.09640738442184393
+   ],
+   "passed": false
+  },
+  "correct": {
+   "n": 299,
+   "kappa": 0.15451767786992573,
+   "kappa_ci": [
+    0.08289848401532458,
+    0.22636986573303686
+   ],
+   "agreement": 0.5016722408026756,
+   "table": {
+    "judge_true_human_true": 81,
+    "judge_true_human_false": 11,
+    "judge_false_human_true": 138,
+    "judge_false_human_false": 69
+   },
+   "judge_pass_rate": 0.3076923076923077,
+   "human_pass_rate": 0.7324414715719063,
+   "human_pass_rate_all": 0.7333333333333333,
+   "low_prevalence": false,
+   "length_bias": -0.15454545454545454,
+   "length_bias_ci": [
+    -0.3086482620224639,
+    0.005677245681203925
+   ],
+   "passed": false
+  },
+  "coherent": {
+   "n": 299,
+   "kappa": 0.30484831301389237,
+   "kappa_ci": [
+    0.1490194766554253,
+    0.45447068869647284
+   ],
+   "agreement": 0.862876254180602,
+   "table": {
+    "judge_true_human_true": 246,
+    "judge_true_human_false": 8,
+    "judge_false_human_true": 33,
+    "judge_false_human_false": 12
+   },
+   "judge_pass_rate": 0.8494983277591973,
+   "human_pass_rate": 0.9331103678929766,
+   "human_pass_rate_all": 0.9333333333333333,
+   "low_prevalence": true,
+   "length_bias": -0.19181818181818183,
+   "length_bias_ci": [
+    -0.3002135363793944,
+    -0.08577614149914307
+   ],
+   "passed": false
+  }
+ },
+ "position": {
+  "n_pairs": 100,
+  "failed_pairs": 0,
+  "consistency": 0.92,
+  "consistency_ci": [
+   0.86,
+   0.97
+  ],
+  "first_position_win_rate": 0.49,
+  "first_position_win_rate_ci": [
+   0.46,
+   0.515
+  ]
+ },
+ "spent_usd": "2.3792",
+ "budget_usd": "6.0",
+ "label_set": "hs2-val-300-s1",
+ "pair_prompt_sha256": "e9fc2383fa3d20575bcd8d1014e878aa228d96ac6abee5b79e0c4f4cdfaced06",
+ "run_at": "2026-12-14T21:02:40+00:00",
+ "commit": "44da0fab052f05613f868462eda1e32b42d34926",
+ "command": "python -m evals calibrate --labels data/labels/hs2-val-300-s1.jsonl --pairs /home/user/Downloads/Vertical/llm-telemetry-warehouse/data/raw/helpsteer2/validation.jsonl.gz --out docs/evidence/M1.10 --budget 6",
+ "sdk": "2.21.0",
+ "python": "3.12.3",
+ "usage": {
+  "input_tokens": 793379,
+  "output_tokens": 79039,
+  "cache_read_input_tokens": 0,
+  "calls": 499,
+  "mean_cost_usd": 0.004763823647294589,
+  "p50_s": 2.162,
+  "p95_s": 3.3849999999999993
+ }
+}

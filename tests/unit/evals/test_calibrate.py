@@ -19,3 +19,34 @@ def test_length_bias_is_judge_minus_human_top_minus_bottom():
     judge = [True, True, True, False, True, False]
     human = [False, False, True, True, False, False]
     assert length_bias(t, judge, human) == pytest.approx(1.5)
+
+
+def _run(client, tmp_path):
+    from test_judge import JV
+
+    from evals.calibrate import calibrate
+    from evals.judge import Budget
+
+    rows = [
+        {"item_id": f"i{n}", "prompt": "p", "response": "r" * n, "verbosity": n} for n in range(3)
+    ]
+    labels = [r | dict.fromkeys(("answers_request", "correct", "coherent"), True) for r in rows]
+    pairs = [{"prompt": "q", "response": "a"}, {"prompt": "q", "response": "b"}]
+    systems = {"judge": "s", "pair": "s"}
+    return calibrate(labels, pairs, JV, systems, client, Budget(1), tmp_path / "log.jsonl", "s")
+
+
+def test_a_swapped_judge_model_stops_the_calibration(tmp_path):
+    from test_judge import FakeClient
+
+    from evals.judge import FingerprintMismatch
+
+    with pytest.raises(FingerprintMismatch):
+        _run(FakeClient(model="claude-sonnet-5"), tmp_path)
+
+
+def test_a_judge_that_always_fails_raises_instead_of_reporting(tmp_path):
+    from test_judge import FakeClient
+
+    with pytest.raises(RuntimeError, match="every judge call failed"):
+        _run(FakeClient(stop="max_tokens"), tmp_path)

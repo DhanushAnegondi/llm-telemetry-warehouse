@@ -89,3 +89,10 @@ mutant sample.py: 'first_in.setdefault(p\["trace_id"\], (p\["stream_offset"\], p
 integration test strengthened (trace 1 gets a second model call's input):
 2 errors in 0.22s
 mutant sample.py: first_in.setdefault -> overwrite (last input wins): 2 errors in 0.27s
+
+== review fix (ponytail-review 1, 2): tests written after the code, 2026-12-14T21:00:55Z
+pytest tests/unit/evals/test_calibrate.py: 5 passed in 0.04s
+mutant calibrate: 'if not ok' -> 'if False': 1 failed, 4 passed in 0.07s
+mutant calibrate: fingerprint stop not fatal: 1 failed, 4 passed in 0.05s
+
+== INTEGRATION rerun 2026-12-14T21:02:55Z: 2 passed in 0.64s

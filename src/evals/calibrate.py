@@ -127,6 +127,8 @@ def calibrate(
             failed.append(f"{r['item_id']}: {type(j).__name__}: {j}")
         else:
             ok.append((r, j))
+    if not ok:
+        raise RuntimeError(f"every judge call failed, first: {failed[0]}")
     t = tertiles([(r["verbosity"], len(r["response"]), r["item_id"]) for r, _ in ok])
 
     items = {}
@@ -159,6 +161,8 @@ def calibrate(
     pairs = pick_pairs(pair_rows, N_PAIRS, seed)
     verdicts = [v for v in _run_all(both_orders, pairs, workers) if not isinstance(v, Exception)]
     pair_failed = N_PAIRS - len(verdicts)
+    if not verdicts:
+        raise RuntimeError("every pairwise judge call failed")
     v1, v2 = [a for a, _ in verdicts], [b for _, b in verdicts]
     cons, first = position_stats(verdicts)
     position = {
