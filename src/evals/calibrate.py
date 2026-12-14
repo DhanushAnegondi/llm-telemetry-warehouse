@@ -339,7 +339,9 @@ def section(r: dict) -> str:
         lo, hi = v["length_bias_ci"]
         lines.append(f"| {k} | {v['length_bias']:+.3f} | [{lo:+.3f}, {hi:+.3f}] |")
     lines += ["", "### Position bias", ""]
-    if not pos:
+    if r.get("position_note"):
+        lines.append(r["position_note"])
+    elif not pos:
         lines.append("Not measured for this fingerprint (pre-registered: once per judge model,")
         lines.append("pairwise prompt `pair-r1`; Sonnet 5.5 was measured in the r1 run).")
     else:
@@ -353,7 +355,7 @@ def section(r: dict) -> str:
             f"- first-position win rate (0.5 = no position preference):"
             f" {pos['first_position_win_rate']:.3f} [{fl:.3f}, {fh:.3f}]",
         ]
-    if r.get("position_spent_usd"):
+    if r.get("position_spent_usd") and pos:
         lines.append(
             f"- separate pairwise run {r['position_run_at']}, pairs seed"
             f" `{r['position_pairs_seed']}`, spent ${r['position_spent_usd']}"

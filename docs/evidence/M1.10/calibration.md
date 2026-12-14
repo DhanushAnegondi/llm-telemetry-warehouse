@@ -143,8 +143,8 @@ Judge passes / items per human score 0-4 (a pass means a human score >= 3):
 
 ### Position bias
 
-Not measured in this run: the pairwise prompt and judge model are those of
-the r1 run on hs2-val-300-s1, so its result stands.
+Not measured for this fingerprint (pre-registered: once per judge model,
+pairwise prompt `pair-r1`; Sonnet 5.5 was measured in the r1 run).
 
 ### Cost and latency
 
@@ -199,8 +199,8 @@ Judge passes / items per human score 0-4 (a pass means a human score >= 3):
 
 ### Position bias
 
-Not measured in this run: the pairwise prompt and judge model are those of
-the r1 run on hs2-val-300-s1, so its result stands.
+Not measured for this fingerprint (pre-registered: once per judge model,
+pairwise prompt `pair-r1`; Sonnet 5.5 was measured in the r1 run).
 
 ### Cost and latency
 
@@ -256,8 +256,7 @@ Judge passes / items per human score 0-4 (a pass means a human score >= 3):
 
 ### Position bias
 
-Not measured in this run: the pairwise prompt and judge model are those of
-the r1 run on hs2-val-300-s1, so its result stands.
+Pairwise run (pairs seed hs2-val-300-s1, pair-r1, cap $1.50) stopped over budget: spent $1.0766 + next call reserve $0.0541 > $1.50 (each call reserves its worst case, 8 in flight). No position result; pair verdicts are not logged, so none is recoverable. Not rerun (D-020).
 
 ### Cost and latency
 
@@ -308,8 +307,8 @@ Judge passes / items per human score 0-4 (a pass means a human score >= 3):
 
 ### Position bias
 
-Not measured in this run: the pairwise prompt and judge model are those of
-the r1 run on hs2-val-300-s1, so its result stands.
+Not measured for this fingerprint (pre-registered: once per judge model,
+pairwise prompt `pair-r1`; Sonnet 5.5 was measured in the r1 run).
 
 ### Cost and latency
 

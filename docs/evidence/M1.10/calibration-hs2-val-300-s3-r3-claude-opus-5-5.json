@@ -170,5 +170,7 @@
   "mean_cost_usd": 0.0073283973333333335,
   "p50_s": 2.3600000000000003,
   "p95_s": 3.5140000000000002
- }
+ },
+ "position_spent_usd": "1.0766",
+ "position_note": "Pairwise run (pairs seed hs2-val-300-s1, pair-r1, cap $1.50) stopped over budget: spent $1.0766 + next call reserve $0.0541 > $1.50 (each call reserves its worst case, 8 in flight). No position result; pair verdicts are not logged, so none is recoverable. Not rerun (D-020)."
 }
