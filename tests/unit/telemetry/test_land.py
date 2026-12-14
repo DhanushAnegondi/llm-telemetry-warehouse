@@ -1,3 +1,4 @@
+import os
 from pathlib import Path
 
 import pyarrow.parquet as pq
@@ -106,3 +107,29 @@ def test_a_later_kept_copy_of_an_unkept_span_adds_no_payload(tmp_path):
     )
     assert flush.metrics["payloads_kept"] == 0
     assert [f.kind for f in flush.files] == ["spans"]
+
+
+def test_eor_is_capped_like_the_watermark(tmp_path):
+    roots = landing.Roots(tmp_path / "lake", tmp_path / "payloads")
+    flush = lander.land([otlp.decode(MSG_B, 11, PATS)], 11, 11, roots, H06 - 299 * S)
+    assistant = {(f.wm_end_ns, f.eor_ns) for f in flush.files if f.source == "assistant"}
+    assert assistant == {(H06 + 1 * S, H06 + 1 * S)}
+
+
+def test_two_writers_of_one_range_in_one_lake_leave_one_valid_file(tmp_path, monkeypatch):
+    roots = landing.Roots(tmp_path / "lake", tmp_path / "payloads")
+    spans = otlp.decode(MSG_A, 10, PATS).spans
+    real = os.replace
+
+    def zombie_writes_first(src, dst):
+        monkeypatch.setattr(os, "replace", real)
+        landing.write_files(spans, [], roots, 10, 10, LATER)
+        real(src, dst)
+
+    monkeypatch.setattr(os, "replace", zombie_writes_first)
+    [f] = landing.write_files(spans, [], roots, 10, 10, LATER)
+    assert [p.name for p in (roots.lake / f.path).parent.iterdir()] == [Path(f.path).name]
+    assert [r["span_id"] for r in pq.read_table(roots.lake / f.path).to_pylist()] == [
+        ROOT_A,
+        CHAT_A,
+    ]

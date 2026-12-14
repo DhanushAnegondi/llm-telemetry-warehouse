@@ -1,4 +1,6 @@
 COMPOSE := docker compose
+LTW_DATA_DIR ?= $(CURDIR)/data
+export LTW_DATA_DIR
 
 up:
 	$(COMPOSE) up -d --wait --build
@@ -11,7 +13,15 @@ ps:
 	$(COMPOSE) ps -a
 
 logs:
-	$(COMPOSE) logs -f --tail=100
+	$(COMPOSE) --profile pipeline logs -f --tail=100
+
+run:
+	mkdir -p $(LTW_DATA_DIR)/lake $(LTW_DATA_DIR)/payloads
+	$(COMPOSE) --profile pipeline up -d --wait --build lander modeler
+
+replay:
+	test -n "$(DAY)"
+	OTEL_EXPORTER_OTLP_ENDPOINT=http://127.0.0.1:4318 uv run python -m traffic $(REPLAY_ARGS)
 
 migrate:
 	bash docker/migrate.sh
@@ -21,9 +31,10 @@ check:
 	uv run ruff format --check .
 	uv run pytest tests/unit -q
 
-.PHONY: up down ps logs migrate check
+.PHONY: up down ps logs run replay migrate check
 
-RAW ?= data/raw
+REPLAY_ARGS = --month $(shell echo $(DAY) | cut -c1-7) --day $(DAY) --root $(RAW) --run r-$(DAY)
+RAW ?= $(LTW_DATA_DIR)/raw
 
 drill-price:
 	uv run python -m scripts.drill_price
@@ -36,12 +47,12 @@ labels:
 
 .PHONY: prices labels drill-price
 
-LTW_LAKE ?= data/lake
+LTW_LAKE ?= $(LTW_DATA_DIR)/lake
 
 daily:
 	@test -n "$(DAY)" -a -n "$(SOURCE)" || { echo "usage: make daily DAY=YYYY-MM-DD SOURCE=traffic"; exit 2; }
 	inputs=$$(LTW_LAKE=$(LTW_LAKE) uv run python -m telemetry daily-inputs --day $(DAY) --source $(SOURCE)) \
-	&& $(COMPOSE) --profile spark run --rm spark --inputs /data/lake/$${inputs#$(LTW_LAKE)/} \
+	&& $(COMPOSE) --profile spark run --rm --build spark --inputs /data/lake/$${inputs#$(LTW_LAKE)/} \
 	&& run=$$(basename $$inputs .json) \
 	&& LTW_LAKE=$(LTW_LAKE) uv run python -m telemetry load-daily --day $(DAY) --source $(SOURCE) --run $${run#inputs-}
 

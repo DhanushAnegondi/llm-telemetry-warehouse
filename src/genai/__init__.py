@@ -188,11 +188,21 @@ def submit_in_context(
     return pool.submit(contextvars.copy_context().run, fn, *args)
 
 
-def end_of_run(producer: Producer, at_ns: int, sent: int) -> SendStats:
-    """Flush, send the ltw.end_of_run marker at the producer's clock, flush again."""
-    producer.provider.force_flush(FLUSH_TIMEOUT_MS)
-    with span(producer, "ltw.end_of_run", SpanKind.INTERNAL, at_ns, id_key=f"end_of_run:{at_ns}"):
-        pass
-    producer.provider.force_flush(FLUSH_TIMEOUT_MS)
+def shutdown(producer: Producer) -> None:
     logging.getLogger(SDK_LOGGER).removeHandler(producer.drops)
+    producer.provider.shutdown()
+
+
+def end_of_run(producer: Producer, at_ns: int, sent: int) -> SendStats:
+    """Flush, send the ltw.end_of_run marker at the producer's clock, shut down.
+
+    A run that lost spans sends no marker: the modeler would read the month as complete.
+    """
+    producer.provider.force_flush(FLUSH_TIMEOUT_MS)
+    if not (producer.exporter.failed or producer.drops.dropped):
+        id_key = f"end_of_run:{at_ns}"
+        with span(producer, "ltw.end_of_run", SpanKind.INTERNAL, at_ns, id_key=id_key):
+            pass
+        producer.provider.force_flush(FLUSH_TIMEOUT_MS)
+    shutdown(producer)
     return SendStats(sent, producer.drops.dropped, producer.exporter.failed)

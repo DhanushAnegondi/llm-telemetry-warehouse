@@ -203,7 +203,10 @@ class Stream:
             )
 
     def ack(self, tag: int) -> None:
-        self._consumer.basic_ack(tag, multiple=True)
+        try:
+            self._consumer.basic_ack(tag, multiple=True)
+        except LOST as e:
+            raise BrokerUnavailable(str(e)) from e
 
     def close(self) -> None:
         if self._conn.is_open:

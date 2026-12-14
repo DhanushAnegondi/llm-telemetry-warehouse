@@ -7,20 +7,21 @@ import time
 from pathlib import Path
 
 import anthropic
+import pyarrow.parquet as pq
 from opentelemetry.exporter.otlp.proto.http.trace_exporter import OTLPSpanExporter
 
 import genai
 from assistant import agent
 
 
-def wildchat_prompts(root, n) -> list[str]:
+def wildchat_prompts(root: Path, n: int) -> list[str]:
     """First user turn of the first n English conversations that are not toxic or redacted.
 
     Prompts over 600 characters are skipped (not cut) to keep the smoke run cheap.
     """
-    import pyarrow.parquet as pq  # dev-group dependency; the CLI runs through `uv run`
-
-    out = []
+    if n < 1:
+        return []
+    out: list[str] = []
     for f in sorted(Path(root).glob("*.parquet")):
         cols = ["conversation", "language", "toxic", "redacted"]
         for batch in pq.ParquetFile(f).iter_batches(batch_size=1000, columns=cols):
@@ -40,13 +41,14 @@ def make_client(**kw) -> anthropic.Anthropic:
     return anthropic.Anthropic(max_retries=4, timeout=30.0, open_telemetry=False, **kw)
 
 
-def main(argv=None, client=None) -> int:
+def main(argv: list[str] | None = None, client: anthropic.Anthropic | None = None) -> int:
     data = Path(os.environ.get("LTW_DATA", "data"))
     p = argparse.ArgumentParser(prog="assistant")
     p.add_argument("--n", type=int, default=3)
     p.add_argument("--prompt-version", default="assistant-v1")
     p.add_argument("--budget-usd", type=float, default=0.05)
     p.add_argument("--wildchat", type=Path, default=data / "raw" / "wildchat")
+    p.add_argument("--no-propagate", action="store_true", help="drill: tool spans lose the parent")
     p.add_argument("--log", type=Path, default=data / "assistant" / "usage.jsonl")
     a = p.parse_args(argv)
     if client is None:
@@ -63,7 +65,13 @@ def main(argv=None, client=None) -> int:
         for i, prompt in enumerate(prompts, 1):
             try:
                 r = agent.answer(
-                    prompt, a.prompt_version, client, a.log, budget=budget, producer=producer
+                    prompt,
+                    a.prompt_version,
+                    client,
+                    a.log,
+                    budget=budget,
+                    producer=producer,
+                    propagate=not a.no_propagate,
                 )
             except agent.BudgetExceeded:
                 stopped = "budget"
@@ -76,7 +84,7 @@ def main(argv=None, client=None) -> int:
     finally:
         stats = genai.end_of_run(producer, time.time_ns(), answers)
     print(f"answers={answers} stopped={stopped} spent_usd={budget.spent:.6f} send={stats}")
-    return 0
+    return 1 if stats.spans_dropped or stats.export_failures else 0
 
 
 if __name__ == "__main__":

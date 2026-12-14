@@ -1,10 +1,11 @@
 import sys
 
-from telemetry import daily, lander, modeler
+from telemetry import daily, lander, modeler, monitor
 
 COMMANDS = {
     "lander": lander.main,
     "modeler": modeler.main,
+    "monitor": monitor.main,
     "daily-inputs": daily.inputs_main,
     "load-daily": daily.load_main,
 }

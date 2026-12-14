@@ -43,7 +43,15 @@ def pick_price(
     return max(fits, key=lambda p: p.min_prompt_tokens, default=None)
 
 
+def bad_usage(u: Usage) -> bool:
+    return min(u.input, u.output, u.cache_read, u.cache_write) < 0 or (
+        u.cache_read + u.cache_write > u.input
+    )
+
+
 def call_cost(usage: Usage, price: Price) -> Decimal | None:
+    if bad_usage(usage):
+        return None
     terms = [
         (usage.input - usage.cache_read - usage.cache_write, price.input),
         (usage.cache_read, price.cache_read),

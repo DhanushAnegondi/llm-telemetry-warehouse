@@ -28,7 +28,7 @@ def declare(url: str) -> None:
 
 def main() -> int:
     try:
-        declare(os.environ["RABBITMQ_URL"])
+        declare(os.environ["LTW_AMQP_URL"])
     except AMQPError as e:
         print(f"declare failed: {e!r}", file=sys.stderr)
         return 1

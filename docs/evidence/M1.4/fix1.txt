@@ -1,0 +1,94 @@
+# RED: tests first, src unchanged
+$ uv run pytest tests/unit/assistant tests/unit/genai tests/unit/traffic -q
+E       AssertionError: assert Decimal('0.00075') == Decimal('0.001')
+E        +  where Decimal('0.00075') = <function reserve_usd at 0x77e7ab1ff740>(4000, 1000)
+E        +    where <function reserve_usd at 0x77e7ab1ff740> = agent.reserve_usd
+E        +  and   Decimal('0.001') = Decimal('0.001')
+E           ValueError: prompt over 100K tokens: the other Haiku 5.5 price tier is not loaded
+E       Failed: DID NOT RAISE BudgetExceeded
+E       Failed: DID NOT RAISE Stopped
+            raise RuntimeError("budget add failed")
+E       KeyError: 'gen_ai.usage.input_tokens'
+E       AssertionError: assert ['first ok', ...', 'third ok'] == []
+E         
+E         Left contains 3 more items, first extra item: 'first ok'
+E         Use -v to get more diff
+E       AssertionError: assert 0 == 1
+E        +  where 0 = <function main at 0x77e7ab1ffc40>(['--n', '1', '--wildchat', '/tmp/pytest-of-user/pytest-171/test_main_exit_code_follows_th1', '--log', '/tmp/pytest-of-user/pytest-171/test_main_
+E        +    where <function main at 0x77e7ab1ffc40> = cli.main
+E        +    and   <test_assistant_agent.FakeClient object at 0x77e7a907f8c0> = FakeClient(Message(id='msg_1', container=None, content=[TextBlock(citations=None, text='ok', type='text')], diagnostics
+E        +      where Message(id='msg_1', container=None, content=[TextBlock(citations=None, text='ok', type='text')], diagnostics=None, mod...input_tokens=1000, output_tokens=100, output_tokens_detai
+E       SystemExit: 2
+E       AssertionError: assert SendStats(sen...rt_failures=2) == SendStats(sen...rt_failures=1)
+E         
+E         Omitting 2 identical items, use -vv to show
+E         Differing attributes:
+E         ['export_failures']
+E         
+E         Drill down into differing attribute export_failures:
+E           export_failures: 2 != 1
+E       assert [] == [True]
+E         
+E         Right contains one more item: True
+E         Use -v to get more diff
+_____________ test_failed_run_does_not_emit_the_end_of_run_marker ______________
+    def test_failed_run_does_not_emit_the_end_of_run_marker():
+E       AssertionError: assert ['chat claude...w.end_of_run'] == ['chat claude-haiku-5-5']
+E         
+E         Left contains one more item: 'ltw.end_of_run'
+E         Use -v to get more diff
+E       assert (<opentelemet...7e7a907aed0>,) == ()
+E         
+E         Left contains one more item: <opentelemetry.sdk.trace.ReadableSpan object at 0x77e7a907aed0>
+E         Use -v to get more diff
+E       assert [] == [True]
+E         
+E         Right contains one more item: True
+E         Use -v to get more diff
+E       AssertionError: assert 'turns_sent=2 spans_dropped=0 export_failures=4' in 'run=r-test turns_sent=2 spans_dropped=0 export_failures=5\n'
+E        +  where 'run=r-test turns_sent=2 spans_dropped=0 export_failures=5\n' = CaptureResult(out='run=r-test turns_sent=2 spans_dropped=0 export_failures=5\n', err='').out
+E        +    where CaptureResult(out='run=r-test turns_sent=2 spans_dropped=0 export_failures=5\n', err='') = readouterr()
+E        +      where readouterr = <_pytest.capture.CaptureFixture object at 0x77e7a9197fe0>.readouterr
+FAILED tests/unit/assistant/test_assistant_agent.py::test_reserve_usd_by_hand
+FAILED tests/unit/assistant/test_assistant_agent.py::test_cost_over_100k_uses_the_upper_price_tier
+FAILED tests/unit/assistant/test_assistant_agent.py::test_dense_prompt_that_would_overspend_is_refused_before_the_call
+FAILED tests/unit/assistant/test_assistant_agent.py::test_prompt_bound_over_100k_is_refused_not_priced_in_the_wrong_tier
+FAILED tests/unit/assistant/test_assistant_agent.py::test_span_gets_usage_and_ids_even_when_the_budget_add_raises
+FAILED tests/unit/assistant/test_assistant_agent.py::test_wildchat_prompts_n_zero_is_zero_prompts
+FAILED tests/unit/assistant/test_assistant_agent.py::test_main_exit_code_follows_the_real_send_stats[FailingExporter-1]
+FAILED tests/unit/assistant/test_assistant_agent.py::test_no_propagate_flag_orphans_the_tool_span[flag1-False]
+FAILED tests/unit/genai/test_genai.py::test_export_failures_are_counted_per_span
+FAILED tests/unit/genai/test_genai.py::test_end_of_run_shuts_the_provider_down
+FAILED tests/unit/genai/test_genai.py::test_failed_run_does_not_emit_the_end_of_run_marker
+FAILED tests/unit/genai/test_genai.py::test_run_with_drops_does_not_emit_the_end_of_run_marker
+FAILED tests/unit/genai/test_genai.py::test_traffic_cli_shuts_down_when_replay_finds_no_turns
+FAILED tests/unit/traffic/test_replay.py::test_cli_exits_1_with_counts_on_export_failure[FailingExporter-1-turns_sent=2 spans_dropped=0 export_failures=4]
+14 failed, 51 passed in 3.35s
+
+# GREEN: same command after the change (test_main_stops_at_budget now uses real end_of_run)
+$ uv run pytest tests/unit/assistant tests/unit/genai tests/unit/traffic -q
+.................................................................        [100%]
+65 passed in 1.38s
+
+# MUTATIONS (each breaks the code, a named test must fail; then restored)
+m1 reserve bytes//4:
+FAILED tests/unit/assistant/test_assistant_agent.py::test_reserve_usd_by_hand
+FAILED tests/unit/assistant/test_assistant_agent.py::test_dense_prompt_that_would_overspend_is_refused_before_the_call
+2 failed, 29 passed in 1.28s
+m2 budget.add before the span attributes:
+            raise RuntimeError("budget add failed")
+FAILED tests/unit/assistant/test_assistant_agent.py::test_span_gets_usage_and_ids_even_when_the_budget_add_raises
+1 failed, 30 passed in 1.52s
+m3 marker always:
+_____________ test_failed_run_does_not_emit_the_end_of_run_marker ______________
+    def test_failed_run_does_not_emit_the_end_of_run_marker():
+FAILED tests/unit/genai/test_genai.py::test_export_failures_are_counted_per_span
+FAILED tests/unit/genai/test_genai.py::test_failed_run_does_not_emit_the_end_of_run_marker
+FAILED tests/unit/genai/test_genai.py::test_run_with_drops_does_not_emit_the_end_of_run_marker
+3 failed, 7 passed in 0.13s
+m4 flag ignored:
+FAILED tests/unit/assistant/test_assistant_agent.py::test_no_propagate_flag_orphans_the_tool_span[flag1-False]
+1 failed, 30 passed in 1.53s
+m5 exit always 0:
+FAILED tests/unit/assistant/test_assistant_agent.py::test_main_exit_code_follows_the_real_send_stats[FailingExporter-1]
+1 failed, 30 passed in 1.47s

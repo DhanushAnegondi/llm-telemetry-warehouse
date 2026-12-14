@@ -15,6 +15,8 @@ import pyarrow as pa
 import pyarrow.parquet as pq
 import pytest
 from anthropic.types import CacheCreation, Message, TextBlock, ToolUseBlock, Usage
+from opentelemetry.sdk.trace.export import SpanExportResult
+from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
 
 import genai
 from assistant import __main__ as cli
@@ -87,8 +89,64 @@ def test_cost_usd_by_hand():
 
 
 def test_reserve_usd_by_hand():
-    # 4000 chars / 2 = 2000 tokens at the write rate 0.125 = 250; 1000 out * 0.50 = 500
-    assert agent.reserve_usd(4000, 1000) == Decimal("0.00075")
+    # a token is at least one byte: 4000 bytes at the write rate 0.125 = 500; 1000 out * 0.50 = 500
+    assert agent.reserve_usd(4000, 1000) == Decimal("0.001")
+
+
+def test_cost_over_100k_uses_the_upper_price_tier():
+    # 150000 * 0.50 + 1000 * 2.50 = 75000 + 2500 micro-USD, and it does not raise
+    assert agent.cost_usd({"input_tokens": 150_000, "output_tokens": 1000}) == Decimal("0.0775")
+
+
+def test_dense_prompt_that_would_overspend_is_refused_before_the_call(tmp_path, spans):
+    # 50000 dense bytes can be 50000 tokens: 50000 * 0.125 + 1024 * 0.50 = 6762 micro-USD > 4500
+    client = FakeClient(text_msg(inp=45_000, out=1))
+    with pytest.raises(agent.BudgetExceeded):
+        agent.answer(
+            "x" * 50_000,
+            "assistant-v1",
+            client,
+            tmp_path / "u.jsonl",
+            budget=agent.Budget("0.0045"),
+            producer=spans.producer,
+        )
+    assert client.calls == []
+
+
+def test_prompt_bound_over_100k_is_refused_not_priced_in_the_wrong_tier(tmp_path, spans):
+    client = FakeClient(text_msg())
+    with pytest.raises(agent.Stopped):
+        agent.answer(
+            "x" * 120_000,
+            "assistant-v1",
+            client,
+            tmp_path / "u.jsonl",
+            budget=agent.Budget("1"),
+            producer=spans.producer,
+        )
+    assert client.calls == []
+
+
+def test_span_gets_usage_and_ids_even_when_the_budget_add_raises(tmp_path, monkeypatch, spans):
+    def boom(self, usage):
+        raise RuntimeError("budget add failed")
+
+    monkeypatch.setattr(agent.Budget, "add", boom)
+    log = tmp_path / "u.jsonl"
+    with pytest.raises(RuntimeError):
+        agent.answer(
+            "hi",
+            "assistant-v1",
+            FakeClient(text_msg(inp=1200, out=50, read=900)),
+            log,
+            budget=agent.Budget("1"),
+            producer=spans.producer,
+        )
+    chat = next(s for s in spans.get_finished_spans() if s.name.startswith("chat "))
+    assert chat.attributes["gen_ai.usage.input_tokens"] == 2100
+    assert chat.attributes["gen_ai.response.id"] == "msg_1"
+    assert chat.attributes["gen_ai.response.model"] == "claude-haiku-5-5"
+    assert len(lines(log)) == 1
 
 
 def test_budget_boundary():
@@ -102,7 +160,7 @@ def test_budget_boundary():
 
 
 def test_budget_stops_before_second_call(tmp_path, monkeypatch, spans):
-    monkeypatch.setattr(agent, "reserve_usd", lambda chars, mt: Decimal("0.0005"))
+    monkeypatch.setattr(agent, "reserve_usd", lambda size, mt: Decimal("0.0005"))
     client = FakeClient(tool_msg(1), text_msg(n=2))  # each call costs 0.00015
     log = tmp_path / "u.jsonl"
     # call 1: 0 + 0.0005 <= 0.0006 ok; call 2: 0.00015 + 0.0005 = 0.00065 > 0.0006 stop
@@ -120,7 +178,7 @@ def test_budget_stops_before_second_call(tmp_path, monkeypatch, spans):
 
 
 def test_budget_allows_exact_fit(tmp_path, monkeypatch, spans):
-    monkeypatch.setattr(agent, "reserve_usd", lambda chars, mt: Decimal("0.0005"))
+    monkeypatch.setattr(agent, "reserve_usd", lambda size, mt: Decimal("0.0005"))
     client = FakeClient(tool_msg(1), text_msg(n=2))
     res = agent.answer(
         "hi",
@@ -307,7 +365,7 @@ def test_unfinished_answers_raise(tmp_path, spans, stop):
 def test_step_limit(tmp_path, spans):
     client = FakeClient(*[tool_msg(i) for i in range(1, 6)])
     log = tmp_path / "u.jsonl"
-    with pytest.raises(agent.StepLimit):
+    with pytest.raises(agent.Stopped):
         agent.answer("loop", "assistant-v1", client, log, producer=spans.producer)
     assert len(client.calls) == 4 and len(lines(log)) == 4
 
@@ -357,9 +415,8 @@ def test_main_stops_at_budget(tmp_path, monkeypatch, capsys, spans):
     write_wildchat(tmp_path, ROWS)
     # a later, smaller prompt would fit (reserve 0.00001): the run must still stop, not skip
     reserves = iter([Decimal("0.0005"), Decimal("0.0005"), Decimal("0.00001")])
-    monkeypatch.setattr(agent, "reserve_usd", lambda chars, mt: next(reserves))
+    monkeypatch.setattr(agent, "reserve_usd", lambda size, mt: next(reserves))
     monkeypatch.setattr(genai, "setup", lambda *a, **k: spans.producer)
-    monkeypatch.setattr(genai, "end_of_run", lambda *a, **k: "stats")
     log = tmp_path / "usage.jsonl"
     client = FakeClient(text_msg(n=1), text_msg(n=2), text_msg(n=3))
     argv = ["--n", "3", "--budget-usd", "0.0006", "--wildchat", str(tmp_path), "--log", str(log)]
@@ -367,6 +424,38 @@ def test_main_stops_at_budget(tmp_path, monkeypatch, capsys, spans):
     out = capsys.readouterr().out
     assert "answers=1" in out and "stopped=budget" in out
     assert len(lines(log)) == 1
+
+
+def test_wildchat_prompts_n_zero_is_zero_prompts(tmp_path):
+    write_wildchat(tmp_path, ROWS)
+    assert cli.wildchat_prompts(tmp_path, 0) == []
+
+
+class FailingExporter(InMemorySpanExporter):
+    def export(self, spans):
+        return SpanExportResult.FAILURE
+
+
+@pytest.mark.parametrize("exporter, code", [(InMemorySpanExporter, 0), (FailingExporter, 1)])
+def test_main_exit_code_follows_the_real_send_stats(tmp_path, monkeypatch, capsys, exporter, code):
+    # D-018: export failures end the run with exit 1, real genai.end_of_run, no stubbed stats
+    write_wildchat(tmp_path, ROWS)
+    monkeypatch.setattr(cli, "OTLPSpanExporter", exporter)
+    argv = ["--n", "1", "--wildchat", str(tmp_path), "--log", str(tmp_path / "usage.jsonl")]
+    assert cli.main(argv, client=FakeClient(text_msg())) == code
+    assert f"export_failures={'0' if code == 0 else '2'}" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("flag, tool_parent", [([], True), (["--no-propagate"], False)])
+def test_no_propagate_flag_orphans_the_tool_span(tmp_path, monkeypatch, flag, tool_parent):
+    write_wildchat(tmp_path, ROWS)
+    exporter = InMemorySpanExporter()
+    monkeypatch.setattr(cli, "OTLPSpanExporter", lambda: exporter)
+    argv = ["--n", "1", "--wildchat", str(tmp_path), "--log", str(tmp_path / "usage.jsonl")]
+    client = FakeClient(tool_msg(1), text_msg(n=2))
+    assert cli.main(argv + flag, client=client) == 0
+    tool = next(s for s in exporter.get_finished_spans() if s.name.startswith("execute_tool"))
+    assert (tool.parent is not None) is tool_parent
 
 
 @pytest.mark.parametrize("make, sdk_spans", [(cli.make_client, 0), (anthropic.Anthropic, 1)])

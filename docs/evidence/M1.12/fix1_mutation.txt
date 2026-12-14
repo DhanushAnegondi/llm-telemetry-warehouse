@@ -1,0 +1,44 @@
+MUTANT: orphan page threshold 1.0 -> 10.0
+FAILED tests/unit/telemetry/test_monitor.py::test_one_iteration_gives_the_exact_results 1 failed in 0.14s 
+MUTANT: orphan warn threshold 0.1 -> 1.0
+FAILED tests/unit/telemetry/test_monitor.py::test_one_iteration_gives_the_exact_results 1 failed in 0.15s 
+MUTANT: unroutable reset not clamped
+FAILED tests/unit/telemetry/test_monitor.py::test_unroutable_rise_pages_and_a_broker_restart_does_not 1 failed, 12 passed in 0.15s 
+MUTANT: no-baseline marker ignored
+FAILED tests/unit/telemetry/test_monitor.py::test_alerts_are_the_failures_and_the_missing_baselines 1 failed, 1 passed in 0.13s 
+MUTANT: resolve own key too
+FAILED tests/unit/telemetry/test_monitor.py::test_alerts_are_the_failures_and_the_missing_baselines 1 failed, 1 passed in 0.14s 
+MUTANT: unreachable broker not handled
+FAILED tests/unit/telemetry/test_monitor.py::test_unreachable_broker_pages_instead_of_going_quiet 1 failed, 9 passed in 0.16s 
+MUTANT: webhook posted inside the transaction
+FAILED tests/integration/test_monitor.py::test_webhooks_go_out_only_after_the_alert_transaction_commits 1 failed, 17 passed in 1.09s 
+MUTANT: lag severity page -> warn
+FAILED tests/unit/telemetry/test_monitor.py::test_one_iteration_gives_the_exact_results 1 failed in 0.12s 
+MUTANT: payload age in hours
+FAILED tests/unit/telemetry/test_monitor.py::test_one_iteration_gives_the_exact_results 1 failed in 0.14s 
+MUTANT: day back in the cost subject
+FAILED tests/unit/telemetry/test_monitor.py::test_one_iteration_gives_the_exact_results 1 failed in 0.14s 
+MUTANT: open alerts of vanished findings kept
+FAILED tests/unit/telemetry/test_monitor.py::test_an_open_alert_whose_finding_is_gone_is_resolved 1 failed, 3 passed in 0.12s 
+MUTANT: output p95 limit 50 -> 100
+FAILED tests/unit/telemetry/test_monitor.py::test_one_iteration_gives_the_exact_results 1 failed in 0.11s 
+MUTANT: modeler stall is quiet
+FAILED tests/unit/telemetry/test_monitor.py::test_no_modeler_pass_in_the_window_is_a_breach_not_a_quiet_zero 1 failed, 7 passed in 0.16s 
+MUTANT: pii_leak_hits reads nothing
+FAILED tests/unit/telemetry/test_monitor.py::test_one_iteration_gives_the_exact_results 1 failed in 0.13s 
+MUTANT: orphan check id not renamed
+FAILED tests/unit/telemetry/test_monitor.py::test_one_iteration_gives_the_exact_results 1 failed in 0.12s 
+MUTANT: judge band ignores history
+FAILED tests/unit/telemetry/test_monitor.py::test_one_iteration_gives_the_exact_results 1 failed in 0.13s 
+MUTANT: counters read own metric rows (counters.sql)
+FAILED tests/integration/test_monitor.py::test_alerts_are_written_once_across_iterations 1 failed, 14 passed in 0.28s 
+MUTANT: close lag uses end_at for replay (close_lag.sql)
+FAILED tests/integration/test_monitor.py::test_alerts_are_written_once_across_iterations 1 failed, 14 passed in 0.39s 
+MUTANT: output baseline window 7 -> 3 days (output_p95.sql)
+FAILED tests/integration/test_monitor.py::test_alerts_are_written_once_across_iterations 1 failed, 14 passed in 0.24s 
+MUTANT: output baseline includes the current day (output_p95.sql)
+FAILED tests/integration/test_monitor.py::test_alerts_are_written_once_across_iterations 1 failed, 14 passed in 0.30s 
+MUTANT: open alerts include closed ones (open_alerts.sql)
+19 passed in 0.91s 
+MUTANT (rerun after adding the churn assertion): open alerts include closed ones (open_alerts.sql)
+FAILED tests/integration/test_monitor.py::test_the_alert_of_a_past_day_is_resolved_when_the_next_day_is_ok 1 failed, 18 passed in 1.74s 

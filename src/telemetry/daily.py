@@ -103,7 +103,7 @@ def daily_inputs(conn, lake: Path, day: date, source: str) -> Path:
         "source": source,
         "max_file_id": n,
         "price_hash": p,
-        "files": [{"file_id": f, "path": path} for f, path in files],
+        "files": [{"file_id": f, "path": path, "rows": n_rows} for f, path, n_rows in files],
         "prices": prices,
     }
     out = lake / "_daily" / f"source={source}" / f"day={day}" / f"inputs-{n}-{p}.json"
@@ -129,6 +129,8 @@ def load_daily(conn, lake: Path, day: date, source: str, run: str) -> tuple[int,
         (stored,) = conn.execute(_sql("stored_file_id"), params).fetchone()
         if stored is not None and n < stored:
             raise DailyError(f"run file id {n} is below the stored {stored}")
+        if stored is not None and not rows:
+            raise DailyError("rebuild produced no groups for a day that has stored rows")
         conn.execute("create temp table daily_fresh (like mart.cost_daily) on commit drop")
         with conn.cursor() as cur:
             cur.executemany(_sql("insert_fresh"), rows)

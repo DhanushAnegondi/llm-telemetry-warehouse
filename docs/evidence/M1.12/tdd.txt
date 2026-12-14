@@ -1,0 +1,156 @@
+FFFFFFFF                                                                 [100%]
+=================================== FAILURES ===================================
+__________________ test_one_iteration_gives_the_exact_results __________________
+
+    def test_one_iteration_gives_the_exact_results():
+>       assert shape(evaluate(hand_made(), NOW)) == [
+            ("orphan_rate", "assistant", 0.3, 0.1, False, "warn", "modeler"),
+            ("orphan_rate", "other", 2.0, 1.0, False, "page", "modeler"),
+            ("orphan_rate", "traffic", 0.05, 0.1, True, "warn", "modeler"),
+            ("cost_vs_baseline", "chat@2026-12-13", 40.0, 30, False, "warn", "modeler"),
+            ("cost_vs_baseline", "embed@2026-12-13", 0.0, 30, True, "warn", "modeler"),
+            ("output_tokens_p95", "v1@2026-12-13", 40.0, 50, True, "warn", "modeler"),
+            ("judge_pass_band", "abc123/correct@2026-12-13", 0.0, 0.0, True, "warn", "evals"),
+            ("stream_missing", "otlp_spans", 0.0, 0.0, True, "page", "broker"),
+            ("stream_lag_s", "otlp_spans", 400.0, 300, False, "page", "lander"),
+            ("unroutable", "otlp_spans", 0.0, 0.0, True, "page", "broker"),
+            ("stream_silent", "otlp_spans", 20.0, 0.0, False, "page", "broker"),
+            ("lander_pii_hits", "ops.metric", 2.0, 0.0, False, "page", "collector"),
+            ("attr_type_errors", "ops.metric", 0.0, 0.0, True, "warn", "lander"),
+            ("content_not_json", "ops.metric", 0.0, 0.0, True, "warn", "lander"),
+            ("span_conflicts", "ops.metric", 0.0, 0.0, True, "warn", "modeler"),
+            ("calls_without_usage", "ops.metric", 0.0, 0.0, True, "warn", "modeler"),
+            ("trace_close_lag_p95_s", "mart.trace", 700.0, 600, False, "warn", "modeler"),
+            ("modeler_pass_s", "ops.metric", 12.0, 30, True, "warn", "modeler"),
+            ("payload_oldest_days", "payloads", 25.0, 21, False, "warn", "lander"),
+        ]
+E       AssertionError: assert [] == [('orphan_rat...n', ...), ...]
+E         
+E         Right contains 19 more items, first extra item: ('orphan_rate', 'assistant', 0.3, 0.1, False, 'warn', ...)
+E         Use -v to get more diff
+
+tests/unit/telemetry/test_monitor.py:65: AssertionError
+____________ test_alerts_are_the_failures_and_the_missing_baselines ____________
+
+    def test_alerts_are_the_failures_and_the_missing_baselines():
+        alerts, resolved = plan(evaluate(hand_made(), NOW))
+>       assert [(a.check_id, a.subject, a.severity, a.dedup_key) for a in alerts] == [
+            ("orphan_rate", "assistant", "warn", "orphan_rate:assistant:warn"),
+            ("orphan_rate", "other", "page", "orphan_rate:other:page"),
+            ("cost_vs_baseline", "chat@2026-12-13", "warn", "cost_vs_baseline:chat@2026-12-13:warn"),
+            ("cost_vs_baseline", "embed@2026-12-13", "info", "cost_vs_baseline:embed@2026-12-13:info"),
+            (
+                "judge_pass_band",
+                "abc123/correct@2026-12-13",
+                "info",
+                "judge_pass_band:abc123/correct@2026-12-13:info",
+            ),
+            ("stream_lag_s", "otlp_spans", "page", "stream_lag_s:otlp_spans:page"),
+            ("stream_silent", "otlp_spans", "page", "stream_silent:otlp_spans:page"),
+            ("lander_pii_hits", "ops.metric", "page", "lander_pii_hits:ops.metric:page"),
+            ("trace_close_lag_p95_s", "mart.trace", "warn", "trace_close_lag_p95_s:mart.trace:warn"),
+            ("payload_oldest_days", "payloads", "warn", "payload_oldest_days:payloads:warn"),
+        ]
+E       AssertionError: assert [] == [('orphan_rat...s:page'), ...]
+E         
+E         Right contains 10 more items, first extra item: ('orphan_rate', 'assistant', 'warn', 'orphan_rate:assistant:warn')
+E         Use -v to get more diff
+
+tests/unit/telemetry/test_monitor.py:90: AssertionError
+____________ test_missing_stream_pages_and_skips_the_stream_checks _____________
+
+    def test_missing_stream_pages_and_skips_the_stream_checks():
+        out = evaluate(make_inputs(broker=Broker(False, 0, 0, 0)), NOW)
+        stream = [
+            (f.result.check_id, f.result.ok) for f in out if f.result.check_id.startswith("stream")
+        ]
+>       assert stream == [("stream_missing", False)]
+E       AssertionError: assert [] == [('stream_missing', False)]
+E         
+E         Right contains one more item: ('stream_missing', False)
+E         Use -v to get more diff
+
+tests/unit/telemetry/test_monitor.py:126: AssertionError
+_____________ test_unreachable_broker_pages_instead_of_going_quiet _____________
+
+    def test_unreachable_broker_pages_instead_of_going_quiet():
+        out = evaluate(make_inputs(broker=None), NOW)
+        broker = [(f.result.check_id, f.result.ok, f.severity) for f in out if f.owner == "broker"]
+>       assert broker == [("broker_unreachable", False, "page")]
+E       AssertionError: assert [] == [('broker_unr...alse, 'page')]
+E         
+E         Right contains one more item: ('broker_unreachable', False, 'page')
+E         Use -v to get more diff
+
+tests/unit/telemetry/test_monitor.py:133: AssertionError
+___________ test_first_iteration_has_no_broker_baseline_and_says_so ____________
+
+    def test_first_iteration_has_no_broker_baseline_and_says_so():
+        out = evaluate(make_inputs(prev_broker=None), NOW)
+        rises = [f for f in out if f.result.check_id in {"unroutable", "stream_silent"}]
+>       assert [(f.result.check_id, f.result.ok) for f in rises] == [
+            ("unroutable", True),
+            ("stream_silent", True),
+        ]
+E       AssertionError: assert [] == [('unroutable...ilent', True)]
+E         
+E         Right contains 2 more items, first extra item: ('unroutable', True)
+E         Use -v to get more diff
+
+tests/unit/telemetry/test_monitor.py:139: AssertionError
+______________ test_published_with_a_growing_stream_is_not_silent ______________
+
+    def test_published_with_a_growing_stream_is_not_silent():
+        inputs = make_inputs(
+            broker=Broker(True, 1020, 5000, 0), prev_broker=Broker(True, 1000, 4980, 0)
+        )
+        silent = [f for f in evaluate(inputs, NOW) if f.result.check_id == "stream_silent"]
+>       assert [(f.result.value, f.result.ok) for f in silent] == [(0.0, True)]
+E       assert [] == [(0.0, True)]
+E         
+E         Right contains one more item: (0.0, True)
+E         Use -v to get more diff
+
+tests/unit/telemetry/test_monitor.py:153: AssertionError
+___________ test_unroutable_rise_pages_and_a_broker_restart_does_not ___________
+
+    def test_unroutable_rise_pages_and_a_broker_restart_does_not():
+        rising = make_inputs(broker=Broker(True, 5, 9, 4), prev_broker=Broker(True, 5, 9, 1))
+        reset = make_inputs(broker=Broker(True, 5, 9, 0), prev_broker=Broker(True, 5, 9, 7))
+        got = [
+            [
+                (f.result.value, f.result.ok)
+                for f in evaluate(i, NOW)
+                if f.result.check_id == "unroutable"
+            ]
+            for i in (rising, reset)
+        ]
+>       assert got == [[(3.0, False)], [(0.0, True)]]
+E       assert [[], []] == [[(3.0, False...[(0.0, True)]]
+E         
+E         At index 0 diff: [] != [(3.0, False)]
+E         Use -v to get more diff
+
+tests/unit/telemetry/test_monitor.py:167: AssertionError
+___________ test_escalation_from_warn_to_page_resolves_the_warn_key ____________
+
+    def test_escalation_from_warn_to_page_resolves_the_warn_key():
+        warn = evaluate(make_inputs(orphans=[("traffic", 20, 10000)]), NOW)
+        page = evaluate(make_inputs(orphans=[("traffic", 200, 10000)]), NOW)
+>       assert [a.dedup_key for a in plan(warn)[0]] == ["orphan_rate:traffic:warn"]
+E       AssertionError: assert [] == ['orphan_rate:traffic:warn']
+E         
+E         Right contains one more item: 'orphan_rate:traffic:warn'
+E         Use -v to get more diff
+
+tests/unit/telemetry/test_monitor.py:173: AssertionError
+=========================== short test summary info ============================
+FAILED tests/unit/telemetry/test_monitor.py::test_one_iteration_gives_the_exact_results
+FAILED tests/unit/telemetry/test_monitor.py::test_alerts_are_the_failures_and_the_missing_baselines
+FAILED tests/unit/telemetry/test_monitor.py::test_missing_stream_pages_and_skips_the_stream_checks
+FAILED tests/unit/telemetry/test_monitor.py::test_unreachable_broker_pages_instead_of_going_quiet
+FAILED tests/unit/telemetry/test_monitor.py::test_first_iteration_has_no_broker_baseline_and_says_so
+FAILED tests/unit/telemetry/test_monitor.py::test_published_with_a_growing_stream_is_not_silent
+FAILED tests/unit/telemetry/test_monitor.py::test_unroutable_rise_pages_and_a_broker_restart_does_not
+FAILED tests/unit/telemetry/test_monitor.py::test_escalation_from_warn_to_page_resolves_the_warn_key
+8 failed in 0.30s

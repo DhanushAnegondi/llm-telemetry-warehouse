@@ -1,4 +1,4 @@
-select file_id, path
+select file_id, path, rows
 from ops.landing_file
 where kind = 'spans'
   and source = %(source)s

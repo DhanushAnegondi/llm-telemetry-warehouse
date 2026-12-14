@@ -1,0 +1,43 @@
+== RED (before the fix)
+E       AssertionError: assert [('orphan_rat...n', ...), ...] == [('orphan_spa...n', ...), ...]
+E       AssertionError: assert [('orphan_rat...3:info'), ...] == [('orphan_spa...s:page'), ...]
+E       AssertionError: assert ['cost_vs_bas...6-03-05:warn'] == ['cost_vs_baseline:chat:warn']
+E       TypeError: plan() takes 1 positional argument but 2 were given
+E       AssertionError: assert (0.0, 50.0, True, 'warn') == (60.0, 50, False, 'warn')
+E       AssertionError: assert (True, 'warn') == (False, 'warn')
+E       AssertionError: assert ['stream_lag_s', 'unroutable'] == ['unroutable']
+E       AssertionError: assert ['orphan_rate:traffic:warn'] == ['orphan_span...traffic:warn']
+E       AssertionError: assert {'cost_vs_bas...t.trace:warn'} == {'cost_vs_bas...t.trace:warn'}
+ERROR    obskit:sink.py:59 {"event": "alert", "check_id": "orphan_rate", "subject": "traffic", "severity": "page", "owner": "modeler", "message": "orphan_rate traffic: 5 above 1", "dedup_key": "orphan_rate:traffic:page"}
+ERROR    obskit:sink.py:59 {"event": "alert", "check_id": "stream_lag_s", "subject": "otlp_spans", "severity": "page", "owner": "lander", "message": "stream_lag_s otlp_spans: 600 above 300", "dedup_key": "stream_lag_s:otlp_spans:page"}
+ERROR    obskit:sink.py:59 {"event": "alert", "check_id": "lander_pii_hits", "subject": "ops.metric", "severity": "page", "owner": "collector", "message": "lander_pii_hits ops.metric: 2 above 0", "dedup_key": "lander_pii_hits:ops.metric:page"}
+E       assert 0 == 1
+ERROR    obskit:sink.py:59 {"event": "alert", "check_id": "orphan_rate", "subject": "traffic", "severity": "page", "owner": "modeler", "message": "orphan_rate traffic: 5 above 1", "dedup_key": "orphan_rate:traffic:page"}
+ERROR    obskit:sink.py:59 {"event": "alert", "check_id": "stream_lag_s", "subject": "otlp_spans", "severity": "page", "owner": "lander", "message": "stream_lag_s otlp_spans: 600 above 300", "dedup_key": "stream_lag_s:otlp_spans:page"}
+ERROR    obskit:sink.py:59 {"event": "alert", "check_id": "lander_pii_hits", "subject": "ops.metric", "severity": "page", "owner": "collector", "message": "lander_pii_hits ops.metric: 2 above 0", "dedup_key": "lander_pii_hits:ops.metric:page"}
+E       assert [0, 0, 0, 0, 0, 0] == [1, 1, 1, 1, 1, 1]
+ERROR    obskit:sink.py:59 {"event": "alert", "check_id": "orphan_rate", "subject": "traffic", "severity": "page", "owner": "modeler", "message": "orphan_rate traffic: 5 above 1", "dedup_key": "orphan_rate:traffic:page"}
+ERROR    obskit:sink.py:59 {"event": "alert", "check_id": "stream_lag_s", "subject": "otlp_spans", "severity": "page", "owner": "lander", "message": "stream_lag_s otlp_spans: 600 above 300", "dedup_key": "stream_lag_s:otlp_spans:page"}
+ERROR    obskit:sink.py:59 {"event": "alert", "check_id": "lander_pii_hits", "subject": "ops.metric", "severity": "page", "owner": "collector", "message": "lander_pii_hits ops.metric: 2 above 0", "dedup_key": "lander_pii_hits:ops.metric:page"}
+E       assert 0 == 1
+ERROR    obskit:sink.py:59 {"event": "alert", "check_id": "orphan_rate", "subject": "traffic", "severity": "page", "owner": "modeler", "message": "orphan_rate traffic: 5 above 1", "dedup_key": "orphan_rate:traffic:page"}
+ERROR    obskit:sink.py:59 {"event": "alert", "check_id": "stream_lag_s", "subject": "otlp_spans", "severity": "page", "owner": "lander", "message": "stream_lag_s otlp_spans: 600 above 300", "dedup_key": "stream_lag_s:otlp_spans:page"}
+ERROR    obskit:sink.py:59 {"event": "alert", "check_id": "lander_pii_hits", "subject": "ops.metric", "severity": "page", "owner": "collector", "message": "lander_pii_hits ops.metric: 2 above 0", "dedup_key": "lander_pii_hits:ops.metric:page"}
+FAILED tests/unit/telemetry/test_monitor.py::test_one_iteration_gives_the_exact_results
+FAILED tests/unit/telemetry/test_monitor.py::test_alerts_are_the_failures_and_the_missing_baselines
+FAILED tests/unit/telemetry/test_monitor.py::test_a_new_day_keeps_the_subject_so_the_day_one_alert_ends_resolved
+FAILED tests/unit/telemetry/test_monitor.py::test_an_open_alert_whose_finding_is_gone_is_resolved
+FAILED tests/unit/telemetry/test_monitor.py::test_output_p95_above_one_and_a_half_times_the_prior_p95_breaches
+FAILED tests/unit/telemetry/test_monitor.py::test_output_p95_without_prior_days_says_no_baseline
+FAILED tests/unit/telemetry/test_monitor.py::test_no_modeler_pass_in_the_window_is_a_breach_not_a_quiet_zero
+FAILED tests/unit/telemetry/test_monitor.py::test_a_stream_that_stops_growing_while_publishing_raises_no_second_page
+FAILED tests/unit/telemetry/test_monitor.py::test_escalation_from_warn_to_page_resolves_the_warn_key
+FAILED tests/integration/test_monitor.py::test_alerts_are_written_once_across_iterations
+FAILED tests/integration/test_monitor.py::test_a_cleared_alert_is_resolved_and_a_recurrence_alerts_again
+FAILED tests/integration/test_monitor.py::test_webhooks_go_out_only_after_the_alert_transaction_commits
+FAILED tests/integration/test_monitor.py::test_the_alert_of_a_past_day_is_resolved_when_the_next_day_is_ok
+13 failed, 6 passed in 1.03s
+
+== GREEN (after the fix)
+...................                                                      [100%]
+19 passed in 1.51s

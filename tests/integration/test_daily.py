@@ -79,6 +79,11 @@ def utc_if_time(v):
     return v.replace(tzinfo=UTC) if isinstance(v, datetime) else v
 
 
+def gold_rows(gold: Path) -> list:
+    rows = pq.read_table(gold, partitioning=None).to_pylist()
+    return sorted(rows, key=lambda r: (r["trace_id"], r["span_id"]))
+
+
 def root(trace, sid, name, start, secs, attrs):
     return span(trace, sid, None, name, start, secs, **attrs)
 
@@ -181,7 +186,7 @@ def fixture_lake(conn, lake: Path) -> None:
     )
 
 
-def spark_daily(lake: Path, inputs: Path) -> None:
+def spark_daily(lake: Path, inputs: Path) -> subprocess.CompletedProcess:
     cmd = [
         "docker",
         "compose",
@@ -200,20 +205,20 @@ def spark_daily(lake: Path, inputs: Path) -> None:
     started = time.monotonic()
     proc = subprocess.run(
         cmd,
-        env={**os.environ, "LTW_LAKE_DIR": str(lake)},
+        env={**os.environ, "LTW_DATA_DIR": str(lake.parent)},
         capture_output=True,
         text=True,
         timeout=900,
     )
     print(proc.stdout, proc.stderr[-6000:], f"wall_s={time.monotonic() - started:.1f}")
-    assert proc.returncode == 0
+    return proc
 
 
 def test_spark_day_rebuild_matches_hand_values_and_the_hourly_marts(db, tmp_path, monkeypatch):
     import psycopg
 
     conn, app = db
-    lake = tmp_path
+    lake = tmp_path / "lake"
     seed_prices(conn)
     fixture_lake(conn, lake)
     run_modeler(monkeypatch, app, lake)
@@ -228,7 +233,7 @@ def test_spark_day_rebuild_matches_hand_values_and_the_hourly_marts(db, tmp_path
     assert doc["max_file_id"] == 5
     assert doc["prices"] == PRICES
 
-    spark_daily(lake, inputs)
+    assert spark_daily(lake, inputs).returncode == 0
 
     gold = lake / f"gold/llm_calls/source=traffic/day=2024-02-17/run-5-{PRICE_HASH}"
     assert (gold / "_SUCCESS").exists()
@@ -287,6 +292,10 @@ def test_spark_day_rebuild_matches_hand_values_and_the_hourly_marts(db, tmp_path
     for key, fields in want.items():
         assert {k: utc_if_time(got[key][k]) for k in fields} == fields
         assert got[key]["day"] == DAY and got[key]["source"] == "traffic"
+    assert {t for t, _ in got}.isdisjoint({2, 3})
+    first = gold_rows(gold)
+    assert spark_daily(lake, inputs).returncode == 0
+    assert gold_rows(gold) == first
 
     with psycopg.connect(app, autocommit=True) as c:
         assert daily.load_daily(c, lake, DAY, "traffic", f"5-{PRICE_HASH}") == (2, 0)
@@ -420,3 +429,104 @@ def test_load_daily_drops_vanished_groups_and_refuses_an_older_file_set(
         monkeypatch.setenv("LTW_LAKE", str(tmp_path))
         assert daily.load_main([*ARGS, "--run", "6-cccccccccccc"]) == 2
         assert c.execute("select max_file_id from mart.cost_daily").fetchall() == [(8,)]
+
+
+def one_trace_lake(conn, lake: Path, trace: int, start: str) -> None:
+    land(
+        conn,
+        lake,
+        "traffic",
+        "2024-02-17T00:00",
+        20,
+        [
+            chat(trace, 2, 1, start, GPT4, "openai", 10, 10, **REPLAY),
+        ],
+        wm="2024-02-17T00:50",
+        eor="2024-02-17T00:50",
+    )
+
+
+def inputs_of(app: str, lake: Path, monkeypatch) -> Path:
+    import psycopg
+
+    monkeypatch.setenv("PG_DSN", app)
+    monkeypatch.setenv("LTW_LAKE", str(lake))
+    with psycopg.connect(app, autocommit=True) as c:
+        return daily.daily_inputs(c, lake, DAY, "traffic")
+
+
+def test_spark_fails_loudly_when_the_rows_read_differ_from_the_files_list(
+    db, tmp_path, monkeypatch
+):
+    conn, app = db
+    lake = tmp_path / "lake"
+    one_trace_lake(conn, lake, 1, "2024-02-17T00:10:01")
+    inputs = inputs_of(app, lake, monkeypatch)
+    doc = json.loads(inputs.read_text())
+    assert [f["rows"] for f in doc["files"]] == [1]
+    doc["files"][0]["rows"] = 2
+    inputs.write_text(json.dumps(doc))
+    assert spark_daily(lake, inputs).returncode != 0
+    assert list(lake.glob("gold/**/_SUCCESS")) == []
+
+
+def test_a_trace_whose_start_is_outside_the_window_is_counted_on_its_first_visible_span(
+    db, tmp_path, monkeypatch
+):
+    conn, app = db
+    lake = tmp_path / "lake"
+    land(
+        conn,
+        lake,
+        "traffic",
+        "2024-02-16T20:00",
+        5,
+        [
+            root(8, 1, "chat_turn", "2024-02-16T20:30:00", 2, REPLAY),
+        ],
+        wm="2024-02-16T20:40",
+    )
+    one_trace_lake(conn, lake, 8, "2024-02-17T00:20:01")
+    inputs = inputs_of(app, lake, monkeypatch)
+    assert [f["file_id"] for f in json.loads(inputs.read_text())["files"]] == [2]
+    assert spark_daily(lake, inputs).returncode == 0
+    (gold,) = lake.glob("gold/llm_calls/source=traffic/day=2024-02-17/run-*")
+    (row,) = gold_rows(gold)
+    assert int.from_bytes(row["trace_id"], "big") == 8
+    assert utc_if_time(row["trace_start"]) == ts("2024-02-17T00:20:01")
+
+
+def test_load_daily_refuses_an_empty_rebuild_of_a_stored_day(db, tmp_path, monkeypatch):
+    import psycopg
+
+    _, app = db
+    synthetic_gold(tmp_path, "7-aaaaaaaaaaaa", ["a"])
+    synthetic_gold(tmp_path, "9-dddddddddddd", [])
+    monkeypatch.setenv("PG_DSN", app)
+    monkeypatch.setenv("LTW_LAKE", str(tmp_path))
+    with psycopg.connect(app, autocommit=True) as c:
+        assert daily.load_daily(c, tmp_path, DAY, "traffic", "7-aaaaaaaaaaaa") == (1, 0)
+        assert daily.load_main([*ARGS, "--run", "9-dddddddddddd"]) == 2
+        assert c.execute("select feature, max_file_id from mart.cost_daily").fetchall() == [
+            ("a", 7)
+        ]
+
+
+def test_load_daily_rolls_back_every_write_when_a_later_statement_fails(db, tmp_path, monkeypatch):
+    import psycopg
+
+    _, app = db
+    synthetic_gold(tmp_path, "7-aaaaaaaaaaaa", ["a", "b"])
+    synthetic_gold(tmp_path, "8-bbbbbbbbbbbb", ["a"])
+    real = daily._sql
+    boom = "select 1 / 0 where %(day)s::date is not null and %(source)s::text is not null"
+    with psycopg.connect(app, autocommit=True) as c:
+        assert daily.load_daily(c, tmp_path, DAY, "traffic", "7-aaaaaaaaaaaa") == (2, 0)
+        monkeypatch.setattr(
+            daily, "_sql", lambda n: boom if n == "delete_vanished_daily" else real(n)
+        )
+        with pytest.raises(psycopg.errors.DivisionByZero):
+            daily.load_daily(c, tmp_path, DAY, "traffic", "8-bbbbbbbbbbbb")
+        assert c.execute(
+            "select feature, max_file_id, price_hash from mart.cost_daily order by feature"
+        ).fetchall() == [("a", 7, "aaaaaaaaaaaa"), ("b", 7, "aaaaaaaaaaaa")]

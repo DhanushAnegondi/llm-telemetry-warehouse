@@ -7,6 +7,7 @@ import time
 from collections import Counter
 from collections.abc import Sequence
 from dataclasses import dataclass
+from datetime import timedelta
 from pathlib import Path
 
 import psycopg
@@ -23,6 +24,8 @@ PREFETCH = 100
 IDLE_S = 0.05
 CONFIG_ERROR, UNDECODABLE, FENCED = 1, 2, 4
 COLLECTOR_CONFIG = Path("collector/config.yaml")
+PAYLOAD_TTL = timedelta(days=21)
+EXPIRE_EVERY_S = 3600
 
 
 @dataclass(frozen=True, slots=True)
@@ -102,13 +105,25 @@ def commit(conn: psycopg.Connection, flush: Flush) -> bool:
     return True
 
 
+def expire_payloads(conn: psycopg.Connection, roots: landing.Roots, older_than: timedelta) -> int:
+    with conn.transaction():
+        paths = conn.execute(
+            "delete from ops.landing_file where kind = 'payloads' and landed_at < now() - %s"
+            " returning path",
+            (older_than,),
+        ).fetchall()
+        for (path,) in paths:
+            (roots.payloads / path).unlink(missing_ok=True)
+    return len(paths)
+
+
 def run_lander(ctx: LanderContext, stream, conn, stop_after: int | None = None) -> int:
     first = ledger.next_offset(conn, CONSUMER, STREAM)
     if stop_after is not None and first > stop_after:
         return 0
     pending: list[tuple[Delivery, otlp.Decoded]] = []
     n_spans = n_bytes = 0
-    started = time.monotonic()
+    started, expired_at = time.monotonic(), float("-inf")
 
     def flush() -> bool:
         decoded = [d for _, d in pending]
@@ -121,6 +136,9 @@ def run_lander(ctx: LanderContext, stream, conn, stop_after: int | None = None) 
     feed = stream.consume(STREAM, first, PREFETCH, IDLE_S)
     try:
         for d in feed:
+            if time.monotonic() - expired_at >= EXPIRE_EVERY_S:
+                expire_payloads(conn, ctx.roots, PAYLOAD_TTL)
+                expired_at = time.monotonic()
             if d is not None:
                 try:
                     decoded = otlp.decode(d.body, d.offset, ctx.pats)

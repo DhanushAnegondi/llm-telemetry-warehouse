@@ -374,6 +374,15 @@ not atomic (sp-7); a price-only rerun gets a new P. `telemetry load-daily --day 
 vanished groups, stores N and P. Spark never writes Postgres. Rejected: a second Spark implementation of leaf and
 attribution rules (two definitions drift; the M3.2 oracle is the independent one).
 
+Window limit (fix round 1): the window sees spans from D - 1 h on. A trace whose first span is earlier than D - 1 h
+shows only its later spans, so its start is the first visible span and it is counted on D, while `mart.trace` (which
+reads back from the stored hour) keeps the true start. This only happens for a trace longer than one hour, the same
+limit as `trace_too_long`. Dropping traces with no visible root was rejected: a trace with a lost root (broken
+propagation) is a real orphan and the hourly mart holds it. `inputs-<N>-<P>.json` lists `rows` per file; the job fails
+and removes `_SUCCESS` when the rows it read differ from their sum. `load-daily` refuses a rebuild with no groups for a
+day that has stored rows (exit 2), so the stored N is never lost. Test:
+`test_a_trace_whose_start_is_outside_the_window_is_counted_on_its_first_visible_span`.
+
 Agreement checks (dqkit): `hourly_vs_daily.error.sql` - for days whose stored N covers every manifest file of the day
 and whose P equals the current price hash: the 24 `mart.cost_hourly` rows sum to the `mart.cost_daily` row per group,
 exactly (numeric). Both marts hold only traces with n_calls > 0 and group by the trace's model (`mixed`, `unknown`

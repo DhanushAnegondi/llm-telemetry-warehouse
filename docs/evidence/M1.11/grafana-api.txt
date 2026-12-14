@@ -1,0 +1,14 @@
+dashboard uid ltw-ai12 provisioned True panels 13 sql_equals_file True
+Cost per feature (hourly)                            status=200 error=None
+Cost per tenant (hourly)                             status=200 error=None
+Cost per model (hourly)                              status=200 error=None
+Cost per prompt_version (hourly)                     status=200 error=None
+Cost per feature (daily)                             status=200 error=None
+Cost per tenant (daily)                              status=200 error=None
+Cost per model (daily)                               status=200 error=None
+Cost per prompt_version (daily)                      status=200 error=None
+Cost per conversation (top 50)                       status=200 error=None
+Output tokens p95 per prompt_version                 status=200 error=None
+Orphan span rate per source                          status=200 error=None
+Judge pass rate per rubric item (Wilson 95% band)    status=200 error=None
+Alerts                                               status=200 error=None

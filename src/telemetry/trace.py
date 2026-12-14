@@ -3,7 +3,7 @@ from dataclasses import dataclass, fields, replace
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 
-from telemetry.cost import Price, Usage, call_cost, pick_price
+from telemetry.cost import Price, Usage, bad_usage, call_cost, pick_price
 
 INFERENCE = {"chat", "text_completion", "generate_content"}
 ENTRY_SPANS = ("chat_turn", "invoke_agent")
@@ -65,6 +65,7 @@ class TraceResult:
     last_end_ns: int
     span_conflicts: int
     calls_without_usage: int
+    bad_usage_calls: int
 
 
 def build(spans: Sequence[SpanRow], prices: Sequence[Price]) -> TraceResult:
@@ -131,7 +132,8 @@ def build(spans: Sequence[SpanRow], prices: Sequence[Price]) -> TraceResult:
         last_file_id=max(s.file_id for s in spans),
     )
     end_ns = max(s.end_ns for s in spans)
-    return TraceResult(row, calls, end_ns, conflicts, len(leaves) - len(with_usage))
+    bad = sum(1 for c in calls if bad_usage(c.usage))
+    return TraceResult(row, calls, end_ns, conflicts, len(leaves) - len(with_usage), bad)
 
 
 def _body(s: SpanRow) -> SpanRow:

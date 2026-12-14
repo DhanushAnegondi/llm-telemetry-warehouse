@@ -197,7 +197,7 @@ class FailingExporter(InMemorySpanExporter):
     "exporter, code, counts",
     [
         (InMemorySpanExporter, 0, "turns_sent=2 spans_dropped=0 export_failures=0"),
-        (FailingExporter, 1, "turns_sent=2 spans_dropped=0 export_failures=5"),
+        (FailingExporter, 1, "turns_sent=2 spans_dropped=0 export_failures=4"),
     ],
 )
 def test_cli_exits_1_with_counts_on_export_failure(monkeypatch, capsys, exporter, code, counts):

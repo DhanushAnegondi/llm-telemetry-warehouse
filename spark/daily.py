@@ -6,7 +6,7 @@ from decimal import Decimal
 from pathlib import Path
 
 import pandas as pd
-from pyspark.sql import SparkSession
+from pyspark.sql import Observation, SparkSession
 from pyspark.sql import functions as F
 
 from telemetry.cost import Price
@@ -139,17 +139,23 @@ def main() -> None:
         [(p, f["file_id"]) for p, f in zip(paths, doc["files"], strict=True)],
         "path string, file_id long",
     )
+    seen = Observation("spans")
     spans = (
         spark.read.parquet(*paths)
         .select(*COLUMNS, F.regexp_replace("_metadata.file_path", "^file:(//)?", "").alias("path"))
-        .join(F.broadcast(files), "path", "left")
+        .join(F.broadcast(files), "path")
         .drop("path")
+        .observe(seen, F.count(F.lit(1)).alias("n"))
     )
     prices = [to_price(p) for p in doc["prices"]]
     gold = spans.groupBy("trace_id").applyInPandas(make_calls(prices, day), OUT_SCHEMA)
     out = lake / "gold" / "llm_calls" / f"source={doc['source']}" / f"day={day}"
     out /= f"run-{doc['max_file_id']}-{doc['price_hash']}"
     gold.write.mode("overwrite").parquet(str(out))
+    listed, read = sum(f["rows"] for f in doc["files"]), seen.get["n"]
+    if read != listed:
+        (out / "_SUCCESS").unlink()
+        raise SystemExit(f"read {read} span rows, the files list has {listed}")
     n, traces = spark.read.parquet(str(out)).agg(F.count("*"), F.countDistinct("trace_id")).first()
     print(f"gold {out.name} rows={n} traces={traces} seconds={time.monotonic() - started:.1f}")
 
