@@ -1,0 +1,9 @@
+RED: old migrate.sh
+>       assert edited.returncode != 0
+E       assert 0 != 0
+E        +  where 0 = CompletedProcess(args=['bash', 'docker/migrate.sh'], returncode=0, stdout='applied 0\n', stderr='NOTICE:  relation "schema_migrations" already exists, skipping\n').returncode
+
+tests/integration/test_migrate_hash.py:45: AssertionError
+=========================== short test summary info ============================
+FAILED tests/integration/test_migrate_hash.py::test_an_edited_applied_file_fails_the_run_and_is_named
+1 failed in 0.79s

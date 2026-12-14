@@ -1,0 +1,9 @@
+command: make prices
+2026-12-14T20:36:11Z
+uv run python scripts/load_prices.py
+CREATE TABLE AS
+COPY 7
+INSERT 0 7
+exit=0
+7
+2026-12-14T20:36:11Z

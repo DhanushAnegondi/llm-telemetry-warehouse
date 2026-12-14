@@ -1,5 +1,24 @@
-command: make migrate (twice)
-2026-12-14T20:20:22Z
+command: drop schemas ops ref mart eval and public.schema_migrations; make migrate (twice)
+2026-12-14T20:36:07Z
+NOTICE:  drop cascades to 15 other objects
+DETAIL:  drop cascades to table eval.dataset_version
+drop cascades to table eval.judge_version
+drop cascades to table eval.calibration
+drop cascades to table eval.run
+drop cascades to table eval.judgment
+drop cascades to table mart.trace
+drop cascades to table mart.cost_hourly
+drop cascades to table mart.cost_daily
+drop cascades to table ref.model_price
+drop cascades to table ops.stream_commit
+drop cascades to table ops.landing_file
+drop cascades to table ops.job_watermark
+drop cascades to table ops.alert
+drop cascades to table ops.metric
+drop cascades to table ops.dq_result
+DROP SCHEMA
+DROP TABLE
+drop_exit=0
 bash docker/migrate.sh
 applied 5
 exit=0
@@ -8,7 +27,25 @@ NOTICE:  relation "schema_migrations" already exists, skipping
 applied 0
 exit=0
 5
-eval=5
-mart=3
-ops=6
-ref=1
+eval.calibration
+eval.dataset_version
+eval.judge_version
+eval.judgment
+eval.run
+mart.cost_daily
+mart.cost_hourly
+mart.trace
+ops.alert
+ops.dq_result
+ops.job_watermark
+ops.landing_file
+ops.metric
+ops.stream_commit
+ref.model_price
+ref.price
+function ref.model_prices
+ltw_admin
+ltw_app
+ltw_payload
+ltw_reader
+2026-12-14T20:36:09Z
