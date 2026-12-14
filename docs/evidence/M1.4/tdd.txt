@@ -1,0 +1,31 @@
+# RED: tests written first, src/assistant holds wrong-on-purpose stubs
+$ uv run pytest tests/unit/assistant -q
+20 failed in 1.16s
+E       AssertionError: assert 1 == 0
+E       AssertionError: assert 1 == 2
+E       AssertionError: assert Decimal('0') == Decimal('0.00045')
+E       AssertionError: assert Decimal('0') == Decimal('0.00075')
+E       AssertionError: assert [] == ['first ok', 'second ok']
+E       NotImplementedError
+FAILED tests/unit/assistant/test_assistant_agent.py::test_bad_tool_arguments_return_an_error_result
+FAILED tests/unit/assistant/test_assistant_agent.py::test_budget_allows_exact_fit
+FAILED tests/unit/assistant/test_assistant_agent.py::test_budget_boundary - F...
+FAILED tests/unit/assistant/test_assistant_agent.py::test_budget_stops_before_second_call
+FAILED tests/unit/assistant/test_assistant_agent.py::test_check_refund_by_hand
+FAILED tests/unit/assistant/test_assistant_agent.py::test_cost_usd_by_hand - ...
+FAILED tests/unit/assistant/test_assistant_agent.py::test_log_written_before_record_usage
+FAILED tests/unit/assistant/test_assistant_agent.py::test_main_needs_the_key_in_the_environment
+FAILED tests/unit/assistant/test_assistant_agent.py::test_main_stops_at_budget
+FAILED tests/unit/assistant/test_assistant_agent.py::test_prompt_version_is_validated
+FAILED tests/unit/assistant/test_assistant_agent.py::test_record_usage_gets_raw_api_numbers
+FAILED tests/unit/assistant/test_assistant_agent.py::test_request_shape_and_cached_system_prompt
+FAILED tests/unit/assistant/test_assistant_agent.py::test_reserve_usd_by_hand
+FAILED tests/unit/assistant/test_assistant_agent.py::test_span_usage_mapping_d006
+FAILED tests/unit/assistant/test_assistant_agent.py::test_step_limit - NotImp...
+FAILED tests/unit/assistant/test_assistant_agent.py::test_tool_loop_tree_and_thread
+FAILED tests/unit/assistant/test_assistant_agent.py::test_unfinished_answers_raise[max_tokens]
+FAILED tests/unit/assistant/test_assistant_agent.py::test_unfinished_answers_raise[refusal]
+FAILED tests/unit/assistant/test_assistant_agent.py::test_usage_log_line_shape
+FAILED tests/unit/assistant/test_assistant_agent.py::test_wildchat_prompts_filters
+=================================== FAILURES ===================================
+=========================== short test summary info ============================

@@ -4,6 +4,7 @@ version = "0.1.0"
 description = "LLM telemetry warehouse and eval platform"
 requires-python = ">=3.12"
 dependencies = [
+    "anthropic>=2.21.0",
     "pika>=1.5.1",
     "psycopg[binary]>=3.2",
     "tiktoken>=0.14.0",

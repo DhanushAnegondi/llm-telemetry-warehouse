@@ -1,0 +1,258 @@
+"""Live assistant: Claude Haiku 5.5, cached system prompt, one tool on a thread pool.
+
+Order inside one model call (docs/design.md section 3 and 9): the raw API usage goes to the
+usage log first, then the span gets its usage. The log is the provider side of reconciliation.
+"""
+
+import json
+import re
+import uuid
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import dataclass
+from datetime import UTC, datetime
+from decimal import Decimal
+from pathlib import Path
+
+import genai
+from opentelemetry import trace
+from opentelemetry.trace import SpanKind
+
+MODEL = "claude-haiku-5-5"
+MAX_TOKENS = 1024
+MAX_CALLS = 4  # model calls per answer (llm-engineering rule 8 allows 6)
+AGENT = "ltw-assistant"
+
+# USD per MTok, prompts up to 100K tokens (docs/sources/claude-api.md cl-4).
+# 5-minute cache only (A-8).
+PRICE = {
+    "input": Decimal("0.10"),
+    "write": Decimal("0.125"),
+    "read": Decimal("0.01"),
+    "output": Decimal("0.50"),
+}
+MTOK = Decimal(1_000_000)
+
+TOOL = {
+    "name": "check_refund",
+    "description": "Check refund eligibility under the return policy. Returns eligible, "
+    "refund_percent and the reason. Call it for every refund or return question.",
+    "input_schema": {
+        "type": "object",
+        "properties": {
+            "days_since_delivery": {"type": "integer", "minimum": 0},
+            "item_state": {"type": "string", "enum": ["unopened", "opened", "defective"]},
+        },
+        "required": ["days_since_delivery", "item_state"],
+        "additionalProperties": False,
+    },
+}
+# state -> (window in days, refund percent): the return policy in the system prompt
+REFUND_RULES = {"unopened": (30, 100), "opened": (14, 50), "defective": (90, 100)}
+
+
+class Stopped(Exception):
+    """The model did not finish an answer (truncated, refused or out of steps)."""
+
+
+class StepLimit(Stopped): ...
+
+
+class BudgetExceeded(Exception): ...
+
+
+@dataclass(frozen=True)
+class AgentResult:
+    text: str
+    calls: int
+    cost_usd: Decimal
+
+
+class Budget:
+    def __init__(self, limit_usd):
+        self.limit = Decimal(str(limit_usd))
+        self.spent = Decimal(0)
+
+    def check(self, reserve: Decimal) -> None:
+        if self.spent + reserve > self.limit:
+            raise BudgetExceeded(f"spent {self.spent} + reserve {reserve} > limit {self.limit}")
+
+    def add(self, usage: dict) -> None:
+        self.spent += cost_usd(usage)
+
+
+def cost_usd(usage: dict) -> Decimal:
+    """Price one logged usage block. input_tokens excludes cache tokens (cl-1)."""
+    inp = usage.get("input_tokens") or 0
+    write = usage.get("cache_creation_input_tokens") or 0
+    read = usage.get("cache_read_input_tokens") or 0
+    if inp + write + read > 100_000:
+        raise ValueError("prompt over 100K tokens: the other Haiku 5.5 price tier is not loaded")
+    total = (
+        inp * PRICE["input"]
+        + write * PRICE["write"]
+        + read * PRICE["read"]
+        + (usage.get("output_tokens") or 0) * PRICE["output"]
+    )
+    return total / MTOK
+
+
+def reserve_usd(chars: int, max_tokens: int) -> Decimal:
+    """Worst case for the next call: every 2 characters count as an uncached write token."""
+    return (Decimal(chars) / 2 * PRICE["write"] + max_tokens * PRICE["output"]) / MTOK
+
+
+def check_refund(days_since_delivery: int, item_state: str) -> dict:
+    d = days_since_delivery
+    if not isinstance(d, int) or isinstance(d, bool) or not 0 <= d <= 3650:
+        raise ValueError("days_since_delivery must be a whole number from 0 to 3650")
+    if item_state not in REFUND_RULES:
+        raise ValueError(f"item_state must be one of {sorted(REFUND_RULES)}")
+    window, percent = REFUND_RULES[item_state]
+    if d > window:
+        why = f"{item_state} items can be returned within {window} days"
+        return {"eligible": False, "refund_percent": 0, "reason": why}
+    why = f"{item_state} item, {d} days after delivery, inside the {window} day window"
+    return {"eligible": True, "refund_percent": percent, "reason": why}
+
+
+def load_system(version: str) -> str:
+    if not re.fullmatch(r"[a-z0-9-]+", version):
+        raise ValueError("prompt version must match [a-z0-9-]+")
+    return (Path(__file__).parent / "prompts" / f"{version}.md").read_text(encoding="utf-8")
+
+
+def _part(block) -> dict | None:
+    d = block if isinstance(block, dict) else block.model_dump(mode="json")
+    if d["type"] == "text":
+        return {"type": "text", "content": d["text"]}
+    if d["type"] == "tool_use":
+        return {"type": "tool_call", "id": d["id"], "name": d["name"], "arguments": d["input"]}
+    if d["type"] == "tool_result":
+        return {"type": "tool_call_response", "id": d["tool_use_id"], "response": d["content"]}
+    return None  # thinking blocks carry no content we record
+
+
+def _message(role: str, content) -> dict:
+    blocks = [{"type": "text", "text": content}] if isinstance(content, str) else content
+    parts = [p for p in map(_part, blocks) if p]
+    if parts and all(p["type"] == "tool_call_response" for p in parts):
+        role = "tool"
+    return {"role": role, "parts": parts}
+
+
+def _run_tool(block) -> dict:
+    """Runs on a pool worker; the span parent comes from the copied context."""
+    with trace.get_tracer("assistant").start_as_current_span(
+        f"execute_tool {block.name}", kind=SpanKind.INTERNAL
+    ) as span:
+        span.set_attribute("gen_ai.operation.name", "execute_tool")
+        span.set_attribute("gen_ai.tool.name", block.name)
+        span.set_attribute("gen_ai.tool.call.id", block.id)
+        span.set_attribute("gen_ai.tool.type", "function")
+        span.set_attribute("gen_ai.tool.call.arguments", json.dumps(block.input))
+        try:
+            if block.name != TOOL["name"]:
+                raise ValueError(f"unknown tool {block.name}")
+            out, err = json.dumps(check_refund(**block.input)), False
+        except (TypeError, ValueError) as e:
+            out, err = json.dumps({"error": str(e)}), True
+        span.set_attribute("gen_ai.tool.call.result", out)
+    return {"type": "tool_result", "tool_use_id": block.id, "content": out, "is_error": err}
+
+
+def _call(client, req, log, budget, attrs) -> tuple:
+    chars = len(json.dumps(req, default=lambda b: b.model_dump(mode="json")))
+    if budget:
+        budget.check(reserve_usd(chars, MAX_TOKENS))
+    started = datetime.now(UTC).isoformat()
+    with genai.chat_span(MODEL, "anthropic") as span:
+        for k, v in attrs.items():
+            span.set_attribute(k, v)
+        resp = client.messages.create(**req)
+        ended = datetime.now(UTC).isoformat()
+        ctx = span.get_span_context()
+        usage = resp.usage.model_dump(mode="json")
+        line = {
+            "response_id": resp.id,
+            "model": resp.model,
+            "trace_id": f"{ctx.trace_id:032x}",
+            "span_id": f"{ctx.span_id:016x}",
+            "started_at": started,
+            "ended_at": ended,
+            "usage": usage,
+        }
+        log.parent.mkdir(parents=True, exist_ok=True)
+        with log.open("a", encoding="utf-8") as f:
+            f.write(json.dumps(line) + "\n")
+        if budget:
+            budget.add(usage)
+        # only now the span: the log line above is the provider-truth side of reconciliation
+        genai.record_usage(
+            span,
+            resp.usage.input_tokens,
+            resp.usage.output_tokens,
+            resp.usage.cache_read_input_tokens or 0,
+            resp.usage.cache_creation_input_tokens or 0,
+        )
+        span.set_attribute("gen_ai.response.model", resp.model)
+        span.set_attribute("gen_ai.response.id", resp.id)
+        span.set_attribute("gen_ai.response.finish_reasons", [resp.stop_reason])
+        genai.record_content(
+            span,
+            [_message(m["role"], m["content"]) for m in req["messages"]],
+            [_message("assistant", resp.content)],
+            [{"type": "text", "content": req["system"][0]["text"]}],
+        )
+    return resp, cost_usd(usage)
+
+
+def answer(prompt, prompt_version, client, log, budget=None) -> AgentResult:
+    system = [
+        {
+            "type": "text",
+            "text": load_system(prompt_version),
+            "cache_control": {"type": "ephemeral"},  # 5-minute TTL (A-8)
+        }
+    ]
+    messages = [{"role": "user", "content": prompt}]
+    conv = str(uuid.uuid4())
+    attrs = {
+        "gen_ai.conversation.id": conv,
+        "app.feature": "assistant",
+        "app.tenant": "internal",
+        "app.prompt_version": prompt_version,
+        "app.turn_index": 1,
+        "app.language": "English",
+        "app.toxic": False,
+        "app.redacted": False,
+    }
+    root_attrs = attrs | {"gen_ai.operation.name": "invoke_agent", "gen_ai.agent.name": AGENT}
+    total = Decimal(0)
+    with (
+        trace.get_tracer("assistant").start_as_current_span(
+            f"invoke_agent {AGENT}", kind=SpanKind.INTERNAL, attributes=root_attrs
+        ),
+        ThreadPoolExecutor(max_workers=4, thread_name_prefix="assistant-tool") as pool,
+    ):
+        for n in range(1, MAX_CALLS + 1):
+            req = {
+                "model": MODEL,
+                "max_tokens": MAX_TOKENS,
+                "output_config": {"effort": "low"},
+                "system": system,
+                "tools": [TOOL],
+                "messages": messages,
+            }
+            resp, cost = _call(client, req, log, budget, attrs)
+            total += cost
+            if resp.stop_reason == "end_turn":
+                text = "".join(b.text for b in resp.content if b.type == "text")
+                return AgentResult(text, n, total)
+            if resp.stop_reason != "tool_use":
+                raise Stopped(f"stop_reason {resp.stop_reason}")
+            if n == MAX_CALLS:
+                raise StepLimit(f"still asking for tools after {MAX_CALLS} calls")
+            uses = [b for b in resp.content if b.type == "tool_use"]
+            futures = [genai.submit_in_context(pool, _run_tool, b) for b in uses]
+            messages.append({"role": "assistant", "content": resp.content})
+            messages.append({"role": "user", "content": [f.result() for f in futures]})

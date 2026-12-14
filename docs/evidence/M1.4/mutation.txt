@@ -1,0 +1,22 @@
+# Mutation checks: each mutation applied alone to src/assistant, tests rerun, source restored
+$ uv run python mutate.py   (18 mutations, scratch script)
+RED (killed)     | read price 0.01 -> 0.1 | test_cost_usd_by_hand
+RED (killed)     | reserve chars/2 -> /4 | test_reserve_usd_by_hand
+RED (killed)     | budget check > -> >= | test_budget_boundary
+RED (killed)     | budget never accumulates | test_budget_stops_before_second_call, test_main_stops_at_budget
+RED (killed)     | pass cache-summed input to record_usage (D-006 double count) | test_record_usage_gets_raw_api_numbers, test_span_usage_mapping_d006
+RED (killed)     | usage log written after record_usage | test_log_written_before_record_usage
+RED (killed)     | log span_id wrong | test_usage_log_line_shape
+RED (killed)     | cache_control dropped | test_request_shape_and_cached_system_prompt
+RED (killed)     | tool submit without context copy | test_tool_loop_tree_and_thread
+RED (killed)     | step limit off by one | test_step_limit
+RED (killed)     | unfinished stop reason accepted | test_unfinished_answers_raise[max_tokens], test_unfinished_answers_raise[refusal]
+RED (killed)     | opened refund 50 -> 60 | test_check_refund_by_hand
+RED (killed)     | tool error not flagged | test_bad_tool_arguments_return_an_error_result
+RED (killed)     | prompt version not validated | test_prompt_version_is_validated
+RED (killed)     | toxic prompts not filtered | test_wildchat_prompts_filters
+RED (killed)     | SDK own spans left on | test_sdk_own_spans_are_off[make_client-0]
+RED (killed)     | missing key returns 1 | test_main_needs_the_key_in_the_environment
+RED (killed)     | budget stop does not break | test_main_stops_at_budget
+survived=0 of 18
+exit=0
