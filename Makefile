@@ -62,3 +62,9 @@ daily:
 	&& LTW_LAKE=$(LTW_LAKE) uv run python -m telemetry load-daily --day $(DAY) --source $(SOURCE) --run $${run#inputs-}
 
 .PHONY: daily
+
+drill:
+	@test -n "$(NAME)" || { echo "usage: make drill NAME=dup_export [ARGS='--day 2024-02-17']"; exit 2; }
+	uv run python -m scripts.drills $(NAME) $(ARGS)
+
+.PHONY: drill

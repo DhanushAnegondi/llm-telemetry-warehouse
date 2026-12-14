@@ -1,0 +1,59 @@
+revision bc51ab5 + uncommitted M2.1; 2026-12-14T21:37:41Z; dev stack ltw-*, scratch db/stream/collector per drill; no Claude API calls
+
+$ python -m scripts.drills dup_export
+drill dup_export: Duplicate export
+SKIP dup_export gold_has_0_duplicates: needs spark daily, runs in M3.1
+PASS dup_export stream_messages_after_republish: want 101 got 101
+PASS dup_export hand_traces: want 50 got 50
+PASS dup_export hand_cost_usd: want 0.125 got 0.125000000000
+PASS dup_export trace_rows_unchanged: want 50 got 50
+PASS dup_export cost_usd_unchanged: want 0.125000000000 got 0.125000000000
+PASS dup_export max_revision_unchanged: want 1 got 1
+PASS dup_export: 6/6 checks
+exit=0
+
+$ python -m scripts.drills modeler_crash
+drill modeler_crash: Modeler crash mid-upsert
+injected: killed inside the pass transaction
+PASS modeler_crash hand_traces_recovered: want 50 got 50
+PASS modeler_crash rows_after_crash: want 0 got 0
+PASS modeler_crash watermarks_after_crash: want 0 got 0
+PASS modeler_crash recovered_except_all_clean: want 0 got 0
+PASS modeler_crash clean_except_all_recovered: want 0 got 0
+PASS modeler_crash max_revision: want 1 got 1
+PASS modeler_crash: 6/6 checks
+exit=0
+
+$ python -m scripts.drills propagation
+{"event": "alert", "check_id": "orphan_span_rate", "subject": "assistant", "severity": "page", "owner": "modeler", "message": "orphan_span_rate assistant: 25 above 1", "dedup_key": "orphan_span_rate:assistant:page"}
+drill propagation: Broken context propagation
+orphan_rate rows (source, orphans, spans): [('assistant', 1, 4)]
+PASS propagation orphan_spans: want 1 got 1
+PASS propagation orphan_span_rate_pct: want > 1.0 got 25.0
+PASS propagation zero_call_traces: want 1 got 1
+PASS propagation page_alerts_orphan_span_rate: want 1 got 1
+PASS propagation cost_hourly_usd_is_the_two_calls_only: want 0.0003 got 0.000300000000
+PASS propagation: 5/5 checks
+exit=0
+
+$ python -m scripts.drills pii
+drill pii: PII in prompts
+payload rows scanned: 22; spans_dropped 0
+PASS pii turns_sent: want 50 got 50
+PASS pii spans_with_collector_mask_count: want 50 got 50
+PASS pii payload_rows_scanned: want > 0 got 22
+PASS pii pii_leak_hits_on_payloads: want 0 got 0
+PASS pii lander_pii_hits: want 0 got 0
+PASS pii: 5/5 checks
+exit=0
+
+$ python -m scripts.drills judge_swap
+drill judge_swap: Judge swapped silently
+blocked: judge answered as claude-haiku-5-5, registered claude-sonnet-5-5
+PASS judge_swap exit_code: want 3 got 3
+PASS judge_swap eval_run_status: want blocked got blocked
+PASS judge_swap judgments_written: want 0 got 0
+PASS judge_swap judge_calls_before_block: want 1 got 1
+PASS judge_swap judge_fingerprint_rows: want 0 got 0
+PASS judge_swap: 5/5 checks
+exit=0

@@ -57,3 +57,44 @@ Run from the repository root. `docker exec ltw-postgres sh -c 'psql -U "$POSTGRE
 
 Recovery: the evidence copy restores `ops` and `mart` (`psql -f` on the dump after step 7) and the
 lake (`tar -xzf`); the stream cannot be restored, so a failed rerun is fixed by replaying again.
+
+## Drills
+
+One module per row of the failure table (design section 12): `scripts/drills/<name>.py`. Run one
+with `make drill NAME=<name> ARGS='...'` or `uv run python -m scripts.drills <name> ...`. Each
+prints `PASS` or `FAIL` per check with the wanted and the observed value, a last line
+`PASS|FAIL <name>: k/n checks`, and exits 0 or 1. Environment: `PG_DSN` (app role, dev
+Postgres) and `LTW_AMQP_URL` for the dev-stack drills; the scratch drills need only the running
+stack.
+
+Scratch drills touch nothing of the dev pipeline: each creates the database `ltw_drill_<id>`, the
+stream `otlp_spans_<tag>_<pid>` (and for `pii` a Collector container `drill-collector-<pid>` with
+the repository config and only the routing key changed), runs the real lander and modeler in
+process, then drops all of it. Safe beside a month run. No Claude API call.
+
+| Name | Table row | Kind | Needs | Undo |
+|---|---|---|---|---|
+| `dup_export` | Duplicate export | scratch | - | none needed |
+| `modeler_crash` | Modeler crash mid-upsert | scratch | - | none needed |
+| `pii` | PII in prompts | scratch | Docker, `ltw_default` network | none needed |
+| `propagation` | Broken context propagation | scratch, fake client | - | none needed |
+| `judge_swap` | Judge swapped silently | scratch, fake client | - | none needed |
+| `price` | Mid-month price change | dev DB | `PG_DSN`, `LTW_LAKE`, February in `mart.trace` | `--reprice` |
+| `late_child` | Late child span | dev DB, verify only | `--trace HEX`, `--log usage.jsonl` | none |
+| `lander_crash` | Lander crash mid-file | dev stack replay | `--day D --clean-cost USD` | restarts `ltw-lander` |
+| `pg_down` | Postgres down | dev stack replay | `--day D` (`--hold 120`) | starts `ltw-postgres` |
+| `rmq_restart` | RabbitMQ restart | dev stack replay | `--day D` | none |
+
+Replay drills (`lander_crash`, `pg_down`, `rmq_restart`) start `make replay DAY=D`, wait
+`--after` seconds (default 20), inject, hold `--hold` seconds, restore, wait for the replay to
+print `turns_sent`, then wait up to `--settle` seconds (default 600) for `mart.trace` to count
+`turns_sent` and for the lander ledger to reach the stream tail. Run them on a reset stack
+(Reset the dev pipeline) and one at a time; each leaves one replayed day in the dev stream.
+
+`price` runs design section 9 steps 1-6 end to end and undoes in a `finally`. If the process died
+between insert and undo, run `make drill NAME=price ARGS=--reprice`: it reprices February with
+default prices and checks `drill_priced` is 0. The drill row stays in `ref.price` as audit.
+
+Not covered by a drill run: the `trace_vs_gold` and gold-duplicate leg of `dup_export` (needs
+Spark `daily`), and the live-agent hold of `late_child` (the assistant has no flag that holds a
+span; the drill checks the result for a trace the operator produced). Both are M3.1 work.

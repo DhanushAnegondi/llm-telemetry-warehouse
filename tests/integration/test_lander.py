@@ -7,6 +7,7 @@ from pathlib import Path
 import psycopg
 import pyarrow.parquet as pq
 import pytest
+from scripts.drills.scratch_stream import scratch_stream, stream_name
 from tests.unit.telemetry.spans import (
     CHAT_A,
     CHAT_B,
@@ -188,21 +189,19 @@ def test_undecodable_message_commits_the_buffer_first_then_skip_offset(conn, tmp
     ]
 
 
-def test_lands_messages_published_to_otlp_spans_on_the_running_broker(conn, tmp_path):
+def test_lands_messages_published_to_its_own_stream_on_the_running_broker(
+    conn, tmp_path, monkeypatch
+):
+    name = stream_name("test")
+    monkeypatch.setattr(lander, "STREAM", name)
     stream = Stream(AMQP)
     try:
-        tail = stream.tail_offset(lander.STREAM)
-        if tail > 0:
-            seed = ledger.CommitCounts(0, 0, 0, 0, 0, 0, 0)
-            with conn.transaction():
-                ledger.insert_commit(conn, "lander", lander.STREAM, tail - 1, tail - 1, counts=seed)
-        stream.publish_batch(lander.STREAM, [(MSG_A, {}), (MSG_B, {})])
-        last = stream.tail_offset(lander.STREAM) - 1
-        assert lander.run_lander(ctx(tmp_path), stream, conn, stop_after=last) == 0
+        with scratch_stream(name):
+            stream.publish_batch(name, [(MSG_A, {}), (MSG_B, {})])
+            assert lander.run_lander(ctx(tmp_path), stream, conn, stop_after=1) == 0
     finally:
         stream.close()
-    rows = conn.execute(LEDGER).fetchall()[1 if tail > 0 else 0 :]
-    assert rows[0][0] == tail and rows[-1][1] == last
+    assert conn.execute(LEDGER).fetchall() == CLEAN
     spans = [r for k, v in snapshot(tmp_path).items() if k.startswith("lake/") for r in v]
     ids = {r["span_id"] for r in spans}
     assert {ROOT_A, CHAT_A, CHAT_B, EOR_B} <= ids
