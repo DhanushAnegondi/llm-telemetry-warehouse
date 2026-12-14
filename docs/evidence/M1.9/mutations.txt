@@ -1,12 +1,22 @@
-trace_vs_gold mutation=[s/if cost != gold\[0\]:/if False:/] exit=1 1 failed, 7 passed, 56 deselected in 3.03s
-hourly_vs_daily mutation=[s/is distinct from/is not distinct from/] exit=1 5 failed, 1 passed, 58 deselected in 1.76s
-daily_stale mutation=[s/manifest_last_file_id > daily_max_file_id/manifest_last_file_id < daily_max_file_id/] exit=1 1 failed, 1 passed, 62 deselected in 0.66s
-price_scd2 mutation=[s/where previous_to < valid_from/where previous_to > valid_from/] exit=1 2 failed, 3 passed, 59 deselected in 1.63s
-drill_priced mutation=[s/where t.drill_priced/where not t.drill_priced/] exit=1 1 failed, 63 deselected in 0.38s
-unpriced_calls mutation=[s/unpriced_calls > 0/unpriced_calls > 1/] exit=1 1 failed, 1 passed, 62 deselected in 0.48s
-orphan_rate mutation=[s/rate > 0.001/rate > 0.002/] exit=1 1 failed, 3 passed, 60 deselected in 1.13s
-invoice_month mutation=[s/Decimal("0.02")/Decimal("0.05")/] exit=1 1 failed, 4 passed, 59 deselected in 0.83s
-assistant_usage mutation=[s/Decimal("0.02")/Decimal("0.5")/] exit=1 1 failed, 5 passed, 58 deselected in 1.16s
-payload_leak mutation=[s/pattern.search(text)/pattern.search("")/] exit=1 3 failed, 1 passed, 60 deselected in 0.79s
-eval_version_immutable mutation=[s/if actual != stored:/if False:/] exit=1 1 failed, 3 passed, 60 deselected in 0.73s
-bad_usage mutation=[s/counts\[2\] + counts\[3\] > counts\[0\]/counts[2] + counts[3] >= counts[0]/] exit=1 5 failed, 1 passed, 58 deselected in 1.06s
+trace_vs_gold mutation=[s/if cost != gold\[0\]:/if False:/] exit=1 2 failed, 7 passed, 78 deselected in 1.39s
+hourly_vs_daily mutation=[s/is distinct from/is not distinct from/] exit=1 5 failed, 3 passed, 79 deselected in 1.23s
+daily_stale mutation=[s/manifest_last_file_id > daily_max_file_id/manifest_last_file_id < daily_max_file_id/] exit=1 1 failed, 2 passed, 84 deselected in 0.63s
+price_scd2 mutation=[s/where previous_to < valid_from/where previous_to > valid_from/] exit=1 2 failed, 3 passed, 82 deselected in 1.22s
+drill_priced mutation=[s/where t.drill_priced/where not t.drill_priced/] exit=1 1 failed, 86 deselected in 0.29s
+unpriced_calls mutation=[s/unpriced_calls > 0/unpriced_calls > 1/] exit=1 1 failed, 1 passed, 85 deselected in 0.43s
+orphan_rate mutation=[s/rate > 0.001/rate > 0.002/] exit=1 1 failed, 3 passed, 83 deselected in 0.57s
+invoice_month mutation=[s/Decimal("0.02")/Decimal("0.05")/] exit=1 1 failed, 4 passed, 82 deselected in 0.73s
+assistant_usage mutation=[s/Decimal("0.02")/Decimal("0.5")/] exit=1 1 failed, 5 passed, 81 deselected in 0.81s
+payload_leak mutation=[s/pattern.search(text)/pattern.search("")/] exit=1 3 failed, 1 passed, 83 deselected in 0.93s
+eval_version_immutable mutation=[s/if actual != stored:/if False:/] exit=1 1 failed, 3 passed, 83 deselected in 0.64s
+bad_usage mutation=[s/counts\[2\] + counts\[3\] > counts\[0\]/counts[2] + counts[3] >= counts[0]/] exit=1 7 failed, 1 passed, 79 deselected in 1.67s
+hourly_equals_traces mutation=[s/is distinct from/is not distinct from/] exit=1 4 failed, 83 deselected in 0.78s
+event_time_range mutation=[s/f.event_hour < timestamptz/f.event_hour <= timestamptz/] exit=1 1 failed, 86 deselected in 0.25s
+judge_fingerprint mutation=[s/and not exists (/and exists (/] exit=1 2 failed, 1 passed, 84 deselected in 0.65s
+mixed_model_traces mutation=[s/t.model = 'mixed'/t.model = 'unknown'/] exit=1 1 failed, 86 deselected in 0.39s
+trace_too_long mutation=[s/> interval '1 hour'/>= interval '1 hour'/] exit=1 1 failed, 86 deselected in 0.36s
+landing_orphans mutation=[s/sorted(listed - on_disk)/sorted(listed \& on_disk)/] exit=1 2 failed, 1 passed, 84 deselected in 0.59s
+hourly_vs_daily mutation=[s/on s.source = hd.source/on s.source = hd.source and false/] exit=1 2 failed, 6 passed, 79 deselected in 1.36s
+daily_stale mutation=[s/on s.source = hd.source/on s.source = hd.source and false/] exit=1 1 failed, 2 passed, 84 deselected in 0.53s
+bad_usage mutation=[s/if not (Path(root) \/ path).is_file():/if False:/] exit=1 1 failed, 7 passed, 79 deselected in 1.30s
+trace_vs_gold mutation=[s/if unpriced_gold\[trace_id\] > unpriced:/if False:/] exit=1 1 failed, 8 passed, 78 deselected in 1.39s

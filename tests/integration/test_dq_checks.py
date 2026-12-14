@@ -69,10 +69,11 @@ def dirs(tmp_path, monkeypatch):
     return found
 
 
-def rows_of(db, name):
+def rows_of(db, name, day=None):
     [check] = [c for c in discover(CHECKS) if c.id == name]
     with psycopg.connect(db.app, autocommit=True) as conn:
-        return violating_rows(conn, check)
+        rows, _ = violating_rows(conn, check, day)
+    return rows
 
 
 def rules(rows):
@@ -151,8 +152,9 @@ def price(conn, provider, model, tier, valid_from, rates, drill=False):
     )
 
 
-def landing(conn, source, hour, offset):
+def landing(conn, source, hour, offset, wm=1, eor=None, landed_at=None, path=None):
     h = datetime.fromisoformat(hour).replace(tzinfo=UTC)
+    extra = {} if landed_at is None else {"landed_at": landed_at}
     put(
         conn,
         "ops.landing_file",
@@ -162,10 +164,12 @@ def landing(conn, source, hour, offset):
         first_offset=offset,
         last_offset=offset,
         event_hour=h,
-        path=f"spans/{source}/{offset}",
         rows=1,
         bytes=1,
-        wm_end_ns=1,
+        wm_end_ns=wm,
+        eor_ns=eor,
+        path=path or f"spans/{source}/{offset}",
+        **extra,
     )
 
 
@@ -249,7 +253,7 @@ def gold(dirs, rows, day=DAY, source="traffic", n=5):
         dict(
             trace_id=tid(t),
             span_id=s.to_bytes(8, "big"),
-            cost_usd=Decimal(c),
+            cost_usd=None if c is None else Decimal(c),
             input_tokens=i,
             output_tokens=o,
             cache_read_tokens=0,
@@ -266,6 +270,7 @@ GOLD_ROWS = [
     (2, 2, "0.000300000000", 100, 10),
     (2, 3, "0.000200000000", 50, 5),
     (4, 4, "0.000100000000", 10, 1),
+    (4, 10, None, 20, 5),
 ]
 
 
@@ -342,12 +347,30 @@ def test_trace_vs_gold_flags_a_missing_run_and_a_gold_trace_the_mart_lacks(db, d
     ]
 
 
-def test_trace_vs_gold_a_null_cost_in_gold_is_one_violation_not_a_silent_zero(db, dirs):
-    gold_pass_fixture(db, dirs)
+def rewrite_gold(dirs, change):
     folder = dirs.lake / f"gold/llm_calls/source=traffic/day={DAY}/run-5-{PRICE_HASH}"
     table = pq.read_table(folder / "part-00000-x.parquet").to_pylist()
-    table[1]["cost_usd"] = None
+    change(table)
     pq.write_table(pa.Table.from_pylist(table, schema=GOLD), folder / "part-00000-x.parquet")
+
+
+def test_trace_vs_gold_a_null_cost_is_an_unpriced_call_the_mart_must_also_count(db, dirs):
+    gold_pass_fixture(db, dirs)
+    rewrite_gold(dirs, lambda table: table[1].update(cost_usd=None))
+    got = rows_of(db, "trace_vs_gold")
+    assert sorted((r["rule_id"], r["trace_id"]) for r in got) == [
+        ("cost_differs", thex(2)),
+        ("unpriced_differs", thex(2)),
+    ]
+    db.conn.execute(
+        "update mart.trace set unpriced_calls = 1, cost_usd = 0.0002 where trace_id = %s", (tid(2),)
+    )
+    assert rows_of(db, "trace_vs_gold") == []
+
+
+def test_trace_vs_gold_a_null_token_count_in_gold_is_one_violation(db, dirs):
+    gold_pass_fixture(db, dirs)
+    rewrite_gold(dirs, lambda table: table[1].update(input_tokens=None))
     got = rows_of(db, "trace_vs_gold")
     assert [(r["rule_id"], r["trace_id"]) for r in got] == [("gold_null_value", thex(2))]
 
@@ -396,6 +419,43 @@ def test_hourly_vs_daily_ignores_a_day_whose_daily_run_is_older_than_the_manifes
     landing(db.conn, "traffic", "2024-02-17T09:00", 2)
     db.conn.execute("update mart.cost_daily set cost_usd = 9")
     assert rows_of(db, "hourly_vs_daily") == []
+
+
+DUE_NS = int(datetime(2024, 2, 18, 3, tzinfo=UTC).timestamp()) * 10**9
+
+
+def full_day_hourly(conn):
+    for h in range(24):
+        hourly(conn, f"2024-02-17T{h:02d}:00")
+
+
+def test_hourly_vs_daily_fails_when_a_due_day_has_hourly_rows_and_no_daily_run(db):
+    full_day_hourly(db.conn)
+    landing(db.conn, "traffic", "2024-02-18T03:00", 1, wm=DUE_NS)
+    got = rows_of(db, "hourly_vs_daily")
+    assert [(r["rule_id"], r["day"], r["source"]) for r in got] == [
+        ("group_missing_in_daily", "2024-02-17", "traffic")
+    ]
+
+
+def test_hourly_vs_daily_fails_on_an_idle_source_and_waits_for_a_day_that_is_not_due(db):
+    full_day_hourly(db.conn)
+    landing(db.conn, "traffic", "2024-02-17T05:00", 1, wm=5)
+    assert rows_of(db, "hourly_vs_daily") == []
+    landing(db.conn, "traffic", "2024-02-17T06:00", 2, wm=5, eor=5)
+    got = rows_of(db, "hourly_vs_daily")
+    assert [r["rule_id"] for r in got] == ["group_missing_in_daily"]
+
+
+def test_daily_stale_flags_a_due_day_that_has_no_daily_run(db):
+    full_day_hourly(db.conn)
+    landing(db.conn, "traffic", "2024-02-17T05:00", 1, wm=5)
+    assert rows_of(db, "daily_stale") == []
+    landing(db.conn, "traffic", "2024-02-18T03:00", 2, wm=DUE_NS)
+    got = rows_of(db, "daily_stale")
+    assert [(r["rule_id"], r["day"], r["source"]) for r in got] == [
+        ("daily_missing_for_due_day", "2024-02-17", "traffic")
+    ]
 
 
 def test_daily_stale_clean_state_passes_and_ignores_files_outside_the_day_window(db):
@@ -920,6 +980,15 @@ REFERENCED = [
 ]
 
 
+REFERENCED += [
+    ("mart", "trace", ["end_at", "model", "feature", "tenant", "prompt_version"]),
+    ("ops", "landing_file", ["path", "landed_at", "first_offset", "wm_end_ns", "eor_ns"]),
+    ("eval", "run", ["run_id", "judge_fingerprint"]),
+    ("eval", "judgment", ["run_id"]),
+    ("eval", "calibration", ["fingerprint"]),
+]
+
+
 def test_every_column_a_check_reads_is_not_null_except_the_one_that_marks_retirement(db):
     nullable = db.conn.execute(
         "select table_schema, table_name, column_name from information_schema.columns"
@@ -931,13 +1000,16 @@ def test_every_column_a_check_reads_is_not_null_except_the_one_that_marks_retire
             [c for _, _, cols in REFERENCED for c in cols],
         ),
     ).fetchall()
-    assert nullable == [("eval", "dataset_version", "deleted_at")]
+    assert sorted(nullable) == [
+        ("eval", "dataset_version", "deleted_at"),
+        ("ops", "landing_file", "eor_ns"),
+    ]
 
 
-def spans_file(db, dirs, rows, offset=1):
-    rel = f"spans/source=traffic/event_date=2024-02-17/hour=05/f{offset}.parquet"
+def spans_file(db, dirs, rows, offset=1, hour="2024-02-17T05:00", write=True):
+    h = datetime.fromisoformat(hour)
+    rel = f"spans/source=traffic/event_date={h:%Y-%m-%d}/hour={h:%H}/f{offset}.parquet"
     target = dirs.lake / rel
-    target.parent.mkdir(parents=True, exist_ok=True)
     cols = [
         "trace_id",
         "span_id",
@@ -947,18 +1019,46 @@ def spans_file(db, dirs, rows, offset=1):
         "cache_write_tokens",
     ]
     data = [
-        dict(zip(cols, (tid(t), s.to_bytes(8, "big"), *rest), strict=True)) for t, s, *rest in rows
+        dict(zip(cols, (tid(t), n.to_bytes(8, "big"), *rest), strict=True)) for t, n, *rest in rows
     ]
     schema = pa.schema(
         [("trace_id", pa.binary(16)), ("span_id", pa.binary(8))]
         + [(c, pa.int64()) for c in cols[2:]]
     )
-    pq.write_table(pa.Table.from_pylist(data, schema=schema), target)
-    landing(db.conn, "traffic", "2024-02-17T05:00", offset)
-    db.conn.execute("update ops.landing_file set path = %s where first_offset = %s", (rel, offset))
+    if write:
+        target.parent.mkdir(parents=True, exist_ok=True)
+        pq.write_table(pa.Table.from_pylist(data, schema=schema), target)
+    landing(db.conn, "traffic", hour, offset, path=rel)
 
 
 GOOD_SPANS = [(1, 1, 100, 10, 40, 60), (1, 2, 5, 1, 0, 0), (2, 3, None, None, None, None)]
+
+
+def test_bad_usage_a_landed_file_missing_from_the_lake_is_a_row(db, dirs):
+    spans_file(db, dirs, GOOD_SPANS)
+    spans_file(db, dirs, GOOD_SPANS, offset=2, write=False)
+    got = rows_of(db, "bad_usage")
+    assert [(r["rule_id"], r["file"].endswith("f2.parquet")) for r in got] == [
+        ("landing_file_missing", True)
+    ]
+
+
+def test_bad_usage_scopes_by_day_and_by_the_last_run(db, dirs):
+    bad = (3, 9, 100, -1, 0, 0)
+    spans_file(db, dirs, [*GOOD_SPANS, bad], offset=1, hour="2024-02-17T05:00")
+    spans_file(db, dirs, GOOD_SPANS, offset=2, hour="2024-02-18T05:00")
+    assert [r["rule_id"] for r in rows_of(db, "bad_usage", date(2024, 2, 17))] == [
+        "negative_token_count"
+    ]
+    assert rows_of(db, "bad_usage", date(2024, 2, 18)) == []
+    assert len(rows_of(db, "bad_usage")) == 1
+    db.conn.execute(
+        "insert into ops.dq_result (run_id, check_id, ran_at, status, violations)"
+        " values (%s, 'bad_usage', now() + interval '1 hour', 'pass', 0)",
+        (uuid4(),),
+    )
+    assert rows_of(db, "bad_usage") == []
+    assert len(rows_of(db, "bad_usage", date(2024, 2, 17))) == 1
 
 
 def test_bad_usage_clean_calls_pass_including_cache_equal_to_input_and_null_counts(db, dirs):
@@ -995,6 +1095,7 @@ FILES = {
     "broken.error.sql": "select * from no_such_table",
     "pyfail.error.py": "def check(conn):\n    return [{'rule_id': 'x'}]\n",
     "pyboom.warn.py": "def check(conn):\n    raise RuntimeError('boom')\n",
+    "pyskipwarn.warn.py": "from dqkit import Skip\n\n\ndef check(c):\n    raise Skip('no file')\n",
     "pyskip.error.py": "from dqkit import Skip\n\n\ndef check(c):\n    raise Skip('no file')\n",
 }
 
@@ -1005,7 +1106,7 @@ def make_dir(tmp_path, names):
     return tmp_path
 
 
-def test_run_records_pass_fail_and_error_in_ops_dq_result_and_does_not_record_a_skip(db, tmp_path):
+def test_run_records_pass_fail_and_error_in_ops_dq_result_and_records_a_skip(db, tmp_path):
     folder = make_dir(tmp_path, list(FILES))
     run_id = uuid4()
     with psycopg.connect(db.app, autocommit=True) as conn:
@@ -1017,8 +1118,9 @@ def test_run_records_pass_fail_and_error_in_ops_dq_result_and_does_not_record_a_
         ("pyboom", "error", 0),
         ("pyfail", "fail", 1),
         ("pyskip", "skip", 0),
+        ("pyskipwarn", "skip", 0),
     ]
-    assert [o.note for o in got if o.status == "skip"] == ["no file"]
+    assert [o.note for o in got if o.status == "skip"] == ["no file", "no file"]
     stored = db.conn.execute(
         "select check_id, status, violations, jsonb_array_length(sample) from ops.dq_result"
         " where run_id = %s order by check_id",
@@ -1030,6 +1132,8 @@ def test_run_records_pass_fail_and_error_in_ops_dq_result_and_does_not_record_a_
         ("ok", "pass", 0, None),
         ("pyboom", "error", 0, 1),
         ("pyfail", "fail", 1, 1),
+        ("pyskip", "skip", 0, 1),
+        ("pyskipwarn", "skip", 0, 1),
     ]
 
 
@@ -1044,11 +1148,18 @@ def test_a_check_that_writes_is_rolled_back_and_still_recorded(db, tmp_path):
     assert db.conn.execute("select count(*) from ops.metric where name = 'x'").fetchone() == (0,)
 
 
-def test_violations_are_capped_at_one_thousand_rows(db, tmp_path):
+def test_the_true_violation_count_is_kept_when_the_stored_sample_is_capped(db, tmp_path):
     (tmp_path / "flood.error.sql").write_text("select k from generate_series(1, 1500) as t (k)")
+    run_id = uuid4()
     with psycopg.connect(db.app, autocommit=True) as conn:
-        [outcome] = run(conn, discover(tmp_path), uuid4())
-    assert outcome.violations == 1000
+        [outcome] = run(conn, discover(tmp_path), run_id)
+        rows, total = violating_rows(conn, outcome.check)
+    assert (outcome.violations, len(rows), total) == (1500, 1000, 1500)
+    stored = db.conn.execute(
+        "select violations, jsonb_array_length(sample) from ops.dq_result where run_id = %s",
+        (run_id,),
+    ).fetchone()
+    assert stored == (1500, 5)
 
 
 @pytest.mark.parametrize(
@@ -1057,7 +1168,9 @@ def test_violations_are_capped_at_one_thousand_rows(db, tmp_path):
         (["ok.error.sql"], 0),
         (["bad.warn.sql"], 0),
         (["pyfail.error.py"], 1),
-        (["pyskip.error.py"], 0),
+        (["pyskip.error.py"], 1),
+        (["pyskip.error.py", "ok.error.sql"], 1),
+        (["pyskipwarn.warn.py"], 0),
         (["bad.warn.sql", "broken.error.sql"], 2),
         (["pyboom.warn.py"], 2),
     ],
@@ -1066,6 +1179,23 @@ def test_main_exit_code_gates_on_error_severity_violations(db, tmp_path, monkeyp
     monkeypatch.setenv("PG_DSN", db.app)
     monkeypatch.setenv("DQ_CHECKS_DIR", str(make_dir(tmp_path, names)))
     assert main([]) == code
+
+
+def test_main_allow_skip_names_the_skips_that_may_pass(db, tmp_path, monkeypatch):
+    monkeypatch.setenv("PG_DSN", db.app)
+    monkeypatch.setenv("DQ_CHECKS_DIR", str(make_dir(tmp_path, ["pyskip.error.py"])))
+    assert main(["--allow-skip", "other"]) == 1
+    assert main(["--allow-skip", "pyskip"]) == 0
+
+
+def test_main_day_reaches_a_check_that_takes_a_day(db, tmp_path, monkeypatch):
+    body = "def check(conn, day=None):\n    return [{'rule_id': str(day)}]\n"
+    (tmp_path / "dayed.warn.py").write_text(body)
+    monkeypatch.setenv("PG_DSN", db.app)
+    monkeypatch.setenv("DQ_CHECKS_DIR", str(tmp_path))
+    assert main(["--day", "2024-02-17"]) == 0
+    sample = db.conn.execute("select sample from ops.dq_result").fetchone()[0]
+    assert sample == [{"rule_id": "2024-02-17"}]
 
 
 def test_main_only_runs_the_named_check(db, tmp_path, monkeypatch, capsys):
@@ -1077,6 +1207,15 @@ def test_main_only_runs_the_named_check(db, tmp_path, monkeypatch, capsys):
     assert capsys.readouterr().out.splitlines() == ["pass error ok 0"]
 
 
+ERROR_SKIPS = [
+    "assistant_usage",
+    "eval_version_immutable",
+    "invoice_month",
+    "payload_leak",
+    "trace_vs_gold",
+]
+
+
 def test_the_shipped_checks_pass_or_skip_on_a_migrated_empty_database(
     db, dirs, monkeypatch, capsys
 ):
@@ -1084,14 +1223,206 @@ def test_the_shipped_checks_pass_or_skip_on_a_migrated_empty_database(
         monkeypatch.delenv(env)
     monkeypatch.setenv("PG_DSN", db.app)
     monkeypatch.setenv("DQ_CHECKS_DIR", str(CHECKS))
-    assert main([]) == 0
+    assert main([]) == 1
     lines = capsys.readouterr().out.splitlines()
     assert [line.split()[0] for line in lines].count("fail") == 0
-    assert [line.split()[2] for line in lines if line.startswith("skip")] == [
-        "assistant_usage",
-        "bad_usage",
-        "eval_version_immutable",
-        "invoice_month",
-        "payload_leak",
-        "trace_vs_gold",
+    assert sorted(line.split()[2] for line in lines if line.startswith("skip")) == sorted(
+        [*ERROR_SKIPS, "bad_usage", "landing_orphans"]
+    )
+    allowed = [arg for name in ERROR_SKIPS for arg in ("--allow-skip", name)]
+    assert main(allowed) == 0
+
+
+def hour_row(conn, hour, **kw):
+    hourly(conn, hour, "f", **kw)
+
+
+def two_traces_one_hour(conn):
+    trace(conn, 1, cost_usd=Decimal("0.0003"))
+    trace(conn, 2, n_calls=2, cost_usd=Decimal("0.0004"))
+    hour_row(
+        conn,
+        "2024-02-17T05:00",
+        traces=2,
+        calls=3,
+        input_tokens=200,
+        output_tokens=100,
+        cost="0.0007",
+    )
+
+
+def test_hourly_equals_traces_passes_when_hourly_is_the_group_by_of_traces(db):
+    two_traces_one_hour(db.conn)
+    trace(db.conn, 3, n_calls=0, model="unknown", cost_usd=Decimal(0))
+    assert rows_of(db, "hourly_equals_traces") == []
+
+
+@pytest.mark.parametrize(
+    ("column", "value", "measure"),
+    [("cost_usd", Decimal("0.000700000001"), "cost_usd"), ("calls", 4, "calls")],
+)
+def test_hourly_equals_traces_is_exact_on_every_measure(db, column, value, measure):
+    two_traces_one_hour(db.conn)
+    db.conn.execute(
+        sql.SQL("update mart.cost_hourly set {} = %s").format(sql.Identifier(column)), (value,)
+    )
+    got = rows_of(db, "hourly_equals_traces")
+    assert [(r["rule_id"], r["measure"]) for r in got] == [("measure_differs", measure)]
+
+
+def test_hourly_equals_traces_flags_a_group_missing_on_either_side(db):
+    two_traces_one_hour(db.conn)
+    trace(db.conn, 9, feature="only_trace")
+    hour_row(db.conn, "2024-02-17T07:00", model="only_hourly")
+    got = rows_of(db, "hourly_equals_traces")
+    assert sorted((r["rule_id"], r["model"]) for r in got) == [
+        ("group_missing_in_hourly", GPT),
+        ("group_missing_in_traces", "only_hourly"),
     ]
+
+
+LATE = datetime(2024, 2, 17, 5, 30, tzinfo=UTC)
+
+
+def test_event_time_range_passes_at_both_bounds_and_flags_each_side_once(db):
+    landing(db.conn, "traffic", "2023-04-01T00:00", 1, landed_at=T0)
+    landing(db.conn, "traffic", "2024-02-17T06:00", 2, landed_at=LATE)
+    assert rows_of(db, "event_time_range") == []
+    landing(db.conn, "traffic", "2023-03-31T23:00", 3, landed_at=T0)
+    landing(db.conn, "traffic", "2024-02-17T07:00", 4, landed_at=LATE)
+    got = rows_of(db, "event_time_range")
+    assert sorted((r["rule_id"], r["first_offset"]) for r in got) == [
+        ("event_hour_after_landed_plus_1h", 4),
+        ("event_hour_before_2023_04", 3),
+    ]
+
+
+FP = "a" * 64
+
+
+def judged(db, calibrated, judgments=True):
+    conn = db.conn
+    put(
+        conn,
+        "eval.judge_version",
+        fingerprint=FP,
+        judge_model="m",
+        prompt_sha256="p",
+        rubric_version="r",
+        params=json.dumps({}),
+    )
+    put(
+        conn,
+        "eval.dataset_version",
+        dataset="d",
+        version=1,
+        path="p",
+        sha256="0" * 64,
+        n_items=1,
+        sampler=json.dumps({}),
+        source_window="[2024-02-01Z,2024-03-01Z)",
+    )
+    run_id = uuid4()
+    put(
+        conn,
+        "eval.run",
+        run_id=run_id,
+        dataset="d",
+        version=1,
+        prompt_version="v",
+        prompt_sha256="s",
+        gen_model="g",
+        judge_fingerprint=FP,
+        status="done",
+        started_at=T0,
+    )
+    if judgments:
+        put(
+            conn,
+            "eval.judgment",
+            **{"run_id": run_id, "item_id": "i", "rubric_item": "correct", "pass": True},
+        )
+    if calibrated:
+        put(
+            conn,
+            "eval.calibration",
+            fingerprint=FP,
+            rubric_item="correct",
+            label_set="hs2",
+            n=300,
+            kappa=Decimal("0.7"),
+            kappa_ci_low=Decimal("0.6"),
+            kappa_ci_high=Decimal("0.8"),
+            judge_pass_rate=Decimal("0.8"),
+            human_pass_rate=Decimal("0.8"),
+            low_prevalence=False,
+            passed=True,
+            run_at=T0,
+        )
+    return run_id
+
+
+def test_judge_fingerprint_passes_for_a_calibrated_fingerprint(db):
+    judged(db, calibrated=True)
+    assert rows_of(db, "judge_fingerprint") == []
+
+
+def test_judge_fingerprint_flags_results_under_an_uncalibrated_fingerprint(db):
+    run_id = judged(db, calibrated=False)
+    got = rows_of(db, "judge_fingerprint")
+    assert [(r["rule_id"], r["run_id"]) for r in got] == [
+        ("run_under_uncalibrated_fingerprint", str(run_id))
+    ]
+
+
+def test_judge_fingerprint_ignores_a_run_with_no_results(db):
+    judged(db, calibrated=False, judgments=False)
+    assert rows_of(db, "judge_fingerprint") == []
+
+
+def test_mixed_model_traces_names_the_mixed_trace(db):
+    trace(db.conn, 1)
+    assert rows_of(db, "mixed_model_traces") == []
+    trace(db.conn, 2, model="mixed", n_calls=2)
+    got = rows_of(db, "mixed_model_traces")
+    assert [(r["rule_id"], r["trace_id"]) for r in got] == [("mixed_model_trace", thex(2))]
+
+
+def test_trace_too_long_passes_at_exactly_one_hour(db):
+    trace(db.conn, 1, end_at=T0 + timedelta(hours=1))
+    assert rows_of(db, "trace_too_long") == []
+    trace(db.conn, 2, end_at=T0 + timedelta(hours=1, seconds=1))
+    got = rows_of(db, "trace_too_long")
+    assert [(r["rule_id"], r["trace_id"]) for r in got] == [("trace_too_long", thex(2))]
+
+
+def lake_file(dirs, rel):
+    target = dirs.lake / rel
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_bytes(b"x")
+
+
+def test_landing_orphans_passes_when_manifest_and_lake_agree_and_ignores_tmp_files(db, dirs):
+    lake_file(dirs, "spans/source=traffic/a.parquet")
+    landing(db.conn, "traffic", "2024-02-17T05:00", 1, path="spans/source=traffic/a.parquet")
+    lake_file(dirs, "spans/source=traffic/b.parquet.tmp")
+    assert rows_of(db, "landing_orphans") == []
+
+
+def test_landing_orphans_flags_a_manifest_row_without_a_file_and_a_file_without_a_row(db, dirs):
+    lake_file(dirs, "spans/source=traffic/a.parquet")
+    landing(db.conn, "traffic", "2024-02-17T05:00", 1, path="spans/source=traffic/a.parquet")
+    landing(db.conn, "traffic", "2024-02-17T06:00", 2, path="spans/source=traffic/gone.parquet")
+    lake_file(dirs, "spans/source=traffic/stray.parquet")
+    got = rows_of(db, "landing_orphans")
+    assert sorted((r["rule_id"], r["path"]) for r in got) == [
+        ("file_not_in_manifest", "spans/source=traffic/stray.parquet"),
+        ("manifest_file_missing", "spans/source=traffic/gone.parquet"),
+    ]
+
+
+def test_landing_orphans_skips_without_a_lake(db, monkeypatch):
+    monkeypatch.delenv("LTW_LAKE", raising=False)
+    monkeypatch.delenv("LTW_PAYLOADS", raising=False)
+    with pytest.raises(Skip, match="LTW_LAKE"):
+        rows_of(db, "landing_orphans")

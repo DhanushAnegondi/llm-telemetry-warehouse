@@ -13,18 +13,28 @@ COLUMNS = [
     "cache_read_tokens",
     "cache_write_tokens",
 ]
+BY_DAY = (
+    "select path from ops.landing_file where kind = 'spans'"
+    " and event_hour >= (cast(%(day)s as timestamp) at time zone 'UTC')"
+    " and event_hour < (cast(%(day)s as timestamp) at time zone 'UTC') + interval '1 day'"
+    " order by file_id"
+)
+SINCE_LAST_RUN = (
+    "select path from ops.landing_file where kind = 'spans' and landed_at > coalesce("
+    "(select max(ran_at) from ops.dq_result where check_id = 'bad_usage'"
+    " and status in ('pass', 'fail')), cast('-infinity' as timestamptz)) order by file_id"
+)
 
 
-def check(conn):
+def check(conn, day=None):
     root = os.environ.get("LTW_LAKE")
     if not root:
         raise Skip("LTW_LAKE is not set")
-    files = conn.execute(
-        "select path from ops.landing_file where kind = 'spans' order by file_id"
-    ).fetchall()
+    files = conn.execute(SINCE_LAST_RUN if day is None else BY_DAY, {"day": day}).fetchall()
     out = []
     for (path,) in files:
         if not (Path(root) / path).is_file():
+            out.append({"rule_id": "landing_file_missing", "file": path})
             continue
         for row in pq.read_table(Path(root) / path, columns=COLUMNS).to_pylist():
             counts = [row[c] or 0 for c in COLUMNS[2:]]

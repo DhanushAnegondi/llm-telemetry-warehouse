@@ -1,4 +1,5 @@
 import os
+from collections import Counter
 from decimal import Decimal
 from pathlib import Path
 
@@ -44,7 +45,7 @@ def check(conn):
 
 
 def gold_sums(files, day, source):
-    sums, seen, bad, out = {}, set(), set(), []
+    sums, unpriced, seen, bad, out = {}, Counter(), set(), set(), []
     for row in pq.read_table(files, columns=["trace_id", "span_id", *MEASURES]).to_pylist():
         trace, span = row["trace_id"], row["span_id"]
         if (trace, span) in seen:
@@ -59,18 +60,22 @@ def gold_sums(files, day, source):
             )
             continue
         seen.add((trace, span))
-        values = [row[m] for m in MEASURES]
-        if None in values:
+        tokens = [row[m] for m in MEASURES[1:]]
+        if None in tokens:
             bad.add(trace)
             continue
         total = sums.setdefault(trace, [Decimal(0), 0, 0, 0, 0])
-        for k, value in enumerate(values):
+        if row["cost_usd"] is None:
+            unpriced[trace] += 1
+        else:
+            total[0] += row["cost_usd"]
+        for k, value in enumerate(tokens, 1):
             total[k] += value
-    return sums, bad, out
+    return sums, unpriced, bad, out
 
 
 def compare(conn, day, source, last_file, files):
-    sums, bad, out = gold_sums(files, day, source)
+    sums, unpriced_gold, bad, out = gold_sums(files, day, source)
     rows = conn.execute(MART_TRACES, {"source": source, "day": day}).fetchall()
     mart_ids = {bytes(r[0]) for r in rows}
     for trace_id, last, n_calls, cost, *tokens, unpriced in rows:
@@ -81,6 +86,15 @@ def compare(conn, day, source, last_file, files):
         key = {"day": day, "source": source, "trace_id": trace_id.hex()}
         if cost != gold[0]:
             out.append({"rule_id": "cost_differs", **key, "mart": str(cost), "gold": str(gold[0])})
+        if unpriced_gold[trace_id] > unpriced:
+            out.append(
+                {
+                    "rule_id": "unpriced_differs",
+                    **key,
+                    "mart": unpriced,
+                    "gold": unpriced_gold[trace_id],
+                }
+            )
         if unpriced == 0 and tokens != gold[1:]:
             out.append(
                 {"rule_id": "tokens_differ", **key, "mart": str(tokens), "gold": str(gold[1:])}

@@ -1,9 +1,11 @@
 import argparse
 import importlib.util
+import inspect
 import json
 import os
 from collections.abc import Sequence
 from dataclasses import dataclass
+from datetime import date
 from pathlib import Path
 from typing import Literal
 from uuid import UUID, uuid4
@@ -53,32 +55,38 @@ def discover(checks_dir: Path) -> list[Check]:
     return list(checks.values())
 
 
-def violating_rows(conn: psycopg.Connection, check: Check) -> list[dict]:
+def violating_rows(
+    conn: psycopg.Connection, check: Check, day: date | None = None
+) -> tuple[list[dict], int]:
     if check.kind == "sql":
         with conn.cursor(row_factory=dict_row) as cursor:
-            return cursor.execute(check.path.read_text()).fetchmany(MAX_ROWS)
-    spec = importlib.util.spec_from_file_location(f"dq_check_{check.id}", check.path)
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module.check(conn)[:MAX_ROWS]
+            rows = cursor.execute(check.path.read_text()).fetchall()
+    else:
+        spec = importlib.util.spec_from_file_location(f"dq_check_{check.id}", check.path)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        takes_day = "day" in inspect.signature(module.check).parameters
+        rows = module.check(conn, day) if takes_day else module.check(conn)
+    return rows[:MAX_ROWS], len(rows)
 
 
-def run(conn: psycopg.Connection, checks: Sequence[Check], run_id: UUID) -> list[Outcome]:
+def run(
+    conn: psycopg.Connection, checks: Sequence[Check], run_id: UUID, day: date | None = None
+) -> list[Outcome]:
     outcomes = []
     for check in checks:
         try:
             with conn.transaction(force_rollback=True):
                 conn.execute("set local statement_timeout = '30s'")
-                rows = violating_rows(conn, check)
+                rows, total = violating_rows(conn, check, day)
         except Skip as skip:
-            outcomes.append(Outcome(check, "skip", note=str(skip)))
-            continue
+            outcome, sample = Outcome(check, "skip", note=str(skip)), [{"skip": str(skip)}]
         except Exception as exc:  # noqa: BLE001
             note = f"{type(exc).__name__}: {exc}"
             outcome, sample = Outcome(check, "error", note=note), [{"error": note}]
         else:
-            status = "fail" if rows else "pass"
-            outcome, sample = Outcome(check, status, len(rows)), rows[:SAMPLE_ROWS]
+            status = "fail" if total else "pass"
+            outcome, sample = Outcome(check, status, total), rows[:SAMPLE_ROWS]
         conn.execute(
             "insert into ops.dq_result (run_id, check_id, ran_at, status, violations, sample)"
             " values (%s, %s, clock_timestamp(), %s, %s, %s)",
@@ -99,6 +107,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("command", nargs="?", choices=["run"], default="run")
     parser.add_argument("--checks-dir", default=os.environ.get("DQ_CHECKS_DIR"))
     parser.add_argument("--only")
+    parser.add_argument("--day", type=date.fromisoformat)
+    parser.add_argument("--allow-skip", action="append", default=[])
     args = parser.parse_args(argv)
     if not args.checks_dir:
         parser.error("--checks-dir or DQ_CHECKS_DIR is required")
@@ -113,7 +123,7 @@ def main(argv: list[str] | None = None) -> int:
         parser.error("PG_DSN is required")
     try:
         with psycopg.connect(os.environ["PG_DSN"], autocommit=True) as conn:
-            outcomes = run(conn, checks, uuid4())
+            outcomes = run(conn, checks, uuid4(), args.day)
     except psycopg.Error as exc:
         print(f"dqkit: {exc}")
         return 2
@@ -122,4 +132,10 @@ def main(argv: list[str] | None = None) -> int:
         print(f" {o.note}" if o.note else "")
     if any(o.status == "error" for o in outcomes):
         return 2
-    return int(any(o.status == "fail" and o.check.severity == "error" for o in outcomes))
+    blocking = [
+        o
+        for o in outcomes
+        if o.check.severity == "error"
+        and (o.status == "fail" or (o.status == "skip" and o.check.id not in args.allow_skip))
+    ]
+    return int(bool(blocking))
