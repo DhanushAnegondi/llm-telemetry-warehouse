@@ -1,0 +1,40 @@
+import argparse
+import sys
+from pathlib import Path
+
+from opentelemetry.exporter.otlp.proto.http.trace_exporter import OTLPSpanExporter
+
+import genai
+from traffic.replay import ID_SOURCE, replay
+from traffic.usage import rebuild_usage
+from traffic.wildchat import turns
+
+
+def _speed(text: str) -> float:
+    value = float(text)
+    if value <= 0:
+        raise argparse.ArgumentTypeError(f"speed must be > 0, got {text}")
+    return value
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(
+        prog="python -m traffic", description="Replay a WildChat month"
+    )
+    parser.add_argument("--month", required=True, help="YYYY-MM, e.g. 2024-02")
+    parser.add_argument("--root", type=Path, required=True, help="WildChat parquet folder")
+    parser.add_argument("--run", required=True, help="replay run id, e.g. r-2024-02-a")
+    parser.add_argument("--speed", type=_speed, default=1000.0, help="x real time")
+    args = parser.parse_args(argv)
+    # OTLPSpanExporter reads OTEL_EXPORTER_OTLP_ENDPOINT (interfaces 15), default localhost:4318
+    producer = genai.setup("traffic", OTLPSpanExporter(), id_source=ID_SOURCE, replay_run=args.run)
+    stats = replay(turns(args.month, args.root), args.speed, producer, rebuild_usage)
+    print(
+        f"run={args.run} turns_sent={stats.sent} spans_dropped={stats.spans_dropped} "
+        f"export_failures={stats.export_failures}"
+    )
+    return 1 if stats.spans_dropped or stats.export_failures else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

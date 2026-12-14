@@ -1,0 +1,50 @@
+RED run (interface stubs raise NotImplementedError), 2026-12-14T20:33:58Z
+$ uv run pytest tests/unit/genai tests/unit/traffic -q
+>       raise NotImplementedError
+E       NotImplementedError
+
+src/genai/__init__.py:36: NotImplementedError
+=========================== short test summary info ============================
+FAILED tests/unit/genai/test_genai.py::test_tool_span_on_pool_worker_is_child_of_agent_span
+FAILED tests/unit/genai/test_genai.py::test_broken_propagation_drill_orphans_the_tool_span
+FAILED tests/unit/genai/test_genai.py::test_content_attributes_are_json_strings
+FAILED tests/unit/genai/test_genai.py::test_provider_usage_counts_cache_tokens_in_input
+FAILED tests/unit/genai/test_genai.py::test_export_failures_are_counted_per_span
+FAILED tests/unit/genai/test_genai.py::test_sdk_queue_drops_are_counted - Not...
+FAILED tests/unit/traffic/test_replay.py::test_two_turn_conversation_span_tree
+FAILED tests/unit/traffic/test_replay.py::test_rerun_gives_the_same_ids - Not...
+FAILED tests/unit/traffic/test_replay.py::test_gpt4_turn_with_null_country - ...
+9 failed in 0.13s
+exit=1
+
+GREEN run, 2026-12-14T20:35:05Z
+$ uv run pytest tests/unit/genai tests/unit/traffic -v
+tests/unit/genai/test_genai.py::test_tool_span_on_pool_worker_is_child_of_agent_span PASSED [ 11%]
+tests/unit/genai/test_genai.py::test_broken_propagation_drill_orphans_the_tool_span PASSED [ 22%]
+tests/unit/genai/test_genai.py::test_content_attributes_are_json_strings PASSED [ 33%]
+tests/unit/genai/test_genai.py::test_provider_usage_counts_cache_tokens_in_input PASSED [ 44%]
+tests/unit/genai/test_genai.py::test_export_failures_are_counted_per_span PASSED [ 55%]
+tests/unit/genai/test_genai.py::test_sdk_queue_drops_are_counted PASSED  [ 66%]
+tests/unit/traffic/test_replay.py::test_two_turn_conversation_span_tree PASSED [ 77%]
+tests/unit/traffic/test_replay.py::test_rerun_gives_the_same_ids PASSED  [ 88%]
+tests/unit/traffic/test_replay.py::test_gpt4_turn_with_null_country PASSED [100%]
+============================== 9 passed in 0.04s ===============================
+exit=0
+
+MUTATION run
+$ uv run python docs/evidence/M1.3/mutate.py
+KILLED __init__.py: 'self._trace() + _ID_STEM.get().encode()' -> 'self._trace()' [span_tree]
+KILLED __init__.py: '_DerivedIds(id_source) if id_source else ' -> '' [rerun_gives_the_same_ids]
+KILLED __init__.py: 'contextvars.copy_context().run, fn' -> 'fn' [child_of_agent_span]
+KILLED __init__.py: 'if not propagate:' -> 'if False:' [drill_orphans]
+KILLED __init__.py: '"gen_ai.input.messages", _json(inputs)' -> '"gen_ai.input.messages", inputs' [json]
+KILLED __init__.py: 'current.end(end_time=start_ns)' -> 'current.end()' [span_tree]
+KILLED __init__.py: '(cache_read or 0) + (cache_write or 0)' -> '0' [cache_tokens_in_input]
+KILLED __init__.py: 'if result is not SpanExportResult.SUCCESS:' -> 'if False:' [failures_are_counted]
+KILLED __init__.py: '"Queue full, dropping"' -> '"Queue full: dropping"' [drops_are_counted]
+KILLED __init__.py: '"ltw.end_of_run", SpanKind.INTERNAL' -> '"ltw.eor", SpanKind.INTERNAL' [span_tree]
+KILLED replay.py: '// timedelta(microseconds=1) * 1000' -> '// timedelta(seconds=1) * 1000' [span_tree]
+KILLED replay.py: 'turn.country or "unknown"' -> 'turn.country' [null_country]
+KILLED replay.py: 'chat.set_attributes(app)' -> 'pass' [span_tree]
+mutants 13 survived 0
+exit=0
