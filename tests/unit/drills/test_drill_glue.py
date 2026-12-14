@@ -301,13 +301,24 @@ def test_price_reprice_flag_only_undoes_and_checks_the_drill_rows(monkeypatch):
 def test_late_child_diffs_late_spans_against_the_baseline_and_prices_from_the_log(
     monkeypatch, tmp_path
 ):
-    log = tmp_path / "u.jsonl"
+    log = tmp_path / "drills" / "u.jsonl"
     usage = '{"input_tokens": 1000, "output_tokens": 100}'
-    log.write_text(f'{{"trace_id": "aa", "usage": {usage}}}\n' * 2)
-    router = Router({"from mart.trace": [[(2, 2, D("0.0003"))]], "ops.metric": [[(3,)]]})
+
+    def produce(log, new_producer, t0_ns, wait_closed):
+        log.write_text(f'{{"trace_id": "aa", "usage": {usage}}}\n' * 2)
+        wait_closed("aa")
+        return "aa"
+
+    router = Router(
+        {
+            "from mart.trace": [[(1, 1, D("0.00015"), "h")], [(2, 2, D("0.0003"), "h")]],
+            "ops.metric": [[(2,)], [(3,)]],
+            "mart.cost_hourly": [[(2,)]],
+        }
+    )
     monkeypatch.setattr(late_child, "dev_conn", lambda: contextlib.nullcontext(Conn(router)))
-    args = SimpleNamespace(log=str(log), trace="aa", late_before=2)
-    checks = late_child.run(args)
+    monkeypatch.setattr(late_child, "produce", produce)
+    checks = late_child.run(SimpleNamespace(log=str(log), settle=0))
     assert failed(checks) == []
     assert got(checks)["late_spans"] == 1 and got(checks)["cost_usd_both_calls"] == D("0.0003")
 

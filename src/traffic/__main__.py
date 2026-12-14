@@ -7,7 +7,7 @@ from opentelemetry.exporter.otlp.proto.http.trace_exporter import OTLPSpanExport
 
 import genai
 from traffic.replay import ID_SOURCE, replay
-from traffic.wildchat import turns
+from traffic.wildchat import NoShards, turns
 
 
 def _speed(text: str) -> float:
@@ -22,7 +22,9 @@ def main(argv: list[str] | None = None) -> int:
         prog="python -m traffic", description="Replay a WildChat month"
     )
     parser.add_argument("--month", required=True, help="YYYY-MM, e.g. 2024-02")
-    parser.add_argument("--root", type=Path, required=True, help="WildChat parquet folder")
+    parser.add_argument(
+        "--root", type=Path, required=True, help="folder that holds wildchat/ (data/raw)"
+    )
     parser.add_argument("--run", required=True, help="replay run id, e.g. r-2024-02-a")
     parser.add_argument("--day", type=date.fromisoformat, help="only this UTC day, YYYY-MM-DD")
     parser.add_argument("--speed", type=_speed, default=1000.0, help="x real time")
@@ -34,6 +36,9 @@ def main(argv: list[str] | None = None) -> int:
         if args.day:
             selected = (t for t in selected if t.event_time.date() == args.day)
         stats = replay(selected, args.speed, producer)
+    except NoShards as e:
+        print(e, file=sys.stderr)
+        return 2
     finally:
         genai.shutdown(producer)
     print(

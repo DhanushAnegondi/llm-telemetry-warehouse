@@ -3,6 +3,7 @@ from datetime import date
 from decimal import Decimal as D
 
 import pytest
+from opentelemetry.sdk.trace.export import SpanExporter, SpanExportResult
 from scripts.drills import __main__ as cli
 from scripts.drills import (
     dup_export,
@@ -14,6 +15,8 @@ from scripts.drills import (
     propagation,
 )
 from scripts.drills.common import Check, eq, over, replay_checks, report
+
+import genai
 
 
 def failed(checks):
@@ -155,6 +158,43 @@ def test_late_child_prices_only_the_lines_of_its_trace_from_the_usage_log(tmp_pa
     assert late_child.priced_from_log(log, "aa") == D("0.0003")
 
 
+class Recorder(SpanExporter):
+    def __init__(self, events):
+        self.events = events
+
+    def export(self, spans):
+        self.events.append(
+            ("export", [(s.name, s.context.span_id, s.parent, s.start_time) for s in spans])
+        )
+        return SpanExportResult.SUCCESS
+
+    def shutdown(self):
+        pass
+
+
+def test_late_child_exports_the_second_call_only_after_the_trace_is_closed(tmp_path):
+    events = []
+    t0 = 1_700_000_000_000_000_000
+    log = tmp_path / "usage.jsonl"
+    trace = late_child.produce(
+        log,
+        lambda: genai.setup("drill", Recorder(events)),
+        t0,
+        lambda hex_id: events.append(("closed", hex_id)),
+    )
+    split = [e[0] for e in events].index("closed")
+    assert [e[0] for e in events[split:]] == ["closed", "export"]
+    early = {n: (sid, par, st) for _, rows in events[:split] for n, sid, par, st in rows}
+    assert sorted(early) == ["chat claude-haiku-5-5", "invoke_agent ltw-drill", "ltw.end_of_run"]
+    assert events[split] == ("closed", trace)
+    ((name, _, parent, start),) = events[split + 1][1]
+    root_id, _, root_start = early["invoke_agent ltw-drill"]
+    assert name == "chat claude-haiku-5-5" and parent.span_id == root_id
+    assert root_start <= start <= early["ltw.end_of_run"][2]
+    assert len(log.read_text().splitlines()) == 2
+    assert late_child.priced_from_log(log, trace) == D("0.0003")
+
+
 def test_replay_drills_want_every_turn_a_trace_no_drop_and_no_backlog():
     assert failed(replay_checks(2604, 0, 2604, 0, True)) == []
     assert failed(replay_checks(2604, 0, 2603, 0, True)) == ["trace_count_equals_turns_sent"]
@@ -162,7 +202,7 @@ def test_replay_drills_want_every_turn_a_trace_no_drop_and_no_backlog():
     assert failed(replay_checks(2604, 0, 2604, 3, True)) == ["stream_backlog"]
 
 
-@pytest.mark.parametrize("name", ["pg_down", "rmq_restart", "lander_crash", "late_child"])
+@pytest.mark.parametrize("name", ["pg_down", "rmq_restart", "lander_crash"])
 def test_a_drill_that_needs_an_argument_refuses_to_start_without_it(name):
     with pytest.raises(SystemExit) as e:
         cli.main([name])
