@@ -2,9 +2,6 @@ import csv
 import os
 import subprocess
 import sys
-from dataclasses import dataclass
-from datetime import datetime
-from decimal import Decimal
 from io import StringIO
 from pathlib import Path
 from string import Template
@@ -34,56 +31,6 @@ $rows\\.
 insert into ref.price ($columns) select $columns from seed s
 where not exists (select 1 from ref.price p where $same_version);
 """
-
-
-@dataclass(frozen=True)
-class Price:
-    provider: str
-    model: str
-    min_prompt_tokens: int
-    valid_from: datetime
-    input: Decimal
-    output: Decimal
-    drill: bool
-
-
-def load_rows(path: Path) -> list[Price]:
-    return parse_rows(path.read_text(encoding="utf-8"))
-
-
-def parse_rows(text: str) -> list[Price]:
-    return [
-        Price(
-            provider=r["provider"],
-            model=r["model"],
-            min_prompt_tokens=int(r["min_prompt_tokens"]),
-            valid_from=datetime.fromisoformat(r["valid_from"]),
-            input=Decimal(r["input_per_mtok"]),
-            output=Decimal(r["output_per_mtok"]),
-            drill=r["drill"] == "true",
-        )
-        for r in csv.DictReader(StringIO(text, newline=""))
-    ]
-
-
-def price_at(
-    rows: list[Price],
-    provider: str,
-    model: str,
-    at: datetime,
-    include_drill: bool = False,
-    prompt_tokens: int = 0,
-) -> Price | None:
-    live = [
-        r
-        for r in rows
-        if (r.provider, r.model) == (provider, model)
-        and r.valid_from <= at
-        and (include_drill or not r.drill)
-    ]
-    tiers = [r.min_prompt_tokens for r in live if r.min_prompt_tokens <= prompt_tokens]
-    tier = [r for r in live if r.min_prompt_tokens == max(tiers, default=-1)]
-    return max(tier, key=lambda r: r.valid_from, default=None)
 
 
 def load_sql(text: str) -> str:

@@ -55,13 +55,13 @@ def overlapping_row_groups(shard: pq.ParquetFile, start: datetime, last: datetim
     column = next(i for i in range(meta.num_columns) if meta.schema.column(i).path == "timestamp")
     for index in range(meta.num_row_groups):
         stats = meta.row_group(index).column(column).statistics
-        if stats.max >= start and stats.min < last:
+        if stats is None or not stats.has_min_max or (stats.max >= start and stats.min < last):
             yield index
 
 
 def conversation_turns(row: dict, start: datetime, end: datetime) -> Iterator[Turn]:
-    messages = tuple(Message(m["role"], m["content"]) for m in row["conversation"])
     raw = row["conversation"]
+    messages = tuple(Message(m["role"], m["content"]) for m in raw)
     for index in range(0, len(raw) - 1, 2):
         user, assistant = raw[index], raw[index + 1]
         if (user["role"], assistant["role"]) != ("user", "assistant"):

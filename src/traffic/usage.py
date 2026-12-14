@@ -1,6 +1,6 @@
 from collections.abc import Sequence
 from dataclasses import dataclass
-from functools import lru_cache
+from functools import cache, lru_cache
 
 import tiktoken
 
@@ -16,7 +16,7 @@ class Usage:
     output_tokens: int
 
 
-@lru_cache(maxsize=1)
+@cache
 def encoding() -> tiktoken.Encoding:
     return tiktoken.get_encoding("cl100k_base")
 
