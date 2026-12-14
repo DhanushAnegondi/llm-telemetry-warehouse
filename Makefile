@@ -31,7 +31,7 @@ check:
 	uv run ruff format --check .
 	uv run pytest tests/unit -q
 
-.PHONY: up down ps logs run replay migrate check
+.PHONY: up down ps logs run replay migrate check ci status hooks
 
 REPLAY_ARGS = --month $(shell echo $(DAY) | cut -c1-7) --day $(DAY) --root $(RAW) --run r-$(DAY)
 RAW ?= $(LTW_DATA_DIR)/raw
@@ -62,3 +62,12 @@ daily:
 	&& LTW_LAKE=$(LTW_LAKE) uv run python -m telemetry load-daily --day $(DAY) --source $(SOURCE) --run $${run#inputs-}
 
 .PHONY: daily
+
+ci:
+	uv run python scripts/ci.py
+
+status:
+	uv run python scripts/post_status.py
+
+hooks:
+	git config core.hooksPath .githooks

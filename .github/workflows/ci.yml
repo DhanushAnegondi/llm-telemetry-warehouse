@@ -1,0 +1,24 @@
+name: ci
+
+# Manual only: CI normally runs locally (make ci, docs/ci.md) while the Actions budget is out.
+on:
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: true
+      - run: uv sync --locked
+      # No dev stack here, so scripts/ci.py prints the integration skip and runs the rest.
+      - run: make ci
