@@ -384,6 +384,7 @@ source = { editable = "." }
 dependencies = [
     { name = "anthropic" },
     { name = "opentelemetry-exporter-otlp-proto-http" },
+    { name = "opentelemetry-proto" },
     { name = "opentelemetry-sdk" },
     { name = "pika" },
     { name = "psycopg", extra = ["binary"] },
@@ -401,6 +402,7 @@ dev = [
 requires-dist = [
     { name = "anthropic", specifier = ">=2.21.0" },
     { name = "opentelemetry-exporter-otlp-proto-http", specifier = ">=1.30" },
+    { name = "opentelemetry-proto", specifier = ">=1.30" },
     { name = "opentelemetry-sdk", specifier = ">=1.30" },
     { name = "pika", specifier = ">=1.5.1" },
     { name = "psycopg", extras = ["binary"], specifier = ">=3.2" },

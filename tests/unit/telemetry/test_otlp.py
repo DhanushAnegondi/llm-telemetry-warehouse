@@ -1,0 +1,155 @@
+from dataclasses import replace
+from pathlib import Path
+
+import pytest
+from google.protobuf.message import DecodeError
+from tests.unit.telemetry.spans import (
+    CHAT_A,
+    CHAT_B,
+    GARBAGE,
+    H05,
+    H06,
+    MSG_A,
+    MSG_B,
+    ROOT_A,
+    SCHEMA_URL,
+    TRACE_A,
+    TRACE_B,
+    S,
+)
+
+from telemetry import otlp, pii
+
+PATS = pii.patterns(Path("collector/config.yaml"))
+
+
+def test_decode_types_columns_drops_a_bad_id_and_counts():
+    d = otlp.decode(MSG_A, 10, PATS)
+    root = otlp.SpanRow(
+        stream_offset=10,
+        trace_id=TRACE_A,
+        span_id=ROOT_A,
+        parent_span_id=None,
+        name="chat_turn",
+        kind=2,
+        start_ns=H05,
+        end_ns=H05 + 3 * S,
+        status_code=0,
+        source="traffic",
+        replay_run=None,
+        schema_url=SCHEMA_URL,
+        feature="wildchat-gpt35",
+        attrs_json='{"alpha.flag":true,"zeta.extra":5}',
+    )
+    chat = otlp.SpanRow(
+        stream_offset=10,
+        trace_id=TRACE_A,
+        span_id=CHAT_A,
+        parent_span_id=ROOT_A,
+        name="chat gpt-3.5-turbo-0125",
+        kind=3,
+        start_ns=H05,
+        end_ns=H05 + 2 * S,
+        status_code=0,
+        source="traffic",
+        replay_run=None,
+        schema_url=SCHEMA_URL,
+        operation="chat",
+        provider="openai",
+        request_model="gpt-3.5-turbo-0125",
+        input_tokens=105,
+        output_tokens=46,
+        turn_index=2,
+        language="English",
+        toxic=False,
+        redacted=False,
+        content_bytes=11,
+    )
+    assert d.spans == [root, chat]
+    assert d.payloads == []
+    assert d.counts == {"spans_decoded": 3, "spans_invalid": 1, "attr_type_errors": 1}
+
+
+def test_decode_splits_kept_content_masks_the_planted_email_and_counts_non_json():
+    d = otlp.decode(MSG_B, 11, PATS)
+    assert [(s.span_id, s.source, s.payload_kept, s.content_bytes) for s in d.spans] == [
+        (CHAT_B, "assistant", True, 41),
+        (bytes.fromhex("0d" * 8), "assistant", True, 0),
+        (CHAT_A, "traffic", False, 11),
+    ]
+    assert d.payloads == [
+        otlp.PayloadRow(
+            11,
+            TRACE_B,
+            CHAT_B,
+            "assistant",
+            "gen_ai.input.messages",
+            '[{"role":"user","parts":[{"type":"text","content":"mail **** please"}]}]',
+            1,
+            H06,
+        ),
+        otlp.PayloadRow(
+            11,
+            TRACE_B,
+            CHAT_B,
+            "assistant",
+            "gen_ai.output.messages",
+            '[{"role":"assistant","parts":[{"type":"text","content":"done"}]}]',
+            0,
+            H06,
+        ),
+        otlp.PayloadRow(
+            11,
+            TRACE_B,
+            CHAT_B,
+            "assistant",
+            "gen_ai.system_instructions",
+            '"be brief {"',
+            0,
+            H06,
+        ),
+    ]
+    assert d.counts == {"spans_decoded": 3, "content_not_json": 1}
+
+
+def test_decode_raises_on_an_undecodable_body():
+    with pytest.raises(DecodeError):
+        otlp.decode(GARBAGE, 12, PATS)
+
+
+@pytest.mark.parametrize(
+    ("change", "kept"),
+    [
+        ({}, False),
+        ({"source": "assistant"}, True),
+        ({"status_code": 2}, True),
+        ({"redacted": True}, True),
+        ({"toxic": True}, True),
+        ({"output_tokens": 1017}, False),
+        ({"output_tokens": 1018}, True),
+        ({"turn_index": 7}, False),
+        ({"turn_index": 8}, True),
+        ({"language": "Russian"}, True),
+    ],
+)
+def test_keep_payload_rules_on_the_sample_trace_with_bucket_30(change, kept):
+    chat = otlp.SpanRow(
+        stream_offset=10,
+        trace_id=TRACE_A,
+        span_id=CHAT_A,
+        parent_span_id=ROOT_A,
+        name="chat",
+        kind=3,
+        start_ns=H05,
+        end_ns=H05,
+        status_code=0,
+        source="traffic",
+        replay_run=None,
+        schema_url=SCHEMA_URL,
+        output_tokens=46,
+        turn_index=2,
+        language="English",
+        toxic=False,
+        redacted=False,
+    )
+    assert otlp.keep_payload(replace(chat, **change)) is kept
