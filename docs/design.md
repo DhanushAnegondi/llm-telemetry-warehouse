@@ -47,8 +47,8 @@ shard holding 2024-02 rows (filter `timestamp` in [2024-02-01, 2024-03-01) UTC):
 - Text bytes: user 160,863,877, assistant 169,863,165. Full history resent per call: total 1,135,547,314 bytes,
   p50 5,229, p95 52,310, p99 121,710, max 622,562 bytes per call.
 - Countries 123 (24 null). Languages 68 (English 29,383 conversations). `toxic` true 0; `redacted` true 431.
-- Rebuilt usage (cl100k_base, cookbook count, no system prompt): gpt-4-1106-preview input 216,914,659 / output
-  32,577,618; gpt-3.5-turbo-0613 5,832,768 / 3,081,751; gpt-3.5-turbo-0125 14,826,086 / 4,429,492 tokens. Calls whose
+- Rebuilt usage (cl100k_base, cookbook count, no system prompt): gpt-4-1106-preview input 216,724,131 / output
+  32,548,475 (February event time; 216,914,659 / 32,577,618 counted the 65 January turns too, M1.2); gpt-3.5-turbo-0613 5,832,768 / 3,081,751; gpt-3.5-turbo-0125 14,826,086 / 4,429,492 tokens. Calls whose
   rebuilt input exceeds the model context window: 0. Output tokens per call p50 414, p90 866, p95 1,018, p99 1,514.
 - Probe peak RSS 2.06 GB, 43 s wall (whole shard in memory): M1.2 reads row groups, not the shard.
 

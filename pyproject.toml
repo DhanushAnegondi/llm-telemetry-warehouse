@@ -5,6 +5,7 @@ description = "LLM telemetry warehouse and eval platform"
 requires-python = ">=3.12"
 dependencies = [
     "pika>=1.5.1",
+    "psycopg[binary]>=3.2",
     "tiktoken>=0.14.0",
 ]
 
@@ -22,11 +23,12 @@ requires = ["hatchling"]
 build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/telemetry"]
+packages = ["src/telemetry", "src/obskit", "src/traffic"]
 
 [tool.ruff]
 line-length = 100
 src = ["src", "tests"]
+extend-exclude = ["*.md"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP", "A", "BLE", "DTZ", "S608"]

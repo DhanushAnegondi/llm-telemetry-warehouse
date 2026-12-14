@@ -1,0 +1,22 @@
+KILLED checks.py: 'return 100.0 * part / whole' -> 'return 10.0 * part / whole' | FAILED tests/unit/obskit/test_checks.py::test_null_rate_one_in_hundred_is_at_the_limit
+KILLED checks.py: 'ok = value <= threshold' -> 'ok = value < threshold' | FAILED tests/unit/obskit/test_checks.py::test_null_rate_one_in_hundred_is_at_the_limit
+KILLED checks.py: 'ok = change_pct <= max_increase_pct' -> 'ok = change_pct < max_increase_pct' | FAILED tests/unit/obskit/test_checks.py::test_cost_130_against_baseline_mean_100_is_plus_30_and_the_boundary_is_ok
+KILLED checks.py: '(value - mean) * 100 / mean' -> '(value - mean) * 100 / value' | FAILED tests/unit/obskit/test_checks.py::test_cost_130_against_baseline_mean_100_is_plus_30_and_the_boundary_is_ok
+KILLED checks.py: 'if mean <= 0:' -> 'if mean < 0:' | FAILED tests/unit/obskit/test_checks.py::test_no_baseline_or_a_zero_baseline_cannot_alert
+KILLED checks.py: 'mean = sum(baseline) / len(baseline) if baseline else 0.0' -> 'mean = sum(baseline) / max(len(baseline), 1) + 1' | FAILED tests/unit/obskit/test_checks.py::test_cost_130_against_baseline_mean_100_is_plus_30_and_the_boundary_is_ok
+KILLED checks.py: 'z * z / (2 * total)' -> 'z * z / total' | FAILED tests/unit/obskit/test_checks.py::test_band_of_70_in_100_is_wilson_0_6041_to_0_7811
+KILLED checks.py: 'low <= rate <= high' -> 'low <= rate <= high + 0.02' | FAILED tests/unit/obskit/test_checks.py::test_band_day_above_the_upper_edge_is_not_ok_and_reports_that_edge
+KILLED checks.py: 'edge = low if rate <' -> 'edge = high if rate <' | FAILED tests/unit/obskit/test_checks.py::test_band_of_70_in_100_is_wilson_0_6041_to_0_7811
+KILLED checks.py: 'if past_total == 0 or total == 0:' -> 'if past_total == 0:' | FAILED tests/unit/obskit/test_checks.py::test_band_without_history_or_a_day_without_judgments_cannot_alert
+KILLED checks.py: 'if backlog <= 0:' -> 'if backlog < 0:' | FAILED tests/unit/obskit/test_checks.py::test_lag_with_no_backlog_is_zero_however_old_the_last_commit
+KILLED checks.py: 'math.inf if last_commit_age_s is None else' -> '0.0 if last_commit_age_s is None else' | FAILED tests/unit/obskit/test_checks.py::test_lag_with_backlog_and_no_commit_ever_is_infinite
+KILLED checks.py: 'max_hits: int = 0' -> 'max_hits: int = 1' | FAILED tests/unit/obskit/test_checks.py::test_leak_hits_zero_is_ok_one_is_not
+KILLED checks.py: 'oldest_days or 0.0' -> 'oldest_days' | FAILED tests/unit/obskit/test_checks.py::test_payload_oldest_days_21_ok_22_not_empty_store_ok
+KILLED checks.py: 'start > covered_to' -> 'start >= covered_to' | FAILED tests/unit/obskit/test_checks.py::test_gaps_of_touching_ranges_or_nothing_is_empty
+KILLED checks.py: 'expected - seen' -> 'seen - expected' | FAILED tests/unit/obskit/test_checks.py::test_missing_values_none_missing_is_ok_even_with_extras
+KILLED checks.py: 'from collections.abc import Sequence' -> 'import requests\nfrom collections.abc import Sequence' | FAILED tests/unit/obskit/test_checks.py::test_obskit_imports_only_stdlib_psycopg_httpx_and_itself
+KILLED sink.py: 'if inserted is None:\n        return False' -> 'if inserted is None:\n        return True' | FAILED tests/unit/obskit/test_sink.py::test_same_dedup_key_twice_is_one_row_and_returns_false
+KILLED sink.py: 'if webhook_url:' -> 'if False:' | FAILED tests/unit/obskit/test_sink.py::test_webhook_gets_the_alert_once_across_a_repeat
+KILLED sink.py: '"threshold": r.threshold' -> '"limit": r.threshold' | FAILED tests/unit/obskit/test_sink.py::test_record_writes_one_metric_row_per_result
+KILLED sink.py: 'log.warning("webhook not delivered: %s", type(exc).__name__)' -> 'log.warning("webhook not delivered: %s", exc)' | FAILED tests/unit/obskit/test_sink.py::test_webhook_answering_500_does_not_break_the_caller
+KILLED sink.py: 'SOURCE = "obskit"' -> 'SOURCE = "x"' | FAILED tests/unit/obskit/test_sink.py::test_alert_inserts_a_row_and_returns_true
