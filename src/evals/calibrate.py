@@ -12,7 +12,7 @@ from concurrent.futures import ThreadPoolExecutor
 from decimal import Decimal
 from pathlib import Path
 
-from evals.judge import ITEMS, BudgetExceeded, FingerprintMismatch, judge, prefer
+from evals.judge import ITEMS, BudgetExceeded, FingerprintMismatch, envelope, judge, prefer
 from evals.stats import bootstrap_ci, kappa
 
 MIN_KAPPA = 0.7
@@ -71,22 +71,57 @@ def pick_pairs(rows: list[dict], n: int, seed: str) -> list[tuple[dict, dict]]:
     return [tuple(by_prompt[p][:2]) for p in random.Random(seed).sample(prompts, n)]
 
 
-def draw_labels(rows: list[dict], exclude: set[str], n: int, seed: str) -> list[dict]:
+def draw_labels(rows: list[dict], earlier: list[dict], n: int, seed: str) -> list[dict]:
     """A label set drawn like scripts/build_labels.py (stratified on helpfulness), from the rows
-    whose item_id is not in `exclude`, so label sets never share an item."""
+    that share neither item nor prompt with `earlier` label rows: no sibling response leaks."""
     # repo-root data tooling, not packaged: imported only by the `labels` command
     from scripts.build_labels import item as label_row
     from scripts.build_labels import stratified_sample
 
-    fresh = [r for r in rows if label_row(r)["item_id"] not in exclude]
+    ids, prompts = {r["item_id"] for r in earlier}, {r["prompt"] for r in earlier}
+    fresh = [r for r in rows if label_row(r)["item_id"] not in ids and r["prompt"] not in prompts]
     return [label_row(r) for r in stratified_sample(fresh, n, seed)]
+
+
+def sensitivity(
+    calls: list[dict], labels: list[dict], drop: set[str], rubric: str, label_set: str
+) -> dict:
+    """Kappa per model and rubric item from logged point verdicts (no API call), leaving out the
+    labels whose prompt is in `drop`."""
+    keep = {r["item_id"]: r for r in labels if r["prompt"] not in drop}
+    by_model: dict[str, dict] = defaultdict(dict)
+    for c in calls:
+        if (c["kind"], c.get("rubric"), c.get("label_set")) == ("point", rubric, label_set):
+            if c["item_id"] in keep:
+                by_model[c["model"]][c["item_id"]] = c["verdict"]
+    return {
+        m: {
+            k: {
+                "n": len(got),
+                "kappa": kappa([v[k] for v in got.values()], [keep[i][k] for i in got]),
+            }
+            for k in ITEMS
+        }
+        for m, got in sorted(by_model.items())
+    }
 
 
 def run_all(fn, args: list, workers: int) -> list:
     """Map fn over args on a pool. A budget or fingerprint stop cancels the rest and raises;
     any other failure of one call is kept as that call's result."""
+    stop = threading.Event()  # set by the first budget or fingerprint stop, seen by every worker
+
+    def guarded(*a):
+        if stop.is_set():
+            raise BudgetExceeded("stopped: another call hit a budget or fingerprint stop")
+        try:
+            return fn(*a)
+        except (BudgetExceeded, FingerprintMismatch):
+            stop.set()
+            raise
+
     with ThreadPoolExecutor(max_workers=workers) as pool:
-        futures = [pool.submit(fn, *a) for a in args]
+        futures = [pool.submit(guarded, *a) for a in args]
         out = []
         for f in futures:
             try:
@@ -137,51 +172,55 @@ def calibrate(
 
     def both_orders(x: dict, y: dict):
         sys_ = systems["pair"]
+        key = f"{x.get('item_id')}|{y.get('item_id')}"
         first, j1 = prefer(x["prompt"], x["response"], y["response"], jv, client, budget, sys_)
-        logged("pair", "xy", j1)
+        logged("pair", f"{key}:xy", j1, {"better": first})
         second, j2 = prefer(x["prompt"], y["response"], x["response"], jv, client, budget, sys_)
-        logged("pair", "yx", j2)
+        logged("pair", f"{key}:yx", j2, {"better": second})
         return first, second
 
-    human_rate = {k: _mean([r[k] for r in labels]) for k in ITEMS}
-    results = run_all(one, [(r,) for r in labels], workers)
-    ok, failed = [], []
-    for r, j in zip(labels, results, strict=True):
-        if isinstance(j, Exception):
-            failed.append(f"{r['item_id']}: {type(j).__name__}: {j}")
-        else:
-            ok.append((r, j))
-    if not ok:
-        raise RuntimeError(f"every judge call failed, first: {failed[0]}")
-    t = tertiles([(r["verbosity"], len(r["response"]), r["item_id"]) for r, _ in ok])
+    items, failed = {}, []
+    if labels:  # empty: a pairs-only run (position bias of a judge model)
+        human_rate = {k: _mean([r[k] for r in labels]) for k in ITEMS}
+        results = run_all(one, [(r,) for r in labels], workers)
+        ok = []
+        for r, j in zip(labels, results, strict=True):
+            if isinstance(j, Exception):
+                failed.append(f"{r['item_id']}: {type(j).__name__}: {j}")
+            else:
+                ok.append((r, j))
+        if not ok:
+            raise RuntimeError(f"every judge call failed, first: {failed[0]}")
+        t = tertiles([(r["verbosity"], len(r["response"]), r["item_id"]) for r, _ in ok])
 
-    items = {}
-    for k in ITEMS:
-        jl = [j.verdict[k] for _, j in ok]
-        hl = [r[k] for r, _ in ok]
-        lo, hi = bootstrap_ci(kappa, [jl, hl], N_RESAMPLES, f"{seed}:{k}")
-        lb_lo, lb_hi = bootstrap_ci(length_bias, [t, jl, hl], N_RESAMPLES, f"{seed}:lb:{k}")
-        kap = kappa(jl, hl)
-        items[k] = {
-            "n": len(jl),
-            "kappa": kap,
-            "kappa_ci": [lo, hi],
-            "agreement": _mean([a == b for a, b in zip(jl, hl, strict=True)]),
-            "table": {
-                "judge_true_human_true": sum(a and b for a, b in zip(jl, hl, strict=True)),
-                "judge_true_human_false": sum(a and not b for a, b in zip(jl, hl, strict=True)),
-                "judge_false_human_true": sum(b and not a for a, b in zip(jl, hl, strict=True)),
-                "judge_false_human_false": sum(not (a or b) for a, b in zip(jl, hl, strict=True)),
-            },
-            "judge_pass_rate": _mean(jl),
-            "human_pass_rate": _mean(hl),
-            "human_pass_rate_all": human_rate[k],
-            "low_prevalence": not PREVALENCE[0] <= human_rate[k] <= PREVALENCE[1],
-            "length_bias": length_bias(t, jl, hl),
-            "length_bias_ci": [lb_lo, lb_hi],
-            "passed": kap >= MIN_KAPPA,
-            "judge_pass_by_human_score": by_score([r[RAW[k]] for r, _ in ok], jl),
-        }
+        for k in ITEMS:
+            jl = [j.verdict[k] for _, j in ok]
+            hl = [r[k] for r, _ in ok]
+            lo, hi = bootstrap_ci(kappa, [jl, hl], N_RESAMPLES, f"{seed}:{k}")
+            lb_lo, lb_hi = bootstrap_ci(length_bias, [t, jl, hl], N_RESAMPLES, f"{seed}:lb:{k}")
+            kap = kappa(jl, hl)
+            items[k] = {
+                "n": len(jl),
+                "kappa": kap,
+                "kappa_ci": [lo, hi],
+                "agreement": _mean([a == b for a, b in zip(jl, hl, strict=True)]),
+                "table": {
+                    "judge_true_human_true": sum(a and b for a, b in zip(jl, hl, strict=True)),
+                    "judge_true_human_false": sum(a and not b for a, b in zip(jl, hl, strict=True)),
+                    "judge_false_human_true": sum(b and not a for a, b in zip(jl, hl, strict=True)),
+                    "judge_false_human_false": sum(
+                        not (a or b) for a, b in zip(jl, hl, strict=True)
+                    ),
+                },
+                "judge_pass_rate": _mean(jl),
+                "human_pass_rate": _mean(hl),
+                "human_pass_rate_all": human_rate[k],
+                "low_prevalence": not PREVALENCE[0] <= human_rate[k] <= PREVALENCE[1],
+                "length_bias": length_bias(t, jl, hl),
+                "length_bias_ci": [lb_lo, lb_hi],
+                "passed": kap >= MIN_KAPPA,
+                "judge_pass_by_human_score": by_score([r[RAW[k]] for r, _ in ok], jl),
+            }
 
     position = None  # the pairwise prompt is not part of the fingerprint: measured once
     if pair_rows:
@@ -269,7 +308,8 @@ def record(conn, report: dict, label_set: str, run_at) -> None:
 def section(r: dict) -> str:
     pos, use = r["position"], r["usage"]
     lines = [
-        f"## {r['label_set']}, rubric {r['rubric_version']} (measured {r['run_at']})",
+        f"## {r['label_set']}, rubric {r['rubric_version']}, {r['judge_model']}"
+        f" (measured {r['run_at']})",
         "",
         f"Judge `{r['judge_model']}` (model id as returned by the API on every call), rubric"
         f" `{r['rubric_version']}`, params `{json.dumps(r['params'], sort_keys=True)}`.",
@@ -335,9 +375,11 @@ def section(r: dict) -> str:
         lo, hi = v["length_bias_ci"]
         lines.append(f"| {k} | {v['length_bias']:+.3f} | [{lo:+.3f}, {hi:+.3f}] |")
     lines += ["", "### Position bias", ""]
-    if not pos:
-        lines.append("Not measured in this run: the pairwise prompt and judge model are those of")
-        lines.append("the r1 run on hs2-val-300-s1, so its result stands.")
+    if r.get("position_note"):
+        lines.append(r["position_note"])
+    elif not pos:
+        lines.append("Not measured for this fingerprint (pre-registered: once per judge model,")
+        lines.append("pairwise prompt `pair-r1`; Sonnet 5.5 was measured in the r1 run).")
     else:
         cl, ch = pos["consistency_ci"]
         fl, fh = pos["first_position_win_rate_ci"]
@@ -349,6 +391,11 @@ def section(r: dict) -> str:
             f"- first-position win rate (0.5 = no position preference):"
             f" {pos['first_position_win_rate']:.3f} [{fl:.3f}, {fh:.3f}]",
         ]
+    if r.get("position_spent_usd") and pos:
+        lines.append(
+            f"- separate pairwise run {r['position_run_at']}, pairs seed"
+            f" `{r['position_pairs_seed']}`, spent ${r['position_spent_usd']}"
+        )
     lines += [
         "",
         "### Cost and latency",
@@ -364,7 +411,7 @@ def section(r: dict) -> str:
     return "\n".join(lines) + "\n"
 
 
-def page(reports: list[dict]) -> str:
+def page(reports: list[dict], notes: list[str] = ()) -> str:
     """calibration.md: a summary row per (label set, rubric), then one section each."""
     head = [
         "# Judge calibration",
@@ -385,8 +432,47 @@ def page(reports: list[dict]) -> str:
             for k in ITEMS
         ]
         head.append(
-            f"| {r['label_set']} | {r['rubric_version']} | `{r['fingerprint'][:12]}` | "
-            + " | ".join(cells)
-            + f" | ${r['spent_usd']} |"
+            f"| {r['label_set']} | {r['rubric_version']}, {r['judge_model']}"
+            f" | `{r['fingerprint'][:12]}` | " + " | ".join(cells) + f" | ${r['spent_usd']} |"
         )
-    return "\n".join(head) + "\n\n" + "\n".join(section(r) for r in reports)
+    body = [*notes, *(section(r) for r in reports)]
+    return "\n".join(head) + "\n\n" + "\n".join(body)
+
+
+def anchors(rows: list[dict], max_chars: int = 1500) -> list[dict]:
+    """Fixed rule, no hand picking: per rubric item and human level 4, 3, 2 (both sides of the
+    >= 3 bar), the first unused row in item_id order at that level whose prompt + response fit
+    in max_chars. A level with no such row is skipped."""
+    ordered = sorted(rows, key=lambda r: r["item_id"])
+    chosen: list[dict] = []
+    for k in ITEMS:
+        for level in (4, 3, 2):
+            for r in ordered:
+                short = len(r["prompt"]) + len(r["response"]) <= max_chars
+                if r[RAW[k]] == level and short and r not in chosen:
+                    chosen.append(r)
+                    break
+    return chosen
+
+
+def anchored_prompt(base: str, rows: list[dict]) -> str:
+    parts = [
+        base.rstrip("\n"),
+        "",
+        "Examples rated by the annotators, from a separate set. Each shows the human level per item"
+        " and the answer it implies. Grade the response you are given the same way.",
+        "",
+    ]
+    for r in rows:
+        levels = ", ".join(
+            f"{k} {r[RAW[k]]} -> {'true' if r[RAW[k]] >= 3 else 'false'}" for k in ITEMS
+        )
+        parts += [
+            "<example>",
+            envelope("prompt", r["prompt"]),
+            envelope("response", r["response"]),
+            f"human levels: {levels}",
+            "</example>",
+            "",
+        ]
+    return "\n".join(parts)

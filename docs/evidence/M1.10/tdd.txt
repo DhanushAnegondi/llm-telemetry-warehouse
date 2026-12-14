@@ -118,3 +118,25 @@ KILLED exit 3 on a swapped judge | 1 failed, 2 passed in 1.62s
 KILLED interfaces 13 keys | 1 failed, 2 passed in 1.73s
 KILLED reuse needs status done (unit of find_baseline) | 1 failed, 1 passed in 1.77s
 labels s2 redrawn under the same name (seed = stem): identical = yes; sha256 595d052020498454
+
+== ROUND 3 (run_id 2026-12-14-M1.10-r3) RED 2026-12-14T21:16:22Z
+E       AssertionError: assert Decimal('0.0032') == Decimal('0.0064')
+E       AssertionError: assert 'rubric text' == [{'type': 'text', 'text': 'rubric text', 'cache_control': {'type': 'ephemeral'}}]
+E       AssertionError: assert [] == ['a', 'b', 'c', 'f', 'e', 'g']
+E       AssertionError: assert (0 == 1)
+FAILED tests/unit/evals/test_judge.py::test_an_opus_judge_is_priced_at_opus_rates_and_sends_no_thinking_setting
+FAILED tests/unit/evals/test_judge.py::test_the_system_prompt_is_sent_as_a_cached_block
+FAILED tests/unit/evals/test_label_sets.py::test_anchors_follow_the_fixed_rule
+FAILED tests/unit/evals/test_label_sets.py::test_anchored_prompt_shows_levels_and_escapes_the_example_text
+4 failed, 33 passed, 1 skipped in 2.88s
+GREEN round 3 2026-12-14T21:17:05Z: 40 passed, 1 skipped in 3.30s
+mutation script after the price table change: mutations 36 survived 0
+data/labels/hs2-val-300-s3.jsonl: 300 rows, 600 excluded
+judge-r3.md: 9 anchors: 002cfaf2 0351ef7d 51963814 00c724bb 03de65c4 34861fb8 019ddadb 193f9da9 217d3fdf
+real-data disjoint s1/s2/s3: 4 passed in 0.03s
+s3 sha256 8d7c089ad7b346a2
+RED pairs-only: E       ZeroDivisionError: division by zero 1 failed, 5 passed in 0.06s 
+GREEN pairs-only: 42 passed in 5.20s
+mutant calibrate: 'if labels' -> 'if True': 1 failed, 5 passed in 0.06s
+opus pair calls logged before the fix: 0
+pairs-only CLI crashed before any API call (ZeroDivisionError in the prevalence printout, 0 calls, $0); fixed, launched once

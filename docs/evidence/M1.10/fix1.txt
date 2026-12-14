@@ -1,0 +1,100 @@
+M1.10 fix1 (run_id 2026-12-14-M1.10-fix1): RED, tests written before the fixes
+command: uv run pytest tests/unit/evals tests/unit/assistant/test_assistant_agent.py tests/integration/test_evals.py -q
+item map: 1 path=test_the_path_is_relative..., test_sample_redact... | 2 test_run_budget_* | 3 test_the_reserve_bounds... | 4 test_baseline_reuse..., test_a_run_with_no_judgments... | 5,10 test_sampler_reads_only_listed... | 6 test_turns_*, test_the_judge_sees..., test_prior_turns..., test_gate_harness... | 7 test_a_new_label_set..., test_sensitivity... | 8 test_after_a_budget_stop... | 9 test_a_registered_version..., test_version_numbers... | 10 test_an_empty_window_allocates_nothing PASSED before the fix: allocate({}) never divides (empty dict comprehension), so no ZeroDivisionError reproduced; kept as a guard | 11 test_pair_verdicts...
+
+E       assert [0, 1, 2, 3, 4, 5, ...] == [0, 1]
+E         
+E         Left contains 18 more items, first extra item: 2
+E         Use -v to get more diff
+E   KeyError: 'verdict'
+E       ImportError: cannot import name 'sensitivity' from 'evals.calibrate' (src/evals/calibrate.py)
+E       AssertionError: assert '/tmp/pytest-...datasets/t/v1' == 'datasets/t/v1/items.parquet'
+E         
+E         - datasets/t/v1/items.parquet
+E         + /tmp/pytest-of-user/pytest-371/test_the_path_is_relative_to_t0/datasets/t/v1
+E       TypeError: freeze() got an unexpected keyword argument 'floor'
+E       AssertionError: assert ['ran', 'ran'...', 'ran', ...] == ['ran', 'ran'...refused', ...]
+E         
+E         At index 3 diff: 'ran' != 'refused'
+E         Use -v to get more diff
+E       AttributeError: 'RunBudget' object has no attribute 'release'
+E       ImportError: cannot import name 'turns' from 'evals.gate' (src/evals/gate.py)
+E       AssertionError: assert Decimal('0.04116') <= Decimal('0.024524')
+E       TypeError: judge() takes 6 positional arguments but 7 were given
+E       AssertionError: assert not ({'2c32cf0eae5e936805caecb3b5141a54', '2edb92afe4040604f44475295a7ab3a1', '4028feceec337157708d904e889af41c', '4579a801a75f832db36a8c5990ba373c', '4654e33f140099aa686021934cd9cf15', '51
+E       TypeError: answer() got an unexpected keyword argument 'history'
+E           AssertionError: assert '/tmp/pytest-...atasets/it/v1' == 'datasets/it/v1/items.parquet'
+E             
+E             - datasets/it/v1/items.parquet
+E             + /tmp/pytest-of-user/pytest-371/test_sample_redact_dedup_freez0/evals/datasets/it/v1
+E   pyarrow.lib.ArrowInvalid: Could not open Parquet input source '/tmp/pytest-of-user/pytest-371/test_sampler_reads_only_listed0/payloads/source=traffic/event_date=2024-02-01/hour=10/d.parquet.tmp': Parquet magic bytes 
+E       ImportError: cannot import name 'max_version' from 'evals.freeze' (src/evals/freeze.py)
+E           AssertionError: assert '41019a33-efa...-b02a86093c06' == '8dbd8e3e-fb5...-8675930f7eab'
+E             
+E             - 8dbd8e3e-fb50-48c2-be7f-8675930f7eab
+E             + 41019a33-efa4-46e3-9274-b02a86093c06
+E           TypeError: run_gate() got an unexpected keyword argument 'evals_root'
+E           TypeError: run_gate() got an unexpected keyword argument 'evals_root'
+FAILED tests/unit/evals/test_calibrate.py::test_after_a_budget_stop_no_worker_takes_a_new_item
+FAILED tests/unit/evals/test_calibrate.py::test_pair_verdicts_are_logged_like_point_judgments
+FAILED tests/unit/evals/test_calibrate.py::test_sensitivity_kappa_leaves_out_the_dropped_prompts
+FAILED tests/unit/evals/test_freeze.py::test_the_path_is_relative_to_the_evals_root_and_names_the_items_file
+FAILED tests/unit/evals/test_freeze.py::test_a_registered_version_number_is_never_reused
+FAILED tests/unit/evals/test_gate.py::test_run_budget_holds_each_reservation_until_its_call_settles
+FAILED tests/unit/evals/test_gate.py::test_run_budget_release_frees_a_call_that_never_settled
+FAILED tests/unit/evals/test_gate.py::test_turns_keep_the_prior_user_and_assistant_turns_in_order
+FAILED tests/unit/evals/test_judge.py::test_the_reserve_bounds_every_utf8_byte_of_the_request_and_the_schema
+FAILED tests/unit/evals/test_judge.py::test_the_judge_sees_the_prior_turns_and_single_turn_content_is_unchanged
+FAILED tests/unit/evals/test_label_sets.py::test_a_new_label_set_shares_no_item_and_no_prompt_with_earlier_sets
+FAILED tests/unit/assistant/test_assistant_agent.py::test_prior_turns_are_sent_before_the_prompt
+FAILED tests/integration/test_evals.py::test_sample_redact_dedup_freeze_and_register_a_version
+FAILED tests/integration/test_evals.py::test_sampler_reads_only_listed_payload_files_in_a_total_order
+FAILED tests/integration/test_evals.py::test_version_numbers_count_deleted_rows
+FAILED tests/integration/test_evals.py::test_baseline_reuse_needs_the_same_fingerprint_and_status_done
+FAILED tests/integration/test_evals.py::test_gate_harness_end_to_end_with_a_fake_client
+FAILED tests/integration/test_evals.py::test_a_run_with_no_judgments_fails_and_stops_the_gate
+18 failed, 70 passed in 6.68s
+
+GREEN, same command after the fixes:
+failed: assistant-v1: no item was judged
+88 passed in 6.69s
+PASSED tests/unit/evals/test_calibrate.py::test_after_a_budget_stop_no_worker_takes_a_new_item
+PASSED tests/unit/evals/test_calibrate.py::test_pair_verdicts_are_logged_like_point_judgments
+PASSED tests/unit/evals/test_calibrate.py::test_sensitivity_kappa_leaves_out_the_dropped_prompts
+PASSED tests/unit/evals/test_freeze.py::test_the_path_is_relative_to_the_evals_root_and_names_the_items_file
+PASSED tests/unit/evals/test_freeze.py::test_a_registered_version_number_is_never_reused
+PASSED tests/unit/evals/test_gate.py::test_run_budget_holds_each_reservation_until_its_call_settles
+PASSED tests/unit/evals/test_gate.py::test_run_budget_release_frees_a_call_that_never_settled
+PASSED tests/unit/evals/test_gate.py::test_turns_keep_the_prior_user_and_assistant_turns_in_order
+PASSED tests/unit/evals/test_judge.py::test_the_reserve_bounds_every_utf8_byte_of_the_request_and_the_schema
+PASSED tests/unit/evals/test_judge.py::test_the_judge_sees_the_prior_turns_and_single_turn_content_is_unchanged
+PASSED tests/unit/evals/test_label_sets.py::test_a_new_label_set_shares_no_item_and_no_prompt_with_earlier_sets
+PASSED tests/unit/evals/test_sample.py::test_an_empty_window_allocates_nothing
+PASSED tests/unit/assistant/test_assistant_agent.py::test_budget_stops_before_second_call
+PASSED tests/unit/assistant/test_assistant_agent.py::test_prior_turns_are_sent_before_the_prompt
+PASSED tests/integration/test_evals.py::test_sampler_reads_only_listed_payload_files_in_a_total_order
+PASSED tests/integration/test_evals.py::test_version_numbers_count_deleted_rows
+PASSED tests/integration/test_evals.py::test_baseline_reuse_needs_the_same_fingerprint_and_status_done
+PASSED tests/integration/test_evals.py::test_gate_harness_end_to_end_with_a_fake_client
+PASSED tests/integration/test_evals.py::test_a_run_with_no_judgments_fails_and_stops_the_gate
+
+Mutation check (PYTHONDONTWRITEBYTECODE=1, one mutant per fix, file restored after each):
+KILLED src/evals/gate.py: '""' <- test_baseline_reuse_needs_the_same_fingerprint_and_status_done
+KILLED src/evals/gate.py: 'self.settle(reserve, Decimal(0))' <- test_run_budget_holds_each_reservation_until_its_call_settles
+KILLED src/evals/calibrate.py: 'pass' <- test_after_a_budget_stop_no_worker_takes_a_new_item
+KILLED src/evals/sample.py: 'p["span_id"], p["file_id"]' <- test_sampler_reads_only_listed_payload_files_in_a_total_order
+KILLED src/evals/freeze.py: 'version = (last or 0) + 1' <- tests/unit/evals/test_freeze.py
+KILLED src/evals/calibrate.py: '' <- tests/unit/evals/test_label_sets.py
+KILLED src/evals/judge.py: 'body = json.dumps(req)[: len(system) // 2]' <- tests/unit/evals/test_judge.py
+
+Dev DB: eval.dataset_version holds 0 rows, so no path data fix was needed. 0008_eval_run_failed.sql applied with docker/migrate.sh (applied 1); run_status_check now allows failed.
+
+Item 7 sensitivity: uv run python -m evals sensitivity --labels data/labels/hs2-val-300-s3.jsonl --dev data/labels/hs2-val-300-s1.jsonl --rubric r3 --log docs/evidence/M1.10/judge-calls.jsonl --out docs/evidence/M1.10 (exit 0, no API call):
+| judge model | rubric item | n | kappa |
+|---|---|---|---|
+| claude-opus-5-5 | answers_request | 208 | 0.307 |
+| claude-opus-5-5 | correct | 208 | 0.254 |
+| claude-opus-5-5 | coherent | 208 | 0.402 |
+| claude-sonnet-5-5 | answers_request | 208 | 0.348 |
+| claude-sonnet-5-5 | correct | 208 | 0.221 |
+| claude-sonnet-5-5 | coherent | 208 | 0.369 |

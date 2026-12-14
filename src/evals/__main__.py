@@ -12,6 +12,7 @@ from pathlib import Path
 
 from evals import calibrate as cal
 from evals.judge import (
+    MODEL,
     RUBRIC_VERSION,
     Budget,
     BudgetExceeded,
@@ -49,16 +50,61 @@ def usage_summary(lines: list[dict]) -> dict:
 
 def write_page(out: Path) -> None:
     reports = [json.loads(p.read_text()) for p in sorted(out.glob("calibration-*.json"))]
-    (out / "calibration.md").write_text(cal.page(reports))
+    notes = [p.read_text() for p in sorted(out.glob("preregistration-*.md"))]
+    extra = "".join("\n" + p.read_text() for p in sorted(out.glob("sensitivity-*.md")))
+    (out / "calibration.md").write_text(cal.page(reports, notes) + extra)
 
 
 def cmd_labels(a) -> int:
-    used = {r["item_id"] for path in a.exclude for r in read_jsonl(path)}
+    used = [r for path in a.exclude for r in read_jsonl(path)]
     picked = cal.draw_labels(read_jsonl(a.raw), used, a.n, a.out.name.removesuffix(".jsonl"))
     lines = (json.dumps(r, sort_keys=True, ensure_ascii=False) for r in picked)
     a.out.parent.mkdir(parents=True, exist_ok=True)
     a.out.write_text("\n".join(lines) + "\n", encoding="utf-8")
     print(f"{a.out}: {len(picked)} rows, {len(used)} excluded")
+    return 0
+
+
+def cmd_anchors(a) -> int:
+    """judge-{rubric}.md = the base rubric + anchors from a dev label set by the fixed rule."""
+    from evals.judge import PROMPTS
+
+    rows = cal.anchors(read_jsonl(a.labels))
+    base, _ = load_prompt(f"judge-{a.base}")
+    (PROMPTS / f"judge-{a.rubric}.md").write_text(cal.anchored_prompt(base, rows))
+    print(f"judge-{a.rubric}.md: {len(rows)} anchors: " + " ".join(r["item_id"][:8] for r in rows))
+    return 0
+
+
+def cmd_sensitivity(a) -> int:
+    """Kappa without the label items whose prompt is in the dev set or the anchors: no API call."""
+    labels, dev = read_jsonl(a.labels), read_jsonl(a.dev)
+    dev_prompts = {r["prompt"] for r in dev}
+    anchor_prompts = {r["prompt"] for r in cal.anchors(dev)}
+    drop = dev_prompts | anchor_prompts
+    label_set = a.labels.name.removesuffix(".jsonl")
+    got = cal.sensitivity(read_jsonl(a.log), labels, drop, a.rubric, label_set)
+    left_out = sum(r["prompt"] in drop for r in labels)
+    lines = [
+        f"## {a.rubric} sensitivity (not pre-registered)",
+        "",
+        f"Kappa recomputed from the logged {a.rubric} verdicts on `{label_set}`, no API call,"
+        f" leaving out the {left_out} items whose prompt appears in `{a.dev.stem}`"
+        f" ({len(dev_prompts)} prompts) or among its {len(anchor_prompts)} anchor prompts."
+        " Exploratory: the pre-registered numbers above stay the result.",
+        "",
+        "| judge model | rubric item | n | kappa |",
+        "|---|---|---|---|",
+    ]
+    lines += [
+        f"| {m} | {k} | {v['n']} | {v['kappa']:.3f} |"
+        for m, ks in got.items()
+        for k, v in ks.items()
+    ]
+    out = a.out / f"sensitivity-{label_set}-{a.rubric}.md"
+    out.write_text("\n".join(lines) + "\n")
+    write_page(a.out)
+    print(out.read_text())
     return 0
 
 
@@ -68,13 +114,17 @@ def cmd_calibrate(a) -> int:
     labels = read_jsonl(a.labels)
     pair_rows = read_jsonl(a.pairs) if a.pairs else None
     label_set = a.labels.name.removesuffix(".jsonl")
-    report_path = a.out / f"calibration-{label_set}-{a.rubric}.json"
-    if report_path.exists():
+    tag = "" if a.model == MODEL else f"-{a.model}"
+    report_path = a.out / f"calibration-{label_set}-{a.rubric}{tag}.json"
+    if a.pairs_only:
+        report_path = a.pairs_only
+        labels = []
+    elif report_path.exists():
         print(f"{report_path} exists: one calibration per label set and rubric", file=sys.stderr)
         return 2
-    jv, system = judge_version(a.rubric)
+    jv, system = judge_version(a.rubric, a.model)
     pair_system, pair_sha = load_prompt("pair-r1")
-    for k in cal.ITEMS:
+    for k in cal.ITEMS if labels else ():
         rate = sum(r[k] for r in labels) / len(labels)
         low = not cal.PREVALENCE[0] <= rate <= cal.PREVALENCE[1]
         print(f"{k}: human pass rate {rate:.3f}" + (" LOW PREVALENCE" if low else ""))
@@ -92,9 +142,24 @@ def cmd_calibrate(a) -> int:
     mine = [
         x
         for x in read_jsonl(log)
-        if x.get("label_set") == label_set and x.get("rubric") == a.rubric
+        if (x.get("label_set"), x.get("rubric"), x["model"]) == (label_set, a.rubric, a.model)
     ]
     commit = subprocess.run(["git", "rev-parse", "HEAD"], capture_output=True, text=True)
+    if a.pairs_only:  # add the position measurement to the point run's report
+        point = json.loads(report_path.read_text())
+        if point.get("position") or point["fingerprint"] != jv.fingerprint:
+            print(f"{report_path}: has a position result or another fingerprint", file=sys.stderr)
+            return 2
+        point |= {
+            "position": report["position"],
+            "position_pairs_seed": label_set,
+            "position_spent_usd": report["spent_usd"],
+            "position_run_at": datetime.now(UTC).isoformat(timespec="seconds"),
+        }
+        report_path.write_text(json.dumps(point, indent=1, default=str) + "\n")
+        write_page(a.out)
+        print(f"position {point['position']} spent_usd {report['spent_usd']}")
+        return 0
     report |= {
         "label_set": label_set,
         "pair_prompt_sha256": pair_sha if pair_rows else None,
@@ -130,7 +195,7 @@ def cmd_freeze(a) -> int:
     import psycopg
 
     from evals.dedup import dedup
-    from evals.freeze import freeze, record
+    from evals.freeze import freeze, max_version, record
     from evals.sample import redact, sample
     from telemetry.lander import COLLECTOR_CONFIG
     from telemetry.pii import patterns
@@ -151,7 +216,8 @@ def cmd_freeze(a) -> int:
         items = sample(conn, Path(os.environ["LTW_PAYLOADS"]), a.n, seed, (a.start, a.end))
         items, hits = redact(items, pats)
         kept = dedup(items)
-        dv = freeze(kept, a.dataset, Path(os.environ["LTW_EVALS"]), meta, pats)
+        root, floor = Path(os.environ["LTW_EVALS"]), max_version(conn, a.dataset)
+        dv = freeze(kept, a.dataset, root, meta, pats, floor)
         record(conn, dv, meta)
     print(f"sampled {len(items)} masked {hits} kept {len(kept)}")
     print(f"{dv.dataset} v{dv.version} sha256 {dv.sha256} {dv.path}")
@@ -178,6 +244,7 @@ def cmd_gate(a) -> int:
             budget_usd=a.budget,
             log=data / "evals" / "gate-usage.jsonl",
             out=out,
+            evals_root=Path(os.environ["LTW_EVALS"]),
         )
 
 
@@ -193,8 +260,20 @@ def main(argv=None) -> int:
     c.add_argument("--labels", type=Path, required=True)
     c.add_argument("--pairs", type=Path, help="HelpSteer2 validation.jsonl.gz: position bias")
     c.add_argument("--rubric", default=RUBRIC_VERSION)
+    c.add_argument("--model", default=MODEL, help="judge model id")
+    c.add_argument("--pairs-only", type=Path, help="report JSON of this fingerprint to add to")
     c.add_argument("--out", type=Path, required=True)
     c.add_argument("--budget", type=float, default=5.0, help="USD cap per run (design: $5)")
+    an = sub.add_parser("anchors")
+    an.add_argument("--labels", type=Path, required=True, help="dev label set (s1)")
+    an.add_argument("--base", default="r2")
+    an.add_argument("--rubric", default="r3")
+    se = sub.add_parser("sensitivity", help="kappa from logged verdicts, overlap left out")
+    se.add_argument("--labels", type=Path, required=True)
+    se.add_argument("--dev", type=Path, required=True, help="dev label set the anchors came from")
+    se.add_argument("--rubric", default="r3")
+    se.add_argument("--log", type=Path, required=True, help="judge-calls.jsonl")
+    se.add_argument("--out", type=Path, required=True)
     r = sub.add_parser("record")
     r.add_argument("reports", type=Path, nargs="+")
     f = sub.add_parser("freeze")
@@ -215,8 +294,10 @@ def main(argv=None) -> int:
     a = p.parse_args(argv)
     cmds = {
         "labels": cmd_labels,
+        "anchors": cmd_anchors,
         "calibrate": cmd_calibrate,
         "record": cmd_record,
+        "sensitivity": cmd_sensitivity,
         "freeze": cmd_freeze,
         "gate": cmd_gate,
     }

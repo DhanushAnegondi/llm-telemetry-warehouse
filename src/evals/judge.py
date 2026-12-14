@@ -12,15 +12,23 @@ from dataclasses import dataclass, replace
 from decimal import Decimal
 from pathlib import Path
 
+from assistant import agent
+from telemetry.cost import Price
+
 MODEL = "claude-sonnet-5-5"
+OPUS = "claude-opus-5-5"
 RUBRIC_VERSION = "r2"  # r1 kept for the record: kappa 0.28 / 0.16 / 0.31
 PARAMS = {"max_tokens": 2048, "effort": "low"}
 ITEMS = ("answers_request", "correct", "coherent")
 PROMPTS = Path(__file__).parent / "prompts"
 
-# USD per MTok, Claude Sonnet 5.5 (docs/sources/claude-api.md cl-4; 5-minute cache writes)
-PRICE = {"input": Decimal(2), "write": Decimal("2.50"), "read": Decimal("0.10"), "output": 10}
+# USD per MTok (docs/sources/claude-api.md cl-4; 5-minute cache writes)
+PRICES = {
+    MODEL: {"input": Decimal(2), "write": Decimal("2.50"), "read": Decimal("0.10"), "output": 10},
+    OPUS: {"input": Decimal(4), "write": Decimal(5), "read": Decimal("0.20"), "output": 20},
+}
 MTOK = Decimal(1_000_000)
+PRICE_KEYS = ("input", "output", "read", "write")  # telemetry.cost.Price order
 
 VERDICT_SCHEMA = {
     "type": "object",
@@ -96,18 +104,19 @@ def load_prompt(name: str) -> tuple[str, str]:
     return text, hashlib.sha256(text.encode()).hexdigest()
 
 
-def judge_version(rubric: str = RUBRIC_VERSION) -> tuple[JudgeVersion, str]:
+def judge_version(rubric: str = RUBRIC_VERSION, model: str = MODEL) -> tuple[JudgeVersion, str]:
     system, sha = load_prompt(f"judge-{rubric}")
-    return JudgeVersion(MODEL, sha, rubric, PARAMS), system
+    return JudgeVersion(model, sha, rubric, PARAMS), system
 
 
-def cost_usd(usage) -> Decimal:
+def cost_usd(usage, model: str = MODEL) -> Decimal:
     """input_tokens excludes cache tokens (cl-1)."""
+    price = PRICES[model]
     total = (
-        (usage.input_tokens or 0) * PRICE["input"]
-        + (usage.cache_creation_input_tokens or 0) * PRICE["write"]
-        + (usage.cache_read_input_tokens or 0) * PRICE["read"]
-        + (usage.output_tokens or 0) * PRICE["output"]
+        (usage.input_tokens or 0) * price["input"]
+        + (usage.cache_creation_input_tokens or 0) * price["write"]
+        + (usage.cache_read_input_tokens or 0) * price["read"]
+        + (usage.output_tokens or 0) * price["output"]
     )
     return total / MTOK
 
@@ -118,26 +127,28 @@ def envelope(tag: str, text: str) -> str:
 
 
 def ask(content: str, schema: dict, jv: JudgeVersion, client, budget: Budget, system: str):
-    reserve = (Decimal(len(system) + len(content)) / 2 * PRICE["input"]) / MTOK + Decimal(
-        jv.params["max_tokens"] * PRICE["output"]
-    ) / MTOK
+    req = {
+        "model": jv.model,
+        "max_tokens": jv.params["max_tokens"],
+        "system": [{"type": "text", "text": system, "cache_control": {"type": "ephemeral"}}],
+        "output_config": {
+            "effort": jv.params["effort"],
+            "format": {"type": "json_schema", "schema": schema},
+        },
+        "messages": [{"role": "user", "content": content}],
+    }
+    p = PRICES[jv.model]
+    price = Price(0, "anthropic", jv.model, 0, 0, None, *(p[k] for k in PRICE_KEYS))
+    body = json.dumps(req, ensure_ascii=False)
+    reserve = agent.reserve_usd(len(body.encode()), jv.params["max_tokens"], price)
     budget.reserve(reserve)
     started = time.monotonic()
     try:
-        resp = client.messages.create(
-            model=jv.model,
-            max_tokens=jv.params["max_tokens"],
-            system=system,
-            output_config={
-                "effort": jv.params["effort"],
-                "format": {"type": "json_schema", "schema": schema},
-            },
-            messages=[{"role": "user", "content": content}],
-        )
+        resp = client.messages.create(**req)
     except BaseException:
         budget.settle(reserve, Decimal(0))
         raise
-    cost = cost_usd(resp.usage)
+    cost = cost_usd(resp.usage, jv.model)
     budget.settle(reserve, cost)
     if resp.model != jv.model:
         raise FingerprintMismatch(f"judge answered as {resp.model}, registered {jv.model}")
@@ -161,8 +172,20 @@ def ask(content: str, schema: dict, jv: JudgeVersion, client, budget: Budget, sy
     return data, Judgment({}, data["rationale"], cost, usage, time.monotonic() - started, resp.id)
 
 
-def judge(prompt: str, response: str, jv: JudgeVersion, client, budget: Budget, system: str):
+def judge(
+    prompt: str,
+    response: str,
+    jv: JudgeVersion,
+    client,
+    budget: Budget,
+    system: str,
+    history=(),
+):
+    """history: the earlier turns of a multi-turn item, shown before the prompt."""
     content = envelope("prompt", prompt) + "\n" + envelope("response", response)
+    if history:
+        convo = "\n".join(f"{t['role']}: {t['content']}" for t in history)
+        content = envelope("conversation", convo) + "\n" + content
     data, meta = ask(content, VERDICT_SCHEMA, jv, client, budget, system)
     return replace(meta, verdict={k: data[k] for k in ITEMS})
 

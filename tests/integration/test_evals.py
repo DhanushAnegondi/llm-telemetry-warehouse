@@ -72,17 +72,26 @@ def trace(conn, n: int, start: str, language: str = "English", kept: bool = True
     )
 
 
-def payload(n: int, offset: int, attr: str, role: str, text: str) -> dict:
+def payload(n: int, offset: int, attr: str, role: str, text: str, span: int = 0) -> dict:
     msgs = [{"role": role, "parts": [{"type": "text", "content": text}]}]
     return {
         "stream_offset": offset,
         "trace_id": tid(n),
-        "span_id": offset.to_bytes(8, "big"),
+        "span_id": (span or offset).to_bytes(8, "big"),
         "source": "traffic",
         "attr": attr,
         "content_json": json.dumps(msgs),
         "pii_hits": 0,
     }
+
+
+def land(conn, path: str, first: int) -> None:
+    conn.execute(
+        "insert into ops.landing_file (kind, source, stream, first_offset, last_offset,"
+        " event_hour, path, rows, bytes, wm_end_ns) values ('payloads', 'traffic', 'otlp_spans',"
+        " %s, %s, '2024-02-01T10:00:00Z', %s, 1, 1, 0)",
+        (first, first, path),
+    )
 
 
 def test_sample_redact_dedup_freeze_and_register_a_version(db, tmp_path):
@@ -104,6 +113,7 @@ def test_sample_redact_dedup_freeze_and_register_a_version(db, tmp_path):
     part = tmp_path / "payloads/source=traffic/event_date=2024-02-01/hour=10"
     part.mkdir(parents=True)
     pq.write_table(pa.Table.from_pylist(rows, schema=PAYLOAD_SCHEMA), part / "p.parquet")
+    land(admin, str((part / "p.parquet").relative_to(tmp_path)), 10)
 
     with psycopg.connect(app, autocommit=True) as conn:
         items = sample(conn, tmp_path, 10, "it:1", WINDOW)
@@ -116,10 +126,56 @@ def test_sample_redact_dedup_freeze_and_register_a_version(db, tmp_path):
         dv = freeze(kept, "it", tmp_path / "evals", META, PATS)
         record(conn, dv, META)
         record(conn, dv, META)  # same version, same hash: a no-op
+        assert dv.path == "datasets/it/v1/items.parquet"  # relative to LTW_EVALS (interfaces 8)
         with pytest.raises(ValueError, match="registered"):
             record(conn, replace(dv, sha256="0" * 64), META)
-        n, sha = conn.execute("select n_items, sha256 from eval.dataset_version").fetchone()
-        assert (n, sha) == (1, dv.sha256)
+        n, sha, path = conn.execute(
+            "select n_items, sha256, path from eval.dataset_version"
+        ).fetchone()
+        assert (n, sha, path) == (1, dv.sha256, "datasets/it/v1/items.parquet")
+        assert (tmp_path / "evals" / path).is_file()
+
+
+def test_sampler_reads_only_listed_payload_files_in_a_total_order(db, tmp_path):
+    admin, app = db
+    trace(admin, 1, "2024-02-01T10:00:00Z")
+    part = "payloads/source=traffic/event_date=2024-02-01/hour=10"
+    (tmp_path / part).mkdir(parents=True)
+    i, o = "gen_ai.input.messages", "gen_ai.output.messages"
+
+    def write(name, rows):
+        table = pa.Table.from_pylist(rows, schema=PAYLOAD_SCHEMA)
+        pq.write_table(table, tmp_path / part / name)
+
+    # one stream offset in two files; file_id 1 is b.parquet, so path order is not file order
+    f1 = [payload(1, 10, i, "user", "f1 s9", 9), payload(1, 10, i, "user", "f1 s2", 2)]
+    write("b.parquet", [*f1, payload(1, 20, o, "assistant", "f1 out", 1)])
+    f2 = [payload(1, 10, i, "user", "f2 s1", 1), payload(1, 20, o, "assistant", "f2 out", 1)]
+    write("a.parquet", f2)
+    write("c.parquet", [payload(1, 1, i, "user", "unlisted")])  # not in ops.landing_file
+    (tmp_path / part / "d.parquet.tmp").write_bytes(b"half a file")
+    land(admin, f"{part}/b.parquet", 10)
+    land(admin, f"{part}/a.parquet", 11)
+    with psycopg.connect(app, autocommit=True) as conn:
+        [got] = sample(conn, tmp_path, 10, "it:1", WINDOW)
+        # first input = least (offset 10, file 1, span 2); last output = greatest (20, file 2)
+        assert "f1 s2" in got.messages_json and "f2 out" in got.reference_output_json
+        empty = ("2025-01-01T00:00:00Z", "2025-02-01T00:00:00Z")
+        assert sample(conn, tmp_path, 10, "it:1", empty) == []
+
+
+def test_version_numbers_count_deleted_rows(db):
+    from evals.freeze import max_version
+
+    admin, app = db
+    for v, deleted in ((1, None), (2, "2026-12-01T00:00:00Z")):
+        admin.execute(
+            "insert into eval.dataset_version (dataset, version, path, sha256, n_items, sampler,"
+            " source_window, deleted_at) values ('it', %s, %s, %s, 1, '{}', tstzrange(%s, %s), %s)",
+            (v, f"datasets/it/v{v}/items.parquet", str(v) * 64, *WINDOW, deleted),
+        )
+    with psycopg.connect(app, autocommit=True) as conn:
+        assert (max_version(conn, "it"), max_version(conn, "other")) == (2, 0)
 
 
 def report(fp: str, kappa: float) -> dict:
@@ -157,7 +213,8 @@ def test_baseline_reuse_needs_the_same_fingerprint_and_status_done(db, tmp_path)
         calibrate.record(conn, report(F, 0.75), "hs2-val-300-s1", now)
         calibrate.record(conn, report(G, 0.9), "hs2-val-300-s1", now)
         runs = {}
-        for name, fp, status in [("old", F, "done"), ("other", G, "done"), ("live", F, "running")]:
+        cases = [("old", F, "done"), ("other", G, "done"), ("live", F, "running")]
+        for name, fp, status in cases:
             runs[name] = uuid.uuid4()
             conn.execute(
                 "insert into eval.run (run_id, dataset, version, prompt_version, prompt_sha256,"
@@ -172,6 +229,12 @@ def test_baseline_reuse_needs_the_same_fingerprint_and_status_done(db, tmp_path)
                         " values (%s, %s, %s, true)",
                         (runs[name], item, k),
                     )
+        conn.execute(  # a newer done run without judgments is never a baseline
+            "insert into eval.run (run_id, dataset, version, prompt_version, prompt_sha256,"
+            " gen_model, judge_fingerprint, status, started_at, finished_at)"
+            " values (%s, 'it', 1, 'v1', 'p', 'claude-haiku-5-5', %s, 'done', %s, %s)",
+            (uuid.uuid4(), F, now, datetime(2026, 12, 15, tzinfo=UTC)),
+        )
         assert find_baseline(conn, "it", 1, "p", "claude-haiku-5-5", F) == str(runs["old"])
         assert find_baseline(conn, "it", 1, "p", "claude-haiku-5-5", "d" * 64) is None
         assert load_kappas(conn, F, "hs2-val-300-s1") == dict.fromkeys(
@@ -188,10 +251,12 @@ class FakeAnthropic:
     """Real SDK response types (model_construct). Haiku generates: one sentence when the system
     prompt asks for it, else a long answer. The judge passes answers_request for long answers."""
 
-    def __init__(self, judge_model: str = "claude-sonnet-5-5") -> None:
+    def __init__(self, judge_model: str = "claude-sonnet-5-5", judge_text=None) -> None:
         self.messages = self
         self.judge_model = judge_model
+        self.judge_text = judge_text
         self.calls = {"gen": 0, "judge": 0}
+        self.requests = []
         self.lock = threading.Lock()
 
     def create(self, **req):
@@ -201,9 +266,11 @@ class FakeAnthropic:
         else:
             answer = req["messages"][0]["content"].split("<response>")[1]
             verdict = {"answers_request": len(answer) > 100, "correct": True, "coherent": True}
-            kind, model, text = "judge", self.judge_model, json.dumps({"rationale": "r"} | verdict)
+            text = self.judge_text or json.dumps({"rationale": "r"} | verdict)
+            kind, model = "judge", self.judge_model
         with self.lock:
             self.calls[kind] += 1
+            self.requests.append((kind, req))
         return Message.model_construct(
             id="msg_1",
             type="message",
@@ -221,8 +288,12 @@ class FakeAnthropic:
         )
 
 
-def gate_item(n: int) -> Item:
-    msgs = [{"role": "user", "parts": [{"type": "text", "content": f"question {n}?"}]}]
+def gate_item(n: int, earlier: tuple[str, ...] = ()) -> Item:
+    texts = [*earlier, f"question {n}?"]  # alternating turns, user first and last
+    msgs = [
+        {"role": ("user", "assistant")[k % 2], "parts": [{"type": "text", "content": t}]}
+        for k, t in enumerate(texts)
+    ]
     return Item(f"{n:032x}", tid(n), "s", "f", "m", "English", 1, json.dumps(msgs), "[]")
 
 
@@ -231,8 +302,10 @@ def test_gate_harness_end_to_end_with_a_fake_client(db, tmp_path):
     jv, _ = judge_version("r2")
     now = datetime(2026, 12, 14, tzinfo=UTC)
     kw = {"rubric": "r2", "budget_usd": 15, "log": tmp_path / "usage.jsonl"}
+    kw |= {"evals_root": tmp_path / "evals"}
+    items = [gate_item(0, ("earlier q", "earlier a"))] + [gate_item(n) for n in range(1, 6)]
     with psycopg.connect(app, autocommit=True) as conn:
-        dv = freeze([gate_item(n) for n in range(6)], "gt", tmp_path / "evals", META, PATS)
+        dv = freeze(items, "gt", tmp_path / "evals", META, PATS)
         record(conn, dv, META)
         calibrate.record(conn, report(jv.fingerprint, 0.75), "s2", now)
 
@@ -276,6 +349,15 @@ def test_gate_harness_end_to_end_with_a_fake_client(db, tmp_path):
             "fail",
         )
         assert res["items"]["answers_request"]["delta"] == -1
+        three = [
+            {"role": "user", "content": "earlier q"},
+            {"role": "assistant", "content": "earlier a"},
+            {"role": "user", "content": "question 0?"},
+        ]
+        assert sum(r["messages"] == three for k, r in c.requests if k == "gen") == 2
+        convo = "<conversation>\nuser: earlier q\nassistant: earlier a\n</conversation>"
+        judged = [r["messages"][0]["content"] for k, r in c.requests if k == "judge"]
+        assert sum(convo in j for j in judged) == 2
 
         c = FakeAnthropic()  # the done v1 run under the same fingerprint is reused
         assert (
@@ -312,3 +394,31 @@ def test_gate_harness_end_to_end_with_a_fake_client(db, tmp_path):
         )
         status = conn.execute("select status, count(*) from eval.run group by 1 order by 1")
         assert dict(status.fetchall()) == {"blocked": 1, "done": 3}
+
+
+def test_a_run_with_no_judgments_fails_and_stops_the_gate(db, tmp_path):
+    _, app = db
+    jv, _ = judge_version("r2")
+    with psycopg.connect(app, autocommit=True) as conn:
+        dv = freeze([gate_item(n) for n in range(3)], "gt", tmp_path / "evals", META, PATS)
+        record(conn, dv, META)
+        calibrate.record(
+            conn, report(jv.fingerprint, 0.75), "s2", datetime(2026, 12, 14, tzinfo=UTC)
+        )
+        c = FakeAnthropic(judge_text="not json")  # every judge call fails
+        code = run_gate(
+            conn,
+            "gt",
+            1,
+            "assistant-v1",
+            "assistant-v2-noop",
+            c,
+            rubric="r2",
+            label_set="s2",
+            budget_usd=15,
+            log=tmp_path / "usage.jsonl",
+            out=tmp_path / "g.json",
+            evals_root=tmp_path / "evals",
+        )
+        assert code == 1 and c.calls == {"gen": 3, "judge": 3}  # the candidate never runs
+        assert conn.execute("select status from eval.run").fetchall() == [("failed",)]

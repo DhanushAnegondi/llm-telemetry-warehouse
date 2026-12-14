@@ -7,6 +7,7 @@ usage log first, then the span gets its usage. The log is the provider side of r
 import json
 import re
 import uuid
+from collections.abc import Sequence
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -89,7 +90,7 @@ def cost_usd(usage: dict) -> Decimal:
     return call_cost(priced, pick_price(PRICES, PROVIDER, MODEL, 0, total_in))
 
 
-def reserve_usd(request_bytes: int, max_tokens: int) -> Decimal:
+def reserve_usd(request_bytes: int, max_tokens: int, price: Price = PRICES[0]) -> Decimal:
     """Upper bound of the next call's cost, in the cheap price tier.
 
     A token covers at least one byte of the request, so tokens <= bytes; pricing every byte
@@ -99,7 +100,7 @@ def reserve_usd(request_bytes: int, max_tokens: int) -> Decimal:
     if request_bytes > CHEAP_TIER_MAX_TOKENS:
         raise Stopped(f"request of {request_bytes} bytes may pass {CHEAP_TIER_MAX_TOKENS} tokens")
     worst = Usage(request_bytes, max_tokens, cache_write=request_bytes)
-    return call_cost(worst, PRICES[0])
+    return call_cost(worst, price)
 
 
 def check_refund(days_since_delivery: int, item_state: str) -> dict:
@@ -221,7 +222,9 @@ def answer(
     *,
     producer: genai.Producer,
     propagate: bool = True,
+    history: Sequence[dict] = (),
 ) -> AgentResult:
+    """history: earlier turns as {"role", "content"} messages, sent before the prompt."""
     system = [
         {
             "type": "text",
@@ -229,7 +232,7 @@ def answer(
             "cache_control": {"type": "ephemeral"},  # 5-minute TTL (A-8)
         }
     ]
-    messages = [{"role": "user", "content": prompt}]
+    messages = [*history, {"role": "user", "content": prompt}]
     conv = str(uuid.uuid4())
     attrs = {
         "gen_ai.conversation.id": conv,

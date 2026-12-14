@@ -7,6 +7,7 @@ Scores are never compared across judge fingerprints. A baseline run is reused on
 import hashlib
 import io
 import json
+import threading
 import uuid
 from dataclasses import dataclass
 from decimal import Decimal
@@ -91,6 +92,7 @@ def find_baseline(conn, dataset, version, prompt_sha256, gen_model, fingerprint)
         "select run_id from eval.run"
         " where dataset = %s and version = %s and prompt_sha256 = %s and gen_model = %s"
         "   and judge_fingerprint = %s and status = 'done'"
+        "   and exists (select 1 from eval.judgment j where j.run_id = eval.run.run_id)"
         " order by finished_at desc limit 1",
         (dataset, version, prompt_sha256, gen_model, fingerprint),
     ).fetchone()
@@ -123,14 +125,23 @@ def load_kappas(conn, fingerprint: str, label_set: str) -> dict[str, float]:
 
 class RunBudget(Budget):
     """One dollar cap per gate run: generation at the assistant's prices (check/add are what
-    assistant.agent.answer calls), judging at Sonnet's (reserve/settle)."""
+    assistant.agent.answer calls), judging at Sonnet's (reserve/settle). A generation call's
+    reservation is held per thread from check until add, or release when the call raised."""
+
+    def __init__(self, limit_usd) -> None:
+        super().__init__(limit_usd)
+        self.held = threading.local()
 
     def check(self, reserve: Decimal) -> None:
         self.reserve(reserve)
-        self.settle(reserve, Decimal(0))
+        self.held.usd = getattr(self.held, "usd", Decimal(0)) + reserve
 
     def add(self, usage: dict) -> None:
-        self.settle(Decimal(0), agent.cost_usd(usage))
+        self.release(agent.cost_usd(usage))
+
+    def release(self, cost: Decimal = Decimal(0)) -> None:
+        held, self.held.usd = getattr(self.held, "usd", Decimal(0)), Decimal(0)
+        self.settle(held, cost)
 
 
 class _Drop(SpanExporter):
@@ -144,7 +155,8 @@ def prompt_sha256(version: str) -> str:
     return hashlib.sha256(agent.load_system(version).encode()).hexdigest()
 
 
-def load_items(conn, dataset: str, version: int) -> list[Item]:
+def load_items(conn, dataset: str, version: int, root: Path) -> list[Item]:
+    """root is LTW_EVALS; the registered path is relative to it (interfaces section 8)."""
     row = conn.execute(
         "select path, sha256 from eval.dataset_version"
         " where dataset = %s and version = %s and deleted_at is null",
@@ -152,21 +164,20 @@ def load_items(conn, dataset: str, version: int) -> list[Item]:
     ).fetchone()
     if row is None:
         raise ValueError(f"{dataset} v{version} is not registered")
-    data = (Path(row[0]) / "items.parquet").read_bytes()
+    data = (Path(root) / row[0]).read_bytes()
     if hashlib.sha256(data).hexdigest() != row[1]:
         raise ValueError(f"{dataset} v{version}: items.parquet differs from its registered sha256")
     return [Item(**r) for r in pq.read_table(io.BytesIO(data)).to_pylist()]
 
 
-def last_user_text(messages_json: str) -> str:
-    texts = [
-        p["content"]
-        for m in json.loads(messages_json)
-        if m.get("role") == "user"
-        for p in m.get("parts", [])
-        if p.get("type") == "text"
-    ]
-    return texts[-1] if texts else ""
+def turns(messages_json: str) -> list[dict]:
+    """The user and assistant text turns of an item, as Anthropic messages."""
+    out = []
+    for m in json.loads(messages_json):
+        text = "".join(p["content"] for p in m.get("parts", []) if p.get("type") == "text")
+        if m.get("role") in ("user", "assistant") and text:
+            out.append({"role": m["role"], "content": text})
+    return out
 
 
 def _finish(conn, run_id, status: str, cost: Decimal) -> None:
@@ -214,14 +225,17 @@ def run_prompt(
     before = budget.spent
 
     def one(item: Item):
-        # shortcut: generation and judge see the last user turn only; pass the earlier turns
-        # once agent.answer takes a message list (multi-turn WildChat items lose context now)
-        prompt = last_user_text(item.messages_json)
+        *history, last = turns(item.messages_json) or [{"content": ""}]
+        prompt = last["content"]
         try:
-            text = agent.answer(prompt, prompt_version, client, log, budget, producer=producer).text
+            text = agent.answer(
+                prompt, prompt_version, client, log, budget, producer=producer, history=history
+            ).text
         except agent.Stopped as e:
             return item.item_id, dict.fromkeys(ITEMS, False), f"generation stopped: {e}"
-        j = judge(prompt, text, jv, client, budget, system)
+        finally:
+            budget.release()  # a call that raised before add holds no reservation
+        j = judge(prompt, text, jv, client, budget, system, history)
         return item.item_id, j.verdict, j.rationale
 
     try:
@@ -238,6 +252,9 @@ def run_prompt(
         for k in ITEMS
     ]
     print(f"{prompt_version}: {len(rows) // len(ITEMS)} of {len(items)} items judged")
+    if not rows:
+        _finish(conn, run_id, "failed", budget.spent - before)
+        raise RuntimeError(f"{prompt_version}: no item was judged")
     with conn.transaction():
         conn.cursor().executemany(
             "insert into eval.judgment (run_id, item_id, rubric_item, pass, rationale)"
@@ -261,6 +278,7 @@ def run_gate(
     budget_usd,
     log,
     out: Path,
+    evals_root: Path,
     producer=None,
     workers=8,
 ) -> int:
@@ -284,7 +302,7 @@ def run_gate(
         out.write_text(json.dumps(res, indent=1) + "\n")
         print(f"verdict fail: no item with kappa >= {MIN_KAPPA} under {fp[:12]} on {label_set}")
         return 1
-    items = load_items(conn, dataset, version)
+    items = load_items(conn, dataset, version, evals_root)
     budget = RunBudget(budget_usd)
     producer = producer or genai.setup("evals-gate", _Drop())
     args = (jv, system, client, budget)
@@ -301,6 +319,9 @@ def run_gate(
     except BudgetExceeded as e:
         print(f"over budget: {e}")
         return 5
+    except RuntimeError as e:  # a run with no judgment: status failed, no verdict
+        print(f"failed: {e}")
+        return 1
     res = gate(load_run(conn, base_id), load_run(conn, cand_id), fp, kappas)
     res |= {"label_set": label_set, "cost_usd": str(budget.spent)}
     out.write_text(json.dumps(res, indent=1) + "\n")
