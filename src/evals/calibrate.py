@@ -12,8 +12,6 @@ from concurrent.futures import ThreadPoolExecutor
 from decimal import Decimal
 from pathlib import Path
 
-from scripts.build_labels import item as label_row
-from scripts.build_labels import stratified_sample
 
 from evals.judge import ITEMS, BudgetExceeded, FingerprintMismatch, judge, prefer
 from evals.stats import bootstrap_ci, kappa
@@ -77,6 +75,10 @@ def pick_pairs(rows: list[dict], n: int, seed: str) -> list[tuple[dict, dict]]:
 def draw_labels(rows: list[dict], exclude: set[str], n: int, seed: str) -> list[dict]:
     """A label set drawn like scripts/build_labels.py (stratified on helpfulness), from the rows
     whose item_id is not in `exclude`, so label sets never share an item."""
+    # repo-root data tooling, not packaged: imported only by the `labels` command
+    from scripts.build_labels import item as label_row
+    from scripts.build_labels import stratified_sample
+
     fresh = [r for r in rows if label_row(r)["item_id"] not in exclude]
     return [label_row(r) for r in stratified_sample(fresh, n, seed)]
 
