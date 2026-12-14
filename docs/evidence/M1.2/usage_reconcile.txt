@@ -1,7 +1,1 @@
-gpt-4-1106-preview, rebuilt tokens, command: scratch probe over turns with event time in 2024-01 whose
-conversation ends in 2024-02 (the 65 turns of 2024-01-30..31, design section 1)
-jan_turns 65 input 190528 output 29143
-design section 1 (all 88,902 turns)   input 216914659 output 32577618
-usage_totals.txt (88,837 Feb turns)   input 216724131 output 32548475
-difference                            input   190528 output   29143   (equals the 65 January turns exactly)
-gpt-3.5-turbo-0613 and -0125 totals equal the design figures (no January turns).
+shard 11 only: 89283 calls (reviewer check); shards 11-13: 89336 (+53 from conversations ending after 2024-03-06)

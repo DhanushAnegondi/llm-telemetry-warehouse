@@ -26,6 +26,8 @@ COLUMNS = [
     "observed_on",
 ]
 
+KEY = ["provider", "model", "min_prompt_tokens", "valid_from", "drill"]
+
 LOAD = """create temp table seed as select $columns from ref.price with no data;
 copy seed ($columns) from stdin with (format csv);
 $rows\\.
@@ -46,19 +48,22 @@ class Price:
 
 
 def load_rows(path: Path) -> list[Price]:
-    with path.open(encoding="utf-8", newline="") as f:
-        return [
-            Price(
-                provider=r["provider"],
-                model=r["model"],
-                min_prompt_tokens=int(r["min_prompt_tokens"]),
-                valid_from=datetime.fromisoformat(r["valid_from"]),
-                input=Decimal(r["input_per_mtok"]),
-                output=Decimal(r["output_per_mtok"]),
-                drill=r["drill"] == "true",
-            )
-            for r in csv.DictReader(f)
-        ]
+    return parse_rows(path.read_text(encoding="utf-8"))
+
+
+def parse_rows(text: str) -> list[Price]:
+    return [
+        Price(
+            provider=r["provider"],
+            model=r["model"],
+            min_prompt_tokens=int(r["min_prompt_tokens"]),
+            valid_from=datetime.fromisoformat(r["valid_from"]),
+            input=Decimal(r["input_per_mtok"]),
+            output=Decimal(r["output_per_mtok"]),
+            drill=r["drill"] == "true",
+        )
+        for r in csv.DictReader(StringIO(text, newline=""))
+    ]
 
 
 def price_at(
@@ -81,27 +86,27 @@ def price_at(
     return max(tier, key=lambda r: r.valid_from, default=None)
 
 
-def load_sql(path: Path) -> str:
+def load_sql(text: str) -> str:
     out = StringIO()
     writer = csv.writer(out, lineterminator="\n")
-    with path.open(encoding="utf-8", newline="") as f:
-        for r in csv.DictReader(f):
-            writer.writerow([r[c] for c in COLUMNS])
+    for r in csv.DictReader(StringIO(text, newline="")):
+        writer.writerow([r[c] for c in COLUMNS])
     return Template(LOAD).substitute(
         columns=", ".join(COLUMNS),
         rows=out.getvalue(),
-        same_version=" and ".join(f"p.{c} is not distinct from s.{c}" for c in COLUMNS),
+        same_version=" and ".join(f"p.{c} is not distinct from s.{c}" for c in KEY),
     )
 
 
-def main() -> int:
+def run(sql: str) -> int:
     user = os.environ.get("POSTGRES_USER", "ltw_admin")
     db = os.environ.get("LTW_DB", "ltw")
     cmd = ["docker", "exec", "-i", "ltw-postgres", "psql", "-X", "-1", "-v", "ON_ERROR_STOP=1"]
-    done = subprocess.run(
-        [*cmd, "-U", user, "-d", db, "-f", "-"], input=load_sql(SEED), text=True, check=False
-    )
-    return done.returncode
+    return subprocess.run([*cmd, "-U", user, "-d", db, "-f", "-"], input=sql, text=True).returncode
+
+
+def main() -> int:
+    return run(load_sql(SEED.read_text(encoding="utf-8")))
 
 
 if __name__ == "__main__":

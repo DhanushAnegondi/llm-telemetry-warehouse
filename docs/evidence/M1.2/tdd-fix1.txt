@@ -1,0 +1,15 @@
+
+tests/unit/traffic/test_wildchat.py:120: AssertionError
+=========================== short test summary info ============================
+FAILED tests/unit/traffic/test_wildchat.py::test_turns_are_the_february_event_time_calls_in_order
+FAILED tests/unit/traffic/test_wildchat.py::test_conversation_ending_in_march_yields_only_its_february_turn
+2 failed, 3 passed in 0.12s
+    from scripts.drill_price import DRILL_CSV
+E   ModuleNotFoundError: No module named 'scripts.drill_price'
+=========================== short test summary info ============================
+ERROR tests/unit/traffic/test_prices.py
+!!!!!!!!!!!!!!!!!!!! Interrupted: 1 error during collection !!!!!!!!!!!!!!!!!!!!
+1 error in 0.05s
+=== GREEN fix1 ===
+..................                                                       [100%]
+18 passed in 0.16s

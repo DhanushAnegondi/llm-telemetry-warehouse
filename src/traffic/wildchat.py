@@ -1,6 +1,6 @@
 from collections.abc import Iterator
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pyarrow as pa
@@ -16,6 +16,9 @@ COLUMNS = [
     "redacted",
     "conversation",
 ]
+
+
+MAX_CONVERSATION_SPAN = timedelta(days=35)
 
 
 @dataclass(frozen=True, slots=True)
@@ -45,12 +48,12 @@ def month_bounds(month: str) -> tuple[datetime, datetime]:
     return start, end
 
 
-def overlapping_row_groups(shard: pq.ParquetFile, start: datetime, end: datetime) -> Iterator[int]:
+def overlapping_row_groups(shard: pq.ParquetFile, start: datetime, last: datetime) -> Iterator[int]:
     meta = shard.metadata
     column = next(i for i in range(meta.num_columns) if meta.schema.column(i).path == "timestamp")
     for index in range(meta.num_row_groups):
         stats = meta.row_group(index).column(column).statistics
-        if stats.max >= start and stats.min < end:
+        if stats.max >= start and stats.min < last:
             yield index
 
 
@@ -79,14 +82,15 @@ def conversation_turns(row: dict, start: datetime, end: datetime) -> Iterator[Tu
 
 def turns(month: str, root: Path) -> Iterator[Turn]:
     start, end = month_bounds(month)
+    last = end + MAX_CONVERSATION_SPAN
     window = (
         pa.scalar(start, pa.timestamp("us", tz="UTC")),
-        pa.scalar(end, pa.timestamp("us", tz="UTC")),
+        pa.scalar(last, pa.timestamp("us", tz="UTC")),
     )
     found: list[Turn] = []
     for path in sorted((root / "wildchat").glob("*.parquet")):
         shard = pq.ParquetFile(path)
-        for group in overlapping_row_groups(shard, start, end):
+        for group in overlapping_row_groups(shard, start, last):
             table = shard.read_row_group(group, columns=COLUMNS)
             stamp = table["timestamp"]
             table = table.filter(

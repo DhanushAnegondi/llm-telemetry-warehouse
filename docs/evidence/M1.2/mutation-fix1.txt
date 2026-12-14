@@ -1,0 +1,7 @@
+KILLED src/traffic/wildchat.py 'timedelta(days=35)' ['FAILED tests/unit/traffic/test_wildchat.py::test_turns_are_the_february_event_time_calls_in_order']
+KILLED src/traffic/wildchat.py 'stats.max >= start and' ['FAILED tests/unit/traffic/test_wildchat.py::test_turns_are_the_february_event_time_calls_in_order']
+KILLED scripts/load_prices.py '"min_prompt_tokens", "valid_from", "drill"]' ['FAILED tests/unit/traffic/test_prices.py::test_a_reload_on_another_day_is_the_same_price_version']
+KILLED scripts/load_prices.py '"min_prompt_tokens", "valid_from", "drill"]' ['FAILED tests/unit/traffic/test_prices.py::test_a_reload_on_another_day_is_the_same_price_version']
+KILLED scripts/drill_price.py '9.000000,30.000000' ['FAILED tests/unit/traffic/test_prices.py::test_drill_row_is_the_interfaces_row_and_flagged']
+KILLED scripts/drill_price.py '2024-02-15T00:00:00Z' ['FAILED tests/unit/traffic/test_prices.py::test_drill_row_is_the_interfaces_row_and_flagged']
+KILLED scripts/drill_price.py ',true,drill,' ['FAILED tests/unit/traffic/test_prices.py::test_drill_row_applies_from_the_15th_and_only_when_asked']
