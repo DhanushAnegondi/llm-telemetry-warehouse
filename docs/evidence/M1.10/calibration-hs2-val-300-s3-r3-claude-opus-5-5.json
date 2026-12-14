@@ -1,0 +1,174 @@
+{
+ "fingerprint": "5933988cd8df0c3cc0d268b9b7803bfef3792ec7109b8975d7cea7abad751782",
+ "judge_model": "claude-opus-5-5",
+ "prompt_sha256": "b5e330338826a7476399b750e75d5a8598f89953be683c1ae6c7cf51c74a4bd9",
+ "rubric_version": "r3",
+ "params": {
+  "max_tokens": 2048,
+  "effort": "low"
+ },
+ "n_labels": 300,
+ "failed_items": [],
+ "items": {
+  "answers_request": {
+   "n": 300,
+   "kappa": 0.27346115035317853,
+   "kappa_ci": [
+    0.1928584422385833,
+    0.3525117147604184
+   ],
+   "agreement": 0.6,
+   "table": {
+    "judge_true_human_true": 105,
+    "judge_true_human_false": 10,
+    "judge_false_human_true": 110,
+    "judge_false_human_false": 75
+   },
+   "judge_pass_rate": 0.38333333333333336,
+   "human_pass_rate": 0.7166666666666667,
+   "human_pass_rate_all": 0.7166666666666667,
+   "low_prevalence": false,
+   "length_bias": -0.29000000000000004,
+   "length_bias_ci": [
+    -0.4294715631385558,
+    -0.14780080724337313
+   ],
+   "passed": false,
+   "judge_pass_by_human_score": {
+    "0": [
+     1,
+     22
+    ],
+    "1": [
+     1,
+     27
+    ],
+    "2": [
+     8,
+     36
+    ],
+    "3": [
+     39,
+     90
+    ],
+    "4": [
+     66,
+     125
+    ]
+   }
+  },
+  "correct": {
+   "n": 300,
+   "kappa": 0.231678486997636,
+   "kappa_ci": [
+    0.1559087732776244,
+    0.31140949438630894
+   ],
+   "agreement": 0.5666666666666667,
+   "table": {
+    "judge_true_human_true": 101,
+    "judge_true_human_false": 9,
+    "judge_false_human_true": 121,
+    "judge_false_human_false": 69
+   },
+   "judge_pass_rate": 0.36666666666666664,
+   "human_pass_rate": 0.74,
+   "human_pass_rate_all": 0.74,
+   "low_prevalence": false,
+   "length_bias": -0.28,
+   "length_bias_ci": [
+    -0.4245022867013051,
+    -0.1328552796085635
+   ],
+   "passed": false,
+   "judge_pass_by_human_score": {
+    "0": [
+     0,
+     17
+    ],
+    "1": [
+     0,
+     30
+    ],
+    "2": [
+     9,
+     31
+    ],
+    "3": [
+     28,
+     83
+    ],
+    "4": [
+     73,
+     139
+    ]
+   }
+  },
+  "coherent": {
+   "n": 300,
+   "kappa": 0.3668528864059595,
+   "kappa_ci": [
+    0.2006594515110979,
+    0.5243920892516319
+   ],
+   "agreement": 0.8866666666666667,
+   "table": {
+    "judge_true_human_true": 254,
+    "judge_true_human_false": 3,
+    "judge_false_human_true": 31,
+    "judge_false_human_false": 12
+   },
+   "judge_pass_rate": 0.8566666666666667,
+   "human_pass_rate": 0.95,
+   "human_pass_rate_all": 0.95,
+   "low_prevalence": true,
+   "length_bias": -0.04000000000000001,
+   "length_bias_ci": [
+    -0.13702491842120876,
+    0.05454490522166183
+   ],
+   "passed": false,
+   "judge_pass_by_human_score": {
+    "0": [
+     0,
+     3
+    ],
+    "1": [
+     0,
+     2
+    ],
+    "2": [
+     3,
+     10
+    ],
+    "3": [
+     47,
+     64
+    ],
+    "4": [
+     207,
+     221
+    ]
+   }
+  }
+ },
+ "position": null,
+ "spent_usd": "2.1985",
+ "budget_usd": "4.0",
+ "label_set": "hs2-val-300-s3",
+ "pair_prompt_sha256": null,
+ "run_at": "2026-12-14T21:21:20+00:00",
+ "commit": "39ab90b32f50a38da6e5689976fd5782d078a678",
+ "command": "python -m evals calibrate --labels data/labels/hs2-val-300-s3.jsonl --rubric r3 --model claude-opus-5-5 --out docs/evidence/M1.10 --budget 4",
+ "sdk": "2.21.0",
+ "python": "3.12.3",
+ "usage": {
+  "input_tokens": 224022,
+  "output_tokens": 42647,
+  "cache_read_input_tokens": 1333856,
+  "calls": 300,
+  "mean_cost_usd": 0.0073283973333333335,
+  "p50_s": 2.3600000000000003,
+  "p95_s": 3.5140000000000002
+ }
+}

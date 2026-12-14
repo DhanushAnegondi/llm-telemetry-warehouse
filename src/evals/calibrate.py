@@ -143,45 +143,48 @@ def calibrate(
         logged("pair", "yx", j2)
         return first, second
 
-    human_rate = {k: _mean([r[k] for r in labels]) for k in ITEMS}
-    results = run_all(one, [(r,) for r in labels], workers)
-    ok, failed = [], []
-    for r, j in zip(labels, results, strict=True):
-        if isinstance(j, Exception):
-            failed.append(f"{r['item_id']}: {type(j).__name__}: {j}")
-        else:
-            ok.append((r, j))
-    if not ok:
-        raise RuntimeError(f"every judge call failed, first: {failed[0]}")
-    t = tertiles([(r["verbosity"], len(r["response"]), r["item_id"]) for r, _ in ok])
+    items, failed = {}, []
+    if labels:  # empty: a pairs-only run (position bias of a judge model)
+        human_rate = {k: _mean([r[k] for r in labels]) for k in ITEMS}
+        results = run_all(one, [(r,) for r in labels], workers)
+        ok = []
+        for r, j in zip(labels, results, strict=True):
+            if isinstance(j, Exception):
+                failed.append(f"{r['item_id']}: {type(j).__name__}: {j}")
+            else:
+                ok.append((r, j))
+        if not ok:
+            raise RuntimeError(f"every judge call failed, first: {failed[0]}")
+        t = tertiles([(r["verbosity"], len(r["response"]), r["item_id"]) for r, _ in ok])
 
-    items = {}
-    for k in ITEMS:
-        jl = [j.verdict[k] for _, j in ok]
-        hl = [r[k] for r, _ in ok]
-        lo, hi = bootstrap_ci(kappa, [jl, hl], N_RESAMPLES, f"{seed}:{k}")
-        lb_lo, lb_hi = bootstrap_ci(length_bias, [t, jl, hl], N_RESAMPLES, f"{seed}:lb:{k}")
-        kap = kappa(jl, hl)
-        items[k] = {
-            "n": len(jl),
-            "kappa": kap,
-            "kappa_ci": [lo, hi],
-            "agreement": _mean([a == b for a, b in zip(jl, hl, strict=True)]),
-            "table": {
-                "judge_true_human_true": sum(a and b for a, b in zip(jl, hl, strict=True)),
-                "judge_true_human_false": sum(a and not b for a, b in zip(jl, hl, strict=True)),
-                "judge_false_human_true": sum(b and not a for a, b in zip(jl, hl, strict=True)),
-                "judge_false_human_false": sum(not (a or b) for a, b in zip(jl, hl, strict=True)),
-            },
-            "judge_pass_rate": _mean(jl),
-            "human_pass_rate": _mean(hl),
-            "human_pass_rate_all": human_rate[k],
-            "low_prevalence": not PREVALENCE[0] <= human_rate[k] <= PREVALENCE[1],
-            "length_bias": length_bias(t, jl, hl),
-            "length_bias_ci": [lb_lo, lb_hi],
-            "passed": kap >= MIN_KAPPA,
-            "judge_pass_by_human_score": by_score([r[RAW[k]] for r, _ in ok], jl),
-        }
+        for k in ITEMS:
+            jl = [j.verdict[k] for _, j in ok]
+            hl = [r[k] for r, _ in ok]
+            lo, hi = bootstrap_ci(kappa, [jl, hl], N_RESAMPLES, f"{seed}:{k}")
+            lb_lo, lb_hi = bootstrap_ci(length_bias, [t, jl, hl], N_RESAMPLES, f"{seed}:lb:{k}")
+            kap = kappa(jl, hl)
+            items[k] = {
+                "n": len(jl),
+                "kappa": kap,
+                "kappa_ci": [lo, hi],
+                "agreement": _mean([a == b for a, b in zip(jl, hl, strict=True)]),
+                "table": {
+                    "judge_true_human_true": sum(a and b for a, b in zip(jl, hl, strict=True)),
+                    "judge_true_human_false": sum(a and not b for a, b in zip(jl, hl, strict=True)),
+                    "judge_false_human_true": sum(b and not a for a, b in zip(jl, hl, strict=True)),
+                    "judge_false_human_false": sum(
+                        not (a or b) for a, b in zip(jl, hl, strict=True)
+                    ),
+                },
+                "judge_pass_rate": _mean(jl),
+                "human_pass_rate": _mean(hl),
+                "human_pass_rate_all": human_rate[k],
+                "low_prevalence": not PREVALENCE[0] <= human_rate[k] <= PREVALENCE[1],
+                "length_bias": length_bias(t, jl, hl),
+                "length_bias_ci": [lb_lo, lb_hi],
+                "passed": kap >= MIN_KAPPA,
+                "judge_pass_by_human_score": by_score([r[RAW[k]] for r, _ in ok], jl),
+            }
 
     position = None  # the pairwise prompt is not part of the fingerprint: measured once
     if pair_rows:
@@ -337,8 +340,8 @@ def section(r: dict) -> str:
         lines.append(f"| {k} | {v['length_bias']:+.3f} | [{lo:+.3f}, {hi:+.3f}] |")
     lines += ["", "### Position bias", ""]
     if not pos:
-        lines.append("Not measured in this run: the pairwise prompt and judge model are those of")
-        lines.append("the r1 run on hs2-val-300-s1, so its result stands.")
+        lines.append("Not measured for this fingerprint (pre-registered: once per judge model,")
+        lines.append("pairwise prompt `pair-r1`; Sonnet 5.5 was measured in the r1 run).")
     else:
         cl, ch = pos["consistency_ci"]
         fl, fh = pos["first_position_win_rate_ci"]
@@ -350,6 +353,11 @@ def section(r: dict) -> str:
             f"- first-position win rate (0.5 = no position preference):"
             f" {pos['first_position_win_rate']:.3f} [{fl:.3f}, {fh:.3f}]",
         ]
+    if r.get("position_spent_usd"):
+        lines.append(
+            f"- separate pairwise run {r['position_run_at']}, pairs seed"
+            f" `{r['position_pairs_seed']}`, spent ${r['position_spent_usd']}"
+        )
     lines += [
         "",
         "### Cost and latency",

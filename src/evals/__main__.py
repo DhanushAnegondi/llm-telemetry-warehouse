@@ -83,7 +83,10 @@ def cmd_calibrate(a) -> int:
     label_set = a.labels.name.removesuffix(".jsonl")
     tag = "" if a.model == MODEL else f"-{a.model}"
     report_path = a.out / f"calibration-{label_set}-{a.rubric}{tag}.json"
-    if report_path.exists():
+    if a.pairs_only:
+        report_path = a.pairs_only
+        labels = []
+    elif report_path.exists():
         print(f"{report_path} exists: one calibration per label set and rubric", file=sys.stderr)
         return 2
     jv, system = judge_version(a.rubric, a.model)
@@ -109,6 +112,21 @@ def cmd_calibrate(a) -> int:
         if (x.get("label_set"), x.get("rubric"), x["model"]) == (label_set, a.rubric, a.model)
     ]
     commit = subprocess.run(["git", "rev-parse", "HEAD"], capture_output=True, text=True)
+    if a.pairs_only:  # add the position measurement to the point run's report
+        point = json.loads(report_path.read_text())
+        if point.get("position") or point["fingerprint"] != jv.fingerprint:
+            print(f"{report_path}: has a position result or another fingerprint", file=sys.stderr)
+            return 2
+        point |= {
+            "position": report["position"],
+            "position_pairs_seed": label_set,
+            "position_spent_usd": report["spent_usd"],
+            "position_run_at": datetime.now(UTC).isoformat(timespec="seconds"),
+        }
+        report_path.write_text(json.dumps(point, indent=1, default=str) + "\n")
+        write_page(a.out)
+        print(f"position {point['position']} spent_usd {report['spent_usd']}")
+        return 0
     report |= {
         "label_set": label_set,
         "pair_prompt_sha256": pair_sha if pair_rows else None,
@@ -208,6 +226,7 @@ def main(argv=None) -> int:
     c.add_argument("--pairs", type=Path, help="HelpSteer2 validation.jsonl.gz: position bias")
     c.add_argument("--rubric", default=RUBRIC_VERSION)
     c.add_argument("--model", default=MODEL, help="judge model id")
+    c.add_argument("--pairs-only", type=Path, help="report JSON of this fingerprint to add to")
     c.add_argument("--out", type=Path, required=True)
     c.add_argument("--budget", type=float, default=5.0, help="USD cap per run (design: $5)")
     an = sub.add_parser("anchors")

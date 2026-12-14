@@ -135,3 +135,6 @@ data/labels/hs2-val-300-s3.jsonl: 300 rows, 600 excluded
 judge-r3.md: 9 anchors: 002cfaf2 0351ef7d 51963814 00c724bb 03de65c4 34861fb8 019ddadb 193f9da9 217d3fdf
 real-data disjoint s1/s2/s3: 4 passed in 0.03s
 s3 sha256 8d7c089ad7b346a2
+RED pairs-only: E       ZeroDivisionError: division by zero 1 failed, 5 passed in 0.06s 
+GREEN pairs-only: 42 passed in 5.20s
+mutant calibrate: 'if labels' -> 'if True': 1 failed, 5 passed in 0.06s

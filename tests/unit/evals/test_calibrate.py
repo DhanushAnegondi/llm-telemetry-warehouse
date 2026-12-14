@@ -50,3 +50,20 @@ def test_a_judge_that_always_fails_raises_instead_of_reporting(tmp_path):
 
     with pytest.raises(RuntimeError, match="every judge call failed"):
         _run(FakeClient(stop="max_tokens"), tmp_path)
+
+
+def test_a_pairs_only_run_measures_position_bias_and_judges_no_item(tmp_path):
+    import json
+
+    from test_judge import JV, FakeClient
+
+    from evals.calibrate import calibrate
+    from evals.judge import Budget
+
+    # 100 prompts x 2 responses; the fake always answers "A": every pair flips with the order
+    pairs = [{"prompt": f"q{i}", "response": f"r{i}{s}"} for i in range(100) for s in "xy"]
+    client = FakeClient(text=json.dumps({"rationale": "r", "better": "A"}))
+    systems = {"judge": "s", "pair": "s"}
+    r = calibrate([], pairs, JV, systems, client, Budget(5), tmp_path / "log.jsonl", "s")
+    assert r["items"] == {} and len(client.requests) == 200
+    assert (r["position"]["consistency"], r["position"]["first_position_win_rate"]) == (0, 1)

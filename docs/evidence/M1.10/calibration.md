@@ -7,6 +7,8 @@ Target: kappa >= 0.7 per rubric item (design section 10), fixed before any run. 
 | hs2-val-300-s1 | r1, claude-sonnet-5-5 | `a41f4932a4ba` | 0.284 [0.191, 0.378] | 0.155 [0.083, 0.226] | 0.305 [0.149, 0.454] | $2.3792 |
 | hs2-val-300-s1 | r2, claude-sonnet-5-5 | `a09d26077de6` | 0.312 [0.225, 0.401] | 0.172 [0.106, 0.239] | 0.384 [0.204, 0.549] | $1.5492 |
 | hs2-val-300-s2 | r2, claude-sonnet-5-5 | `a09d26077de6` | 0.253 [0.171, 0.339] | 0.141 [0.092, 0.194] | 0.346 [0.182, 0.500] | $1.5762 |
+| hs2-val-300-s3 | r3, claude-opus-5-5 | `5933988cd8df` | 0.273 [0.193, 0.353] | 0.232 [0.156, 0.311] | 0.367 [0.201, 0.524] | $2.1985 |
+| hs2-val-300-s3 | r3, claude-sonnet-5-5 | `ddc572dd9cee` | 0.306 [0.215, 0.396] | 0.190 [0.115, 0.268] | 0.374 [0.182, 0.553] | $1.1507 |
 
 ## r3 pre-registration
 
@@ -210,3 +212,107 @@ the r1 run on hs2-val-300-s1, so its result stands.
 
 - 538b8a49924f70d9919608ee2cb35c8d: ValueError: judge stopped with refusal
 - 15fa5e31033bd423fc249148563bf0f4: ValueError: judge stopped with refusal
+
+## hs2-val-300-s3, rubric r3, claude-opus-5-5 (measured 2026-12-14T21:21:20+00:00)
+
+Judge `claude-opus-5-5` (model id as returned by the API on every call), rubric `r3`, params `{"effort": "low", "max_tokens": 2048}`.
+Fingerprint `5933988cd8df0c3cc0d268b9b7803bfef3792ec7109b8975d7cea7abad751782`; judge prompt sha256 `b5e330338826a7476399b750e75d5a8598f89953be683c1ae6c7cf51c74a4bd9`; pairwise prompt sha256 `None`.
+Labels: 300 HelpSteer2 validation rows, binary at >= 3 (D-010); 0 judge calls failed and are left out.
+Commit `39ab90b32f50a38da6e5689976fd5782d078a678`; command `python -m evals calibrate --labels data/labels/hs2-val-300-s3.jsonl --rubric r3 --model claude-opus-5-5 --out docs/evidence/M1.10 --budget 4`; anthropic 2.21.0; seed `hs2-val-300-s3`; CIs are 95% percentile bootstrap, 9999 resamples.
+
+### Agreement with human labels (Cohen's kappa, judge vs human)
+
+| Item | n | kappa | 95% CI | raw agreement | judge pass | human pass | low prevalence | passed (kappa >= 0.7) |
+|---|---|---|---|---|---|---|---|---|
+| answers_request | 300 | 0.273 | [0.193, 0.353] | 0.600 | 0.383 | 0.717 | False | False |
+| correct | 300 | 0.232 | [0.156, 0.311] | 0.567 | 0.367 | 0.740 | False | False |
+| coherent | 300 | 0.367 | [0.201, 0.524] | 0.887 | 0.857 | 0.950 | True | False |
+
+Gate under this fingerprint: items with kappa >= 0.7: none, so the D-010 gate fails closed.
+
+Judge passes / items per human score 0-4 (a pass means a human score >= 3):
+
+- answers_request: 0: 1/22, 1: 1/27, 2: 8/36, 3: 39/90, 4: 66/125
+- correct: 0: 0/17, 1: 0/30, 2: 9/31, 3: 28/83, 4: 73/139
+- coherent: 0: 0/3, 1: 0/2, 2: 3/10, 3: 47/64, 4: 207/221
+
+2x2 tables (judge / human):
+
+- answers_request: TT 105, TF 10, FT 110, FF 75
+- correct: TT 101, TF 9, FT 121, FF 69
+- coherent: TT 254, TF 3, FT 31, FF 12
+
+`coherent`: humans mark 15 of 300 responses incoherent. With a positive rate this high, chance agreement p_e is close to 1, so a few disagreements on the rare negatives move kappa a lot and its CI is wide. Kappa here can show whether the judge finds those 15 negatives (it agreed on 12); it cannot show judge quality on typical, coherent responses, and raw agreement is inflated by prevalence. Read both, never one alone.
+
+### Length bias
+
+(judge pass rate - human pass rate) in the top verbosity tertile minus the same in the bottom tertile (tertiles by HelpSteer2 verbosity, then response length). Positive = the judge favours long responses more than humans do.
+
+| Item | length bias | 95% CI |
+|---|---|---|
+| answers_request | -0.290 | [-0.429, -0.148] |
+| correct | -0.280 | [-0.425, -0.133] |
+| coherent | -0.040 | [-0.137, +0.055] |
+
+### Position bias
+
+Not measured in this run: the pairwise prompt and judge model are those of
+the r1 run on hs2-val-300-s1, so its result stands.
+
+### Cost and latency
+
+- calls 300, input tokens 224022, output tokens 42647, cache read 1333856
+- spent $2.1985 of the $4.0 cap; mean $0.00733 per call
+- latency p50 2.36 s, p95 3.51 s
+
+## hs2-val-300-s3, rubric r3, claude-sonnet-5-5 (measured 2026-12-14T21:19:38+00:00)
+
+Judge `claude-sonnet-5-5` (model id as returned by the API on every call), rubric `r3`, params `{"effort": "low", "max_tokens": 2048}`.
+Fingerprint `ddc572dd9cee7b3b945547015259531cc05228994fe9e6ab37dbbe85d3a1a1b2`; judge prompt sha256 `b5e330338826a7476399b750e75d5a8598f89953be683c1ae6c7cf51c74a4bd9`; pairwise prompt sha256 `None`.
+Labels: 300 HelpSteer2 validation rows, binary at >= 3 (D-010); 0 judge calls failed and are left out.
+Commit `39ab90b32f50a38da6e5689976fd5782d078a678`; command `python -m evals calibrate --labels data/labels/hs2-val-300-s3.jsonl --rubric r3 --model claude-sonnet-5-5 --out docs/evidence/M1.10 --budget 2.5`; anthropic 2.21.0; seed `hs2-val-300-s3`; CIs are 95% percentile bootstrap, 9999 resamples.
+
+### Agreement with human labels (Cohen's kappa, judge vs human)
+
+| Item | n | kappa | 95% CI | raw agreement | judge pass | human pass | low prevalence | passed (kappa >= 0.7) |
+|---|---|---|---|---|---|---|---|---|
+| answers_request | 300 | 0.306 | [0.215, 0.396] | 0.640 | 0.457 | 0.717 | False | False |
+| correct | 300 | 0.190 | [0.115, 0.268] | 0.537 | 0.350 | 0.740 | False | False |
+| coherent | 300 | 0.374 | [0.182, 0.553] | 0.907 | 0.890 | 0.950 | True | False |
+
+Gate under this fingerprint: items with kappa >= 0.7: none, so the D-010 gate fails closed.
+
+Judge passes / items per human score 0-4 (a pass means a human score >= 3):
+
+- answers_request: 0: 1/22, 1: 1/27, 2: 13/36, 3: 43/90, 4: 79/125
+- correct: 0: 0/17, 1: 3/30, 2: 8/31, 3: 28/83, 4: 66/139
+- coherent: 0: 1/3, 1: 0/2, 2: 4/10, 3: 52/64, 4: 210/221
+
+2x2 tables (judge / human):
+
+- answers_request: TT 122, TF 15, FT 93, FF 70
+- correct: TT 94, TF 11, FT 128, FF 67
+- coherent: TT 262, TF 5, FT 23, FF 10
+
+`coherent`: humans mark 15 of 300 responses incoherent. With a positive rate this high, chance agreement p_e is close to 1, so a few disagreements on the rare negatives move kappa a lot and its CI is wide. Kappa here can show whether the judge finds those 15 negatives (it agreed on 10); it cannot show judge quality on typical, coherent responses, and raw agreement is inflated by prevalence. Read both, never one alone.
+
+### Length bias
+
+(judge pass rate - human pass rate) in the top verbosity tertile minus the same in the bottom tertile (tertiles by HelpSteer2 verbosity, then response length). Positive = the judge favours long responses more than humans do.
+
+| Item | length bias | 95% CI |
+|---|---|---|
+| answers_request | -0.220 | [-0.364, -0.071] |
+| correct | -0.280 | [-0.427, -0.130] |
+| coherent | -0.050 | [-0.141, +0.036] |
+
+### Position bias
+
+Not measured in this run: the pairwise prompt and judge model are those of
+the r1 run on hs2-val-300-s1, so its result stands.
+
+### Cost and latency
+
+- calls 300, input tokens 224022, output tokens 47790, cache read 1333856
+- spent $1.1507 of the $2.5 cap; mean $0.00384 per call
+- latency p50 1.85 s, p95 2.54 s
