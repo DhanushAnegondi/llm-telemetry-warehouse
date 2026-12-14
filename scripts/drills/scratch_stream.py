@@ -8,14 +8,11 @@ import urllib.request
 from pathlib import Path
 
 import pika
+from scripts.drills.devenv import AMQP, RABBIT_PASS, RABBIT_USER
 
 ROOT = Path(__file__).resolve().parents[2]
 IMAGE = "otel/opentelemetry-collector-contrib:0.167.0"
 NETWORK = "ltw_default"
-AMQP = os.environ.get("LTW_AMQP_URL") or "amqp://{}:{}@127.0.0.1:55672/%2F".format(
-    os.environ.get("RABBITMQ_DEFAULT_USER") or "ltw",
-    os.environ.get("RABBITMQ_DEFAULT_PASS") or "ltw_dev_rabbit",
-)
 
 
 def stream_name(tag: str) -> str:
@@ -46,14 +43,17 @@ def scratch_collector(stream: str, ready_s: int = 40):
     cfg = (ROOT / "collector/config.yaml").read_text()
     assert "routing_key: otlp_spans" in cfg
     cfg = cfg.replace("routing_key: otlp_spans", f"routing_key: {stream}")
-    user = os.environ.get("RABBITMQ_DEFAULT_USER") or "ltw"
-    pw = os.environ.get("RABBITMQ_DEFAULT_PASS") or "ltw_dev_rabbit"
     with tempfile.TemporaryDirectory() as tmp:
         path = Path(tmp) / "config.yaml"
         path.write_text(cfg)
         path.chmod(0o644)
         run = ["docker", "run", "-d", "--name", name, "--network", NETWORK, "--memory", "512m"]
-        run += ["-e", f"RABBITMQ_DEFAULT_USER={user}", "-e", f"RABBITMQ_DEFAULT_PASS={pw}"]
+        run += [
+            "-e",
+            f"RABBITMQ_DEFAULT_USER={RABBIT_USER}",
+            "-e",
+            f"RABBITMQ_DEFAULT_PASS={RABBIT_PASS}",
+        ]
         run += ["-p", "127.0.0.1::4318", "-v", f"{path}:/etc/otelcol-contrib/config.yaml:ro", IMAGE]
         subprocess.run(run, check=True, capture_output=True)
         try:

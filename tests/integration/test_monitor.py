@@ -1,9 +1,9 @@
-import os
 from datetime import UTC, datetime
 from pathlib import Path
 from uuid import uuid4
 
 import pytest
+from scripts.drills.devenv import ADMIN_DSN, APP_PASSWORD
 
 from telemetry.monitor import Broker, apply, collect, evaluate
 
@@ -12,10 +12,6 @@ make_conninfo = psycopg.conninfo.make_conninfo
 
 pytestmark = pytest.mark.integration
 
-ADMIN_DSN = os.environ.get(
-    "LTW_TEST_ADMIN_DSN", "postgresql://ltw_admin:ltw_dev_admin@127.0.0.1:55432/ltw"
-)
-APP_PASSWORD = os.environ.get("LTW_APP_PASSWORD") or "ltw_dev_app"
 MIGRATIONS = sorted((Path(__file__).parents[2] / "sql/migrations").glob("*.sql"))
 NOW = datetime(2026, 12, 14, 12, 0, tzinfo=UTC)
 BROKER = Broker(True, 1000, 0)

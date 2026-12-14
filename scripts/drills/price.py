@@ -2,16 +2,15 @@ import os
 import subprocess
 import sys
 from collections import defaultdict
-from datetime import date
 from decimal import Decimal
 
-from scripts.drills.common import ROOT, dev_conn, eq
+from scripts.drill_price import DRILL_FROM, DRILL_IN, DRILL_OUT
+from scripts.drills.common import ROOT, dev_conn, eq, over
 
 NAME = "Mid-month price change"
 START, END = "2024-02-01", "2024-03-01"
-SPLIT = date(2024, 2, 15)
+SPLIT = DRILL_FROM
 GPT4 = "gpt-4-1106-preview"
-DRILL_IN, DRILL_OUT = Decimal(9), Decimal(30)
 TOL = Decimal("0.002")
 PER_DAY = (
     "select (hour at time zone 'UTC')::date, model, sum(input_tokens), sum(output_tokens),"
@@ -39,7 +38,9 @@ def checks(before, during, after, expected, drill_priced_after, split=SPLIT, tol
     early = [d for d in sorted(before) if d < split and during.get(d) != before[d]]
     late = [d for d in sorted(expected) if d >= split and abs(during.get(d, 0) - expected[d]) > tol]
     undone = [d for d in sorted(before) if after.get(d) != before[d]]
+    repriced = [d for d in sorted(before) if d >= split and during.get(d) != before[d]]
     return [
+        over("days_from_the_15th_repriced", 0, len(repriced)),
         eq("days_before_the_15th_unchanged", [], early),
         eq("days_from_the_15th_at_the_drill_rate", [], late),
         eq("undo_restores_every_day", [], undone),

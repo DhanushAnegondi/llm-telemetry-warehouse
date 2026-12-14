@@ -7,7 +7,7 @@ from scripts.drills.common import dev_conn, eq
 from assistant.agent import cost_usd
 
 NAME = "Late child span"
-NEEDS_TRACE = True
+NEEDS = ("trace", "late_before")
 
 
 def checks(revision, n_calls, cost, want_cost, late_spans):
@@ -34,4 +34,4 @@ def run(args):
         (late,) = conn.execute(
             "select coalesce(sum(value), 0) from ops.metric where name = 'late_spans'"
         ).fetchone()
-    return checks(rev, calls, cost, priced_from_log(log, args.trace), int(late))
+    return checks(rev, calls, cost, priced_from_log(log, args.trace), int(late) - args.late_before)

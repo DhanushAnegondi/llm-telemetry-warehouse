@@ -1,38 +1,75 @@
+import importlib.util
+import os
 from decimal import Decimal
+from pathlib import Path
 
 from scripts.drills.common import (
-    backlog,
+    ROOT,
     dev_conn,
     docker,
-    during_replay,
     eq,
-    traffic_traces,
-    wait_until,
+    over,
+    replay_drill,
+    replay_drill_checks,
 )
 
 NAME = "Lander crash mid-file"
-NEEDS_DAY = True
+NEEDS = ("day", "clean_cost")
 
 
-def checks(sent, traces, cost, clean_cost):
+def checks(rep, base, traces, lag, cost, clean_cost, evidence, listed, unmanifested):
     return [
-        eq("trace_count_equals_turns_sent", sent, traces),
+        *replay_drill_checks(rep, base, traces, lag),
         eq("cost_usd_equals_clean_run", clean_cost, cost),
+        over("kill_mid_write", 0, evidence),
+        eq("landing_orphans_lists_unmanifested_files", unmanifested, listed),
     ]
 
 
-def run(args):
-    sent, _ = during_replay(
-        args.day,
-        args.after,
-        lambda: docker("kill", "-s", "KILL", "ltw-lander"),
-        lambda: docker("start", "ltw-lander"),
-        args.hold if args.hold is not None else 30,
+def orphan_rows(conn) -> list[dict]:
+    path = ROOT / "dq/checks/landing_orphans.warn.py"
+    spec = importlib.util.spec_from_file_location("landing_orphans", path)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod.check(conn)
+
+
+def left_by_the_kill(conn) -> tuple[int, list[str], list[str]]:
+    lake = Path(os.environ["LTW_LAKE"])
+    tmp = len(list(lake.rglob("*.tmp")))
+    manifest = {
+        p for (p,) in conn.execute("select path from ops.landing_file where kind = 'spans'")
+    }
+    on_disk = {str(p.relative_to(lake)) for p in (lake / "spans").rglob("*.parquet")}
+    listed = sorted(
+        r["path"]
+        for r in orphan_rows(conn)
+        if r["rule_id"] == "file_not_in_manifest" and r["kind"] == "spans"
     )
+    return tmp, listed, sorted(on_disk - manifest)
+
+
+def kill():
+    docker("kill", "-s", "KILL", "ltw-lander")
     with dev_conn() as conn:
-        traces = wait_until(lambda: traffic_traces(conn), sent, args.settle)
-        (cost,) = conn.execute(
-            "select coalesce(sum(cost_usd), 0) from mart.trace where source = 'traffic'"
-        ).fetchone()
-        print(f"stream_backlog {backlog(conn)}")
-    return checks(sent, traces, cost, Decimal(args.clean_cost))
+        return left_by_the_kill(conn)
+
+
+def run(args):
+    rep, base, traces, lag, cost = replay_drill(
+        args, kill, lambda: docker("start", "ltw-lander"), 30
+    )
+    tmp, listed, unmanifested = rep.observed if rep.injected else (0, [], [])
+    if tmp + len(unmanifested) == 0:
+        print("FAIL kill not mid-write: no .tmp and no unmanifested file after the kill")
+    return checks(
+        rep,
+        base,
+        traces,
+        lag,
+        cost,
+        Decimal(args.clean_cost),
+        tmp + len(unmanifested),
+        listed,
+        unmanifested,
+    )

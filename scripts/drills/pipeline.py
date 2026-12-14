@@ -1,5 +1,4 @@
 import contextlib
-import os
 import tempfile
 from dataclasses import dataclass
 from datetime import UTC, date, datetime
@@ -11,7 +10,8 @@ from opentelemetry.exporter.otlp.proto.common.trace_encoder import encode_spans
 from opentelemetry.sdk.trace.export import SpanExporter, SpanExportResult
 from psycopg import sql
 from psycopg.conninfo import make_conninfo
-from scripts.drills.scratch_stream import AMQP, scratch_stream, stream_name
+from scripts.drills.devenv import ADMIN_DSN, AMQP, APP_PASSWORD
+from scripts.drills.scratch_stream import scratch_stream, stream_name
 
 import genai
 from telemetry import lander, landing, modeler, pii
@@ -21,10 +21,6 @@ from traffic.usage import Usage
 from traffic.wildchat import Message, Turn
 
 ROOT = Path(__file__).resolve().parents[2]
-ADMIN_DSN = os.environ.get(
-    "LTW_TEST_ADMIN_DSN", "postgresql://ltw_admin:ltw_dev_admin@127.0.0.1:55432/ltw"
-)
-APP_PW = os.environ.get("LTW_APP_PASSWORD") or "ltw_dev_app"
 GPT4 = "gpt-4-1106-preview"
 HAIKU = "claude-haiku-5-5"
 PRICES = (
@@ -120,7 +116,7 @@ def scratch(tag: str, stream: str | None = None):
         old, lander.STREAM = lander.STREAM, stream
         try:
             owner = psycopg.connect(make_conninfo(ADMIN_DSN, dbname=db), autocommit=True)
-            app = make_conninfo(ADMIN_DSN, dbname=db, user="ltw_app", password=APP_PW)
+            app = make_conninfo(ADMIN_DSN, dbname=db, user="ltw_app", password=APP_PASSWORD)
             stream_conn = Stream(AMQP)
             try:
                 for m in sorted((ROOT / "sql/migrations").glob("*.sql")):

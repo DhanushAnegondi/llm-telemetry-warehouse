@@ -80,7 +80,7 @@ process, then drops all of it. Safe beside a month run. No Claude API call.
 | `propagation` | Broken context propagation | scratch, fake client | - | none needed |
 | `judge_swap` | Judge swapped silently | scratch, fake client | - | none needed |
 | `price` | Mid-month price change | dev DB | `PG_DSN`, `LTW_LAKE`, February in `mart.trace` | `--reprice` |
-| `late_child` | Late child span | dev DB, verify only | `--trace HEX`, `--log usage.jsonl` | none |
+| `late_child` | Late child span | dev DB, verify only | `--trace HEX --late-before N`, `--log usage.jsonl` | none |
 | `lander_crash` | Lander crash mid-file | dev stack replay | `--day D --clean-cost USD` | restarts `ltw-lander` |
 | `pg_down` | Postgres down | dev stack replay | `--day D` (`--hold 120`) | starts `ltw-postgres` |
 | `rmq_restart` | RabbitMQ restart | dev stack replay | `--day D` | none |
@@ -88,8 +88,13 @@ process, then drops all of it. Safe beside a month run. No Claude API call.
 Replay drills (`lander_crash`, `pg_down`, `rmq_restart`) start `make replay DAY=D`, wait
 `--after` seconds (default 20), inject, hold `--hold` seconds, restore, wait for the replay to
 print `turns_sent`, then wait up to `--settle` seconds (default 600) for `mart.trace` to count
-`turns_sent` and for the lander ledger to reach the stream tail. Run them on a reset stack
-(Reset the dev pipeline) and one at a time; each leaves one replayed day in the dev stream.
+`turns_sent` and for the lander ledger to reach the stream tail. Counts are scoped to the replay day (`mart.trace` rows of source `traffic` whose `start_at` is
+that UTC day) and the day must hold 0 traces before the drill, so run them on a reset stack
+(Reset the dev pipeline), one at a time. A replay that ends before `--after` seconds never got the
+fault: the drill FAILs `fault_injected`, never passes. `lander_crash` also FAILs `kill_mid_write`
+when the kill left no `.tmp` and no unmanifested span file, and checks `landing_orphans` lists
+the unmanifested files. `late_child` takes `--late-before` (the `late_spans` metric total before
+the live run) and checks the difference.
 
 `price` runs design section 9 steps 1-6 end to end and undoes in a `finally`. If the process died
 between insert and undo, run `make drill NAME=price ARGS=--reprice`: it reprices February with

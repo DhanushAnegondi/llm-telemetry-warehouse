@@ -16,6 +16,7 @@ from opentelemetry.proto.resource.v1.resource_pb2 import Resource
 from opentelemetry.proto.trace.v1.trace_pb2 import ResourceSpans, ScopeSpans, Span
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from scripts.drills.devenv import AMQP  # noqa: E402
 from scripts.drills.scratch_stream import (  # noqa: E402
     collector_up,
     scratch_collector,
@@ -23,7 +24,7 @@ from scripts.drills.scratch_stream import (  # noqa: E402
     stream_name,
 )
 
-RMQ_URL = os.environ.get("SPIKE_RMQ_URL", "amqp://ltw:ltw_dev_rabbit@127.0.0.1:55672/%2F")
+RMQ_URL = os.environ.get("SPIKE_RMQ_URL") or AMQP
 STREAM = stream_name("spike")
 _stack = contextlib.ExitStack()
 _endpoint = []
