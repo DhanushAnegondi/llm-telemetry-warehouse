@@ -1,0 +1,206 @@
+M2.0 after clean rerun, run_id 2026-12-14-M2.0, 2026-12-14T21:21:10Z, main 0d8c0b4, 
+telemetry/spark/collector/sql unchanged since ea20c1d: yes
+== replay
+run=r-2024-02-17 turns_sent=2604 spans_dropped=0 export_failures=0
+exit=0
+== daily (make daily DAY=2024-02-17 SOURCE=traffic)
+inputs=$(LTW_LAKE=/home/user/Downloads/Vertical/llm-telemetry-warehouse/data/lake uv run python -m 
+telemetry daily-inputs --day 2024-02-17 --source traffic) \
+&& docker compose --profile spark run --rm --build spark --inputs 
+/data/lake/${inputs#/home/user/Downloads/Vertical/llm-telemetry-warehouse/data/lake/} \
+&& run=$(basename $inputs .json) \
+&& LTW_LAKE=/home/user/Downloads/Vertical/llm-telemetry-warehouse/data/lake uv run python -m 
+telemetry load-daily --day 2024-02-17 --source traffic --run ${run#inputs-}
+
+
+
+
+
+
+
+
+spark 4.3.0 tz UTC ansi true files 26
+gold run-174-1a1c0b1bc57d rows=2604 traces=2604 seconds=29.0
+load-daily day=2024-02-17 source=traffic upserted=95 deleted=0
+exit=0
+== modeler passes with work
+modeler pass files=8 written=639 restated=0 still_open=5 late_spans=0 span_conflicts=0 
+calls_without_usage=0 bad_usage_calls=0
+modeler pass files=12 written=1199 restated=0 still_open=11 late_spans=0 span_conflicts=0 
+calls_without_usage=0 bad_usage_calls=0
+modeler pass files=10 written=766 restated=0 still_open=0 late_spans=0 span_conflicts=0 
+calls_without_usage=0 bad_usage_calls=0
+modeler pass files=2 written=0 restated=0 still_open=0 late_spans=0 span_conflicts=0 
+calls_without_usage=0 bad_usage_calls=0
+== stream
+name	messages	type
+otlp_spans	50	stream
+== ops
+$ select count(*) commits, sum(n_in) n_in, sum(n_out) n_out, sum(n_dlq) n_dlq,
+ sum(spans_decoded) read, sum(spans_landed) landed, sum(spans_dup) dup,
+ sum(spans_invalid) invalid, min(first_offset) lo, max(last_offset) hi from ops.stream_commit
+ commits | n_in | n_out | n_dlq | read | landed | dup | invalid | lo | hi 
+---------+------+-------+-------+------+--------+-----+---------+----+----
+       3 |   50 |    50 |     0 | 5209 |   5209 |   0 |       0 |  0 | 49
+(1 row)
+
+$ select kind, source, count(*) files, sum(rows) rows, min(event_hour) lo, max(event_hour) hi
+ from ops.landing_file group by 1, 2 order by 1, 2
+   kind   | source  | files | rows |           lo           |           hi           
+----------+---------+-------+------+------------------------+------------------------
+ payloads | traffic |    26 | 2886 | 2024-02-17 00:00:00+00 | 2024-02-17 23:00:00+00
+ spans    | traffic |    26 | 5209 | 2024-02-17 00:00:00+00 | 2024-02-17 23:00:00+00
+(2 rows)
+
+$ select job, value from ops.job_watermark order by 1
+            job            |        value        
+---------------------------+---------------------
+ modeler.file_id           |                 174
+ modeler.open_from.traffic | 1708210800000000000
+(2 rows)
+
+$ select (select count(*) from ops.metric) metric, (select count(*) from ops.alert) alert,
+ (select count(*) from ops.dq_result) dq_result
+ metric | alert | dq_result 
+--------+-------+-----------
+     51 |     0 |         0
+(1 row)
+
+== mart
+$ select source, model, count(*) traces, sum(n_calls) n_calls, sum(cost_usd) cost_usd
+ from mart.trace group by 1, 2 order by 1, 2
+ source  |       model        | traces | n_calls |    cost_usd     
+---------+--------------------+--------+---------+-----------------
+ traffic | gpt-3.5-turbo-0125 |    819 |     819 |  0.765252000000
+ traffic | gpt-3.5-turbo-0613 |     85 |      85 |  0.176279500000
+ traffic | gpt-4-1106-preview |   1700 |    1700 | 71.754040000000
+(3 rows)
+
+$ select count(*) rows, count(distinct hour) hours, min(hour) lo, max(hour) hi,
+ sum(calls) calls, sum(cost_usd) cost_usd from mart.cost_hourly
+ rows | hours |           lo           |           hi           | calls |    cost_usd     
+------+-------+------------------------+------------------------+-------+-----------------
+  470 |    24 | 2024-02-17 00:00:00+00 | 2024-02-17 23:00:00+00 |  2604 | 72.695571500000
+(1 row)
+
+$ select day, source, count(*) groups, sum(calls) calls, sum(cost_usd) cost_usd
+ from mart.cost_daily group by 1, 2 order by 1, 2
+    day     | source  | groups | calls |    cost_usd     
+------------+---------+--------+-------+-----------------
+ 2024-02-17 | traffic |     95 |  2604 | 72.695571500000
+(1 row)
+
+== hours present in cost_hourly for the day, by source
+ source  | hours | calls |    cost_usd     
+---------+-------+-------+-----------------
+ traffic |    24 |  2604 | 72.695571500000
+(1 row)
+
+== parity per group: cost_daily vs sum(cost_hourly), rows that differ (expect 0 rows)
+ feature | tenant | model | h_calls | d_calls | h_cost | d_cost 
+---------+--------+-------+---------+---------+--------+--------
+(0 rows)
+
+== parity totals by model
+       model        | h_calls | d_calls | h_usd | d_usd |     delta      
+--------------------+---------+---------+-------+-------+----------------
+ gpt-3.5-turbo-0125 |     819 |     819 |  0.77 |  0.77 | 0.000000000000
+ gpt-3.5-turbo-0613 |      85 |      85 |  0.18 |  0.18 | 0.000000000000
+ gpt-4-1106-preview |    1700 |    1700 | 71.75 | 71.75 | 0.000000000000
+(3 rows)
+
+== span accounting and dlq
+ read | landed | dup | invalid | gap | n_dlq 
+------+--------+-----+---------+-----+-------
+ 5209 |   5209 |   0 |       0 |   0 |     0
+(1 row)
+
+== modeler and lander counters
+        name         | passes | total | hi | nonzero_passes 
+---------------------+--------+-------+----+----------------
+ attr_type_errors    |      3 |     0 |  0 |              0
+ bad_usage_calls     |      6 |     0 |  0 |              0
+ calls_without_usage |      6 |     0 |  0 |              0
+ content_not_json    |      3 |    29 | 19 |              3
+ lander_pii_hits     |      3 |     0 |  0 |              0
+ late_spans          |      6 |     0 |  0 |              0
+ span_conflicts      |      6 |     0 |  0 |              0
+(7 rows)
+
+== stream probe (clean stream)
+stream otlp_spans tail_offset 50
+spans by (service.name, replay_run, name head)
+  ('traffic', 'r-2024-02-17', 'chat') 2604
+  ('traffic', 'r-2024-02-17', 'chat_turn') 2604
+  ('traffic', 'r-2024-02-17', 'ltw.end_of_run') 1
+invalid spans (offset, service.name, replay_run, name, len trace, len span, attr keys)
+keys 5209; keys seen under >1 source 0
+first source of those keys: Counter()
+keys with >1 distinct span body (conflicts): 0
+leaf chat spans with no usage (service.name, replay_run, status): {}
+redaction.* attribute keys: {'redaction.masked.count': 527}
+lander decode pii_hits on kept payloads: 0
+pattern hits on all content (service.name, replay_run, attr, pattern):
+hit kind (pattern, why):
+== probe2 (clean stream)
+('content', ('traffic', 'r-2024-02-17'), 'input.messages', 'string_value', False, False) 1062
+('content', ('traffic', 'r-2024-02-17'), 'input.messages', 'string_value', False, True) 1253
+('content', ('traffic', 'r-2024-02-17'), 'input.messages', 'string_value', True, False) 99
+('content', ('traffic', 'r-2024-02-17'), 'input.messages', 'string_value', True, True) 190
+('content', ('traffic', 'r-2024-02-17'), 'output.messages', 'string_value', False, False) 1062
+('content', ('traffic', 'r-2024-02-17'), 'output.messages', 'string_value', False, True) 1253
+('content', ('traffic', 'r-2024-02-17'), 'output.messages', 'string_value', True, False) 99
+('content', ('traffic', 'r-2024-02-17'), 'output.messages', 'string_value', True, True) 190
+== make dq (PG_DSN app role, LTW_LAKE, LTW_PAYLOADS, LTW_DATA=data; LTW_EVALS unset)
+DQ_CHECKS_DIR=dq/checks uv run python -m dqkit
+skip error assistant_usage 0 assistant usage log usage.jsonl not found under 
+LTW_DATA=/home/user/Downloads/Vertical/llm-telemetry-warehouse/data
+pass warn bad_usage 0
+pass warn daily_stale 0
+pass error drill_priced 0
+skip error eval_version_immutable 0 LTW_EVALS is not set
+pass error event_time_range 0
+pass error hourly_equals_traces 0
+pass error hourly_vs_daily 0
+skip error invoice_month 0 invoice file openai-2024-02.csv not found under 
+LTW_DATA=/home/user/Downloads/Vertical/llm-telemetry-warehouse/data
+pass error judge_fingerprint 0
+pass warn landing_orphans 0
+pass warn mixed_model_traces 0
+pass warn orphan_rate 0
+pass error payload_leak 0
+pass error price_scd2 0
+pass warn trace_too_long 0
+error error trace_vs_gold 0 ArrowTypeError: Unable to merge: Field source has incompatible types: 
+string vs dictionary<values=string, indices=int32, ordered=0>
+pass error unpriced_calls 0
+make: *** [Makefile:51: dq] Error 2
+dq_exit=2
+== trace_vs_gold repro: pq.read_table(<gold file list>) as at dq/checks/trace_vs_gold.error.py:49
+default: ArrowTypeError Unable to merge: Field source has incompatible types: string vs dictionary
+partitioning=None: rows 2604
+== python -m telemetry monitor --once (docker compose --profile pipeline run --rm --no-deps 
+monitor)
+{"event": "alert", "check_id": "cost_vs_baseline", "subject": "wildchat-gpt35", "severity": "info", 
+"owner": "modeler", "message": "cost_vs_baseline wildchat-gpt35: no baseline to compare 0.941531 
+(day 2024-02-17)", "dedup_key": "cost_vs_baseline:wildchat-gpt35:info"}
+{"event": "alert", "check_id": "cost_vs_baseline", "subject": "wildchat-gpt4", "severity": "info", 
+"owner": "modeler", "message": "cost_vs_baseline wildchat-gpt4: no baseline to compare 71.754 (day 
+2024-02-17)", "dedup_key": "cost_vs_baseline:wildchat-gpt4:info"}
+{"event": "alert", "check_id": "output_tokens_p95", "subject": "wildchat-unknown", "severity": 
+"info", "owner": "modeler", "message": "output_tokens_p95 wildchat-unknown: no baseline to compare 
+1000.85 (day 2024-02-17)", "dedup_key": "output_tokens_p95:wildchat-unknown:info"}
+{"event": "alert", "check_id": "unroutable", "subject": "otlp_spans", "severity": "info", "owner": 
+"broker", "message": "unroutable otlp_spans: no baseline reading yet", "dedup_key": 
+"unroutable:otlp_spans:info"}
+{"event": "alert", "check_id": "content_not_json", "subject": "ops.metric", "severity": "warn", 
+"owner": "lander", "message": "content_not_json ops.metric: 29 above 0", "dedup_key": 
+"content_not_json:ops.metric:warn"}
+monitor checks=16 alerts_new=5
+monitor_exit=0
+== probe3: content strings that fail json.loads (clean stream)
+(json_ok|not_json, collector masked, has ****, mask inside \\uXXXX, error, message)
+('json_ok', False) 4630
+('json_ok', True) 549
+('not_json', True, True, False, 'JSONDecodeError', 'Invalid \\escape') 27
+('not_json', True, True, True, 'JSONDecodeError', 'Invalid \\uXXXX escape') 2
