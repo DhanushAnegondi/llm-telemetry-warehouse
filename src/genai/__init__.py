@@ -149,7 +149,6 @@ def record_usage(
     span: Span,
     input_tokens: int,
     output_tokens: int,
-    *,
     cache_read: int | None = None,
     cache_write: int | None = None,
     source: str = "provider",

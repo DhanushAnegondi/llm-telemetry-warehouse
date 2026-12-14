@@ -1,0 +1,20 @@
+day smoke, run_id 2026-12-14-M1.3-int, start 2026-12-14T20:42:44Z
+$ docker exec ltw-rabbitmq rabbitmqctl list_queues name messages
+before: otlp_spans	14
+$ OTEL_EXPORTER_OTLP_ENDPOINT=http://127.0.0.1:4318 /usr/bin/time -f "wall_s=%e max_rss_kb=%M" uv run python -m traffic --month 2024-02 --day 2024-02-17 --root /home/user/Downloads/Vertical/llm-telemetry-warehouse/data/raw --run r-2024-02-17-smoke --speed 1000
+run=r-2024-02-17-smoke turns_sent=2604 spans_dropped=0 export_failures=0
+wall_s=93.38 max_rss_kb=956172
+exit=0
+end 2026-12-14T20:44:18Z
+
+after (2026-12-14T20:44:25Z, separate command: the broker refreshes the stream count on a stats timer)
+$ docker exec ltw-rabbitmq rabbitmqctl list_queues name messages
+after: otlp_spans	66
+
+stream messages published since the run start, decoded (scripts/spikes/common.py, counts only)
+messages 52 offsets 14 - 65
+spans by name stem {'chat': 2612, 'chat_turn': 2606, 'ltw.end_of_run': 3}
+spans by app.replay_run {'r-2024-02-17-smoke': 5209, None: 12}
+expected 2604 chat_turn + 2604 chat + 1 ltw.end_of_run = 5209; got 5221
+exit=0
+note: the 12 spans without app.replay_run (8 chat, 2 chat_turn, 2 ltw.end_of_run) came from another producer in the same window; this run's spans are exactly 5209.

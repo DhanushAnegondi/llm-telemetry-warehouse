@@ -330,3 +330,57 @@ Replay and live producers print `turns_sent`, `spans_dropped`, `export_failures`
 files, gold, daily inputs), `LTW_PAYLOADS` (restricted), `LTW_EVALS`, `LTW_DATA`, `LTW_PRICE_DRILL` (drill only,
 default 0), `OTEL_EXPORTER_OTLP_ENDPOINT`, `OTEL_INSTRUMENTATION_GENAI_CAPTURE_CONTENT=SPAN_ONLY`, `ANTHROPIC_API_KEY`
 (from `.env`), `ALERT_WEBHOOK_URL` (optional), `DQ_CHECKS_DIR`. Grafana image `grafana/grafana-oss:12.3.1`.
+
+## 16. Python interchange types
+
+Frozen dataclasses passed between units (pinned after the M1.2/M1.3 integration, L-102). A change here is a change
+to every reader in the "Used by" column.
+
+```python
+# traffic.wildchat (M1.2)
+@dataclass(frozen=True, slots=True)
+class Message:
+    role: str                     # "user" or "assistant"
+    content: str
+
+@dataclass(frozen=True, slots=True)
+class Turn:
+    turn_identifier: int          # shared by the user and the assistant message of the turn
+    conversation_hash: str
+    model: str                    # e.g. "gpt-3.5-turbo-0125"
+    event_time: datetime          # assistant message timestamp, tz-aware UTC
+    turn_index: int               # 1-based position in the conversation
+    history: tuple[Message, ...]  # earlier user and assistant messages + the current user message
+    reply: str                    # assistant content
+    language: str | None          # conversation-level; None -> app.language "unknown"
+    country: str | None           # None -> app.tenant "unknown"
+    redacted: bool                # conversation-level
+    toxic: bool                   # conversation-level
+
+# traffic.usage (M1.2)
+@dataclass(frozen=True, slots=True)
+class Usage:
+    input_tokens: int             # cookbook count incl. the 3-token reply priming
+    output_tokens: int
+
+# genai (M1.3)
+@dataclass(frozen=True, slots=True)
+class SendStats:
+    sent: int                     # turns (replay) or answers (assistant)
+    spans_dropped: int            # SDK "Queue full, dropping" warnings
+    export_failures: int          # spans in batches the exporter did not accept
+
+@dataclass(frozen=True, slots=True)
+class Producer:                   # built only by genai.setup(service, exporter, id_source=, replay_run=)
+    provider: TracerProvider
+    tracer: Tracer
+    exporter: SpanExporter        # counting wrapper around the given exporter
+    drops: logging.Handler        # counts SDK drop warnings until end_of_run
+```
+
+| Type | Built by | Used by |
+|---|---|---|
+| `Message`, `Turn` | `traffic.wildchat.turns(month, root)`, sorted by (event_time, turn_identifier) | `traffic.replay.replay`, `traffic.usage.rebuild_usage` |
+| `Usage` | `traffic.usage.rebuild_usage(history, reply)` | `traffic.replay.replay` (default `rebuild`) |
+| `Producer` | `genai.setup` | `genai.span`, `genai.chat_span`, `genai.end_of_run`, `traffic.replay.replay`, `assistant.agent.answer(..., producer=)` |
+| `SendStats` | `genai.end_of_run(producer, at_ns, sent)` | `python -m traffic` (exit 1 when `spans_dropped` or `export_failures` > 0, D-018), `python -m assistant` |

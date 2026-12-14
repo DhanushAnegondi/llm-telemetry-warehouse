@@ -1,12 +1,13 @@
 import time
 from collections.abc import Callable, Iterable, Sequence
 from datetime import UTC, datetime, timedelta
-from typing import Protocol
 
 from opentelemetry.trace import SpanKind
 
 import genai
 from genai import Producer, SendStats
+from traffic.usage import Usage, rebuild_usage
+from traffic.wildchat import Message, Turn
 
 ID_SOURCE = "wildchat-1m"
 PROVIDER = "openai"
@@ -14,32 +15,6 @@ PROMPT_VERSION = "wildchat-unknown"
 USAGE_SOURCE = "rebuilt:tiktoken-cl100k_base:cookbook"
 FLUSH_EVERY_TURNS = 1000  # 2,000 spans per flush, under the 8,192-span queue
 EPOCH = datetime(1970, 1, 1, tzinfo=UTC)
-
-
-class Message(Protocol):
-    role: str
-    content: str
-
-
-class Usage(Protocol):
-    input_tokens: int
-    output_tokens: int
-
-
-class Turn(Protocol):
-    """Fields read from traffic.wildchat.Turn (M1.2); timestamp is the assistant message's."""
-
-    turn_identifier: int
-    conversation_hash: str
-    model: str
-    timestamp: datetime
-    country: str | None
-    language: str
-    toxic: bool
-    redacted: bool
-    turn_index: int
-    history: Sequence[Message]
-    reply: str
 
 
 Rebuild = Callable[[Sequence[Message], str], Usage]
@@ -60,7 +35,7 @@ def _send(producer: Producer, turn: Turn, at_ns: int, usage: Usage) -> None:
         "app.prompt_version": PROMPT_VERSION,
         "gen_ai.conversation.id": turn.conversation_hash,
         "app.turn_index": turn.turn_index,
-        "app.language": turn.language,
+        "app.language": turn.language or "unknown",
         "app.toxic": turn.toxic,
         "app.redacted": turn.redacted,
     }
@@ -77,13 +52,15 @@ def _send(producer: Producer, turn: Turn, at_ns: int, usage: Usage) -> None:
             )
 
 
-def replay(turns: Iterable[Turn], speed: float, producer: Producer, rebuild: Rebuild) -> SendStats:
+def replay(
+    turns: Iterable[Turn], speed: float, producer: Producer, rebuild: Rebuild = rebuild_usage
+) -> SendStats:
     """Sends turns in event-time order, paced at speed x real time, then the end-of-run marker."""
     sent = 0
     first_ns = last_ns = None
     started = time.monotonic()
     for turn in turns:
-        last_ns = _event_ns(turn.timestamp)
+        last_ns = _event_ns(turn.event_time)
         first_ns = last_ns if first_ns is None else first_ns
         wait_s = started + (last_ns - first_ns) / 1e9 / speed - time.monotonic()
         if wait_s > 0:

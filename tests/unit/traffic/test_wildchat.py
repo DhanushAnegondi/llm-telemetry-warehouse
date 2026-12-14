@@ -32,6 +32,7 @@ def conversation(first_id: int, stamps: list[datetime]) -> dict:
         "language": "English",
         "country": "Peru",
         "redacted": False,
+        "toxic": False,
         "conversation": messages,
     }
 
@@ -53,6 +54,7 @@ SCHEMA = pa.schema(
         ("language", pa.string()),
         ("country", pa.string()),
         ("redacted", pa.bool_()),
+        ("toxic", pa.bool_()),
         ("conversation", pa.list_(MESSAGE)),
     ]
 )
