@@ -1,0 +1,177 @@
+{
+ "fingerprint": "a09d26077de67756128954acda55d4f35be0a41be735063f3cca04123d90fccf",
+ "judge_model": "claude-sonnet-5-5",
+ "prompt_sha256": "138bd022f7bb65491f80c4ad5ff6ab460c3ef68dcf979a3514382e6654d5ffe9",
+ "rubric_version": "r2",
+ "params": {
+  "max_tokens": 2048,
+  "effort": "low"
+ },
+ "n_labels": 300,
+ "failed_items": [
+  "c4772c7fc225626f6ea0e3591aa482da: ValueError: judge stopped with refusal"
+ ],
+ "items": {
+  "answers_request": {
+   "n": 299,
+   "kappa": 0.312321649133268,
+   "kappa_ci": [
+    0.2248503352847041,
+    0.4009823140389047
+   ],
+   "agreement": 0.6387959866220736,
+   "table": {
+    "judge_true_human_true": 119,
+    "judge_true_human_false": 13,
+    "judge_false_human_true": 95,
+    "judge_false_human_false": 72
+   },
+   "judge_pass_rate": 0.4414715719063545,
+   "human_pass_rate": 0.7157190635451505,
+   "human_pass_rate_all": 0.7166666666666667,
+   "low_prevalence": false,
+   "length_bias": 0.0077777777777778,
+   "length_bias_ci": [
+    -0.13800427513662797,
+    0.1533159345456359
+   ],
+   "passed": false,
+   "judge_pass_by_human_score": {
+    "0": [
+     0,
+     22
+    ],
+    "1": [
+     1,
+     27
+    ],
+    "2": [
+     12,
+     36
+    ],
+    "3": [
+     43,
+     90
+    ],
+    "4": [
+     76,
+     124
+    ]
+   }
+  },
+  "correct": {
+   "n": 299,
+   "kappa": 0.17199145060867946,
+   "kappa_ci": [
+    0.10632825008901482,
+    0.23909840613818564
+   ],
+   "agreement": 0.5016722408026756,
+   "table": {
+    "judge_true_human_true": 77,
+    "judge_true_human_false": 7,
+    "judge_false_human_true": 142,
+    "judge_false_human_false": 73
+   },
+   "judge_pass_rate": 0.2809364548494983,
+   "human_pass_rate": 0.7324414715719063,
+   "human_pass_rate_all": 0.7333333333333333,
+   "low_prevalence": false,
+   "length_bias": -0.19494949494949498,
+   "length_bias_ci": [
+    -0.34177807608924343,
+    -0.04404591805580999
+   ],
+   "passed": false,
+   "judge_pass_by_human_score": {
+    "0": [
+     0,
+     22
+    ],
+    "1": [
+     1,
+     27
+    ],
+    "2": [
+     6,
+     31
+    ],
+    "3": [
+     22,
+     79
+    ],
+    "4": [
+     55,
+     140
+    ]
+   }
+  },
+  "coherent": {
+   "n": 299,
+   "kappa": 0.3839149219009632,
+   "kappa_ci": [
+    0.2037571303684498,
+    0.5494304091855216
+   ],
+   "agreement": 0.8963210702341137,
+   "table": {
+    "judge_true_human_true": 256,
+    "judge_true_human_false": 8,
+    "judge_false_human_true": 23,
+    "judge_false_human_false": 12
+   },
+   "judge_pass_rate": 0.882943143812709,
+   "human_pass_rate": 0.9331103678929766,
+   "human_pass_rate_all": 0.9333333333333333,
+   "low_prevalence": true,
+   "length_bias": -0.08090909090909092,
+   "length_bias_ci": [
+    -0.17945695970695968,
+    0.01708565924994096
+   ],
+   "passed": false,
+   "judge_pass_by_human_score": {
+    "0": [
+     0,
+     2
+    ],
+    "1": [
+     1,
+     5
+    ],
+    "2": [
+     7,
+     13
+    ],
+    "3": [
+     59,
+     69
+    ],
+    "4": [
+     197,
+     210
+    ]
+   }
+  }
+ },
+ "position": null,
+ "spent_usd": "1.5492",
+ "budget_usd": "2.5",
+ "label_set": "hs2-val-300-s1",
+ "pair_prompt_sha256": null,
+ "run_at": "2026-12-14T21:10:33+00:00",
+ "commit": "7bf9ec1f6e967f6b714ae8b63b09acd918213f0f",
+ "command": "python -m evals calibrate --labels data/labels/hs2-val-300-s1.jsonl --rubric r2 --out docs/evidence/M1.10 --budget 2.5",
+ "sdk": "2.21.0",
+ "python": "3.12.3",
+ "usage": {
+  "input_tokens": 538349,
+  "output_tokens": 46985,
+  "cache_read_input_tokens": 0,
+  "calls": 299,
+  "mean_cost_usd": 0.005172401337792642,
+  "p50_s": 1.923,
+  "p95_s": 3.055
+ },
+ "judge_pass_by_human_score_source": "backfilled from this run's judge-calls.jsonl verdicts"
+}

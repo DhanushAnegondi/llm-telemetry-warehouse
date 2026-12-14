@@ -301,8 +301,10 @@ Calibration report row = `eval.calibration` columns. Gate result (`docs/evidence
 ```json
 {"dataset": "wildchat-en", "version": 1, "baseline": "assistant-v1", "candidate": "assistant-v2",
  "judge_fingerprint": "<64 hex>", "baseline_run": "<uuid, reused only on equal V, prompt, model, fingerprint, done>",
+ "candidate_run": "<uuid>", "n_items": "<items judged in both runs>", "label_set": "hs2-val-300-s2",
  "items": {"answers_request": {"kappa": "<run>", "gated": true, "delta": "<run>", "ci": ["<run>", "<run>"]}},
- "verdict": "fail|pass", "rule": "fail if a gated item has ci_high < 0 and delta <= -0.03, or no item is gated"}
+ "verdict": "fail|pass", "rule": "fail if a gated item has ci_high < 0 and delta <= -0.03, or no item is gated",
+ "cost_usd": "<run>"}
 ```
 
 ## 14. Commands and exit codes
