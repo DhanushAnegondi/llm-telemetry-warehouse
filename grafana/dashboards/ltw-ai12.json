@@ -1,0 +1,593 @@
+{
+  "uid": "ltw-ai12",
+  "title": "LLM telemetry warehouse (AI-12)",
+  "tags": [
+    "ltw"
+  ],
+  "timezone": "utc",
+  "editable": false,
+  "schemaVersion": 41,
+  "version": 1,
+  "refresh": "",
+  "time": {
+    "from": "2024-02-01T00:00:00.000Z",
+    "to": "2024-03-01T00:00:00.000Z"
+  },
+  "panels": [
+    {
+      "id": 1,
+      "title": "Cost per feature (hourly)",
+      "type": "timeseries",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "ltw-postgres"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "ltw-postgres"
+          },
+          "editorMode": "code",
+          "format": "time_series",
+          "rawQuery": true,
+          "rawSql": "select hour as time, feature as metric, cast(sum(cost_usd) as double precision) as cost_usd, sum(unpriced_calls) as unpriced_calls\nfrom mart.cost_hourly\nwhere hour >= $__timeFrom() and hour < $__timeTo()\ngroup by hour, feature\norder by hour, feature"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "currencyUSD"
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": ".*unpriced_calls"
+            },
+            "properties": [
+              {
+                "id": "custom.axisPlacement",
+                "value": "right"
+              },
+              {
+                "id": "unit",
+                "value": "short"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": 2,
+      "title": "Cost per tenant (hourly)",
+      "type": "timeseries",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "ltw-postgres"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 0,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "ltw-postgres"
+          },
+          "editorMode": "code",
+          "format": "time_series",
+          "rawQuery": true,
+          "rawSql": "select hour as time, tenant as metric, cast(sum(cost_usd) as double precision) as cost_usd, sum(unpriced_calls) as unpriced_calls\nfrom mart.cost_hourly\nwhere hour >= $__timeFrom() and hour < $__timeTo()\ngroup by hour, tenant\norder by hour, tenant"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "currencyUSD"
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": ".*unpriced_calls"
+            },
+            "properties": [
+              {
+                "id": "custom.axisPlacement",
+                "value": "right"
+              },
+              {
+                "id": "unit",
+                "value": "short"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": 3,
+      "title": "Cost per model (hourly)",
+      "type": "timeseries",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "ltw-postgres"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 8,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "ltw-postgres"
+          },
+          "editorMode": "code",
+          "format": "time_series",
+          "rawQuery": true,
+          "rawSql": "select hour as time, model as metric, cast(sum(cost_usd) as double precision) as cost_usd, sum(unpriced_calls) as unpriced_calls\nfrom mart.cost_hourly\nwhere hour >= $__timeFrom() and hour < $__timeTo()\ngroup by hour, model\norder by hour, model"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "currencyUSD"
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": ".*unpriced_calls"
+            },
+            "properties": [
+              {
+                "id": "custom.axisPlacement",
+                "value": "right"
+              },
+              {
+                "id": "unit",
+                "value": "short"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": 4,
+      "title": "Cost per prompt_version (hourly)",
+      "type": "timeseries",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "ltw-postgres"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 8,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "ltw-postgres"
+          },
+          "editorMode": "code",
+          "format": "time_series",
+          "rawQuery": true,
+          "rawSql": "select hour as time, prompt_version as metric, cast(sum(cost_usd) as double precision) as cost_usd, sum(unpriced_calls) as unpriced_calls\nfrom mart.cost_hourly\nwhere hour >= $__timeFrom() and hour < $__timeTo()\ngroup by hour, prompt_version\norder by hour, prompt_version"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "currencyUSD"
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": ".*unpriced_calls"
+            },
+            "properties": [
+              {
+                "id": "custom.axisPlacement",
+                "value": "right"
+              },
+              {
+                "id": "unit",
+                "value": "short"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": 5,
+      "title": "Cost per feature (daily)",
+      "type": "timeseries",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "ltw-postgres"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 16,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "ltw-postgres"
+          },
+          "editorMode": "code",
+          "format": "time_series",
+          "rawQuery": true,
+          "rawSql": "select cast(day as timestamp) as time, feature as metric, cast(sum(cost_usd) as double precision) as cost_usd, sum(unpriced_calls) as unpriced_calls\nfrom mart.cost_daily\nwhere day >= $__timeFrom() and day < $__timeTo()\ngroup by day, feature\norder by day, feature"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "currencyUSD"
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": ".*unpriced_calls"
+            },
+            "properties": [
+              {
+                "id": "custom.axisPlacement",
+                "value": "right"
+              },
+              {
+                "id": "unit",
+                "value": "short"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": 6,
+      "title": "Cost per tenant (daily)",
+      "type": "timeseries",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "ltw-postgres"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 16,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "ltw-postgres"
+          },
+          "editorMode": "code",
+          "format": "time_series",
+          "rawQuery": true,
+          "rawSql": "select cast(day as timestamp) as time, tenant as metric, cast(sum(cost_usd) as double precision) as cost_usd, sum(unpriced_calls) as unpriced_calls\nfrom mart.cost_daily\nwhere day >= $__timeFrom() and day < $__timeTo()\ngroup by day, tenant\norder by day, tenant"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "currencyUSD"
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": ".*unpriced_calls"
+            },
+            "properties": [
+              {
+                "id": "custom.axisPlacement",
+                "value": "right"
+              },
+              {
+                "id": "unit",
+                "value": "short"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": 7,
+      "title": "Cost per model (daily)",
+      "type": "timeseries",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "ltw-postgres"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 24,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "ltw-postgres"
+          },
+          "editorMode": "code",
+          "format": "time_series",
+          "rawQuery": true,
+          "rawSql": "select cast(day as timestamp) as time, model as metric, cast(sum(cost_usd) as double precision) as cost_usd, sum(unpriced_calls) as unpriced_calls\nfrom mart.cost_daily\nwhere day >= $__timeFrom() and day < $__timeTo()\ngroup by day, model\norder by day, model"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "currencyUSD"
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": ".*unpriced_calls"
+            },
+            "properties": [
+              {
+                "id": "custom.axisPlacement",
+                "value": "right"
+              },
+              {
+                "id": "unit",
+                "value": "short"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": 8,
+      "title": "Cost per prompt_version (daily)",
+      "type": "timeseries",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "ltw-postgres"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 24,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "ltw-postgres"
+          },
+          "editorMode": "code",
+          "format": "time_series",
+          "rawQuery": true,
+          "rawSql": "select cast(day as timestamp) as time, prompt_version as metric, cast(sum(cost_usd) as double precision) as cost_usd, sum(unpriced_calls) as unpriced_calls\nfrom mart.cost_daily\nwhere day >= $__timeFrom() and day < $__timeTo()\ngroup by day, prompt_version\norder by day, prompt_version"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "currencyUSD"
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": ".*unpriced_calls"
+            },
+            "properties": [
+              {
+                "id": "custom.axisPlacement",
+                "value": "right"
+              },
+              {
+                "id": "unit",
+                "value": "short"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": 9,
+      "title": "Cost per conversation (top 50)",
+      "type": "table",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "ltw-postgres"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 32,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "ltw-postgres"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "select tenant, conversation_id, count(*) as traces, cast(sum(cost_usd) as double precision) as cost_usd\nfrom mart.trace\nwhere start_at >= $__timeFrom() and start_at < $__timeTo() and conversation_id is not null\ngroup by tenant, conversation_id\norder by cost_usd desc, tenant, conversation_id\nlimit 50"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "description": "conversation_hash is not unique; window cuts long conversations"
+    },
+    {
+      "id": 10,
+      "title": "Output tokens p95 per prompt_version",
+      "type": "timeseries",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "ltw-postgres"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 32,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "ltw-postgres"
+          },
+          "editorMode": "code",
+          "format": "time_series",
+          "rawQuery": true,
+          "rawSql": "with calls as (\n  select date_trunc('day', start_at at time zone 'UTC') at time zone 'UTC' as day,\n    prompt_version, max_call_output_tokens\n  from mart.trace\n  where start_at >= $__timeFrom() and start_at < $__timeTo() and n_calls > 0\n)\nselect day as time, prompt_version as metric,\n  percentile_cont(0.95) within group (order by max_call_output_tokens) as output_tokens_p95\nfrom calls\ngroup by day, prompt_version\norder by day, prompt_version"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      }
+    },
+    {
+      "id": 11,
+      "title": "Orphan span rate per source",
+      "type": "timeseries",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "ltw-postgres"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 40,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "ltw-postgres"
+          },
+          "editorMode": "code",
+          "format": "time_series",
+          "rawQuery": true,
+          "rawSql": "select hour as time, source as metric,\n  cast(sum(orphan_spans) as double precision) / nullif(sum(n_spans), 0) as orphan_rate\nfrom mart.trace\nwhere start_at >= $__timeFrom() and start_at < $__timeTo()\ngroup by hour, source\norder by hour, source"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 12,
+      "title": "Judge pass rate per rubric item (Wilson 95% band)",
+      "type": "timeseries",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "ltw-postgres"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 48,
+        "w": 24,
+        "h": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "ltw-postgres"
+          },
+          "editorMode": "code",
+          "format": "time_series",
+          "rawQuery": true,
+          "rawSql": "with per_day as (\n  select r.judge_fingerprint, g.rubric_item,\n    date_trunc('day', r.started_at at time zone 'UTC') at time zone 'UTC' as day,\n    count(*) as n,\n    cast(count(*) filter (where g.pass) as double precision) / count(*) as p\n  from eval.judgment g\n  join eval.run r on r.run_id = g.run_id\n  where r.started_at >= $__timeFrom() and r.started_at < $__timeTo() and r.status = 'done'\n  group by r.judge_fingerprint, g.rubric_item, day\n)\nselect day as time,\n  left(judge_fingerprint, 8) || ' ' || rubric_item as metric,\n  p as pass_rate,\n  (p + 1.9208 / n - 1.96 * sqrt(p * (1 - p) / n + 0.9604 / (n * n)))\n    / (1 + 3.8416 / n) as band_low,\n  (p + 1.9208 / n + 1.96 * sqrt(p * (1 - p) / n + 0.9604 / (n * n)))\n    / (1 + 3.8416 / n) as band_high,\n  n\nfrom per_day\norder by day, judge_fingerprint, rubric_item"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "min": 0,
+          "max": 1
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 13,
+      "title": "Alerts",
+      "type": "table",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "ltw-postgres"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 57,
+        "w": 24,
+        "h": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "ltw-postgres"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "select at as time, severity, check_id, subject, owner, source, message\nfrom ops.alert\nwhere at >= $__timeFrom() and at < $__timeTo()\norder by at desc, alert_id desc\nlimit 100"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      }
+    }
+  ]
+}
