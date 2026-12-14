@@ -22,3 +22,13 @@ check:
 	uv run pytest tests/unit -q
 
 .PHONY: up down ps logs migrate check
+
+RAW ?= data/raw
+
+prices:
+	uv run python scripts/load_prices.py
+
+labels:
+	uv run python scripts/build_labels.py $(RAW)/helpsteer2/validation.jsonl.gz data/labels/hs2-val-300-s1.jsonl
+
+.PHONY: prices labels
