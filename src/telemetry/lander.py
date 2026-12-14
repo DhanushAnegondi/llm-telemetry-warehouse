@@ -11,6 +11,7 @@ from datetime import timedelta
 from pathlib import Path
 
 import psycopg
+from google.protobuf.message import DecodeError
 
 from obskit import sink
 from telemetry import landing, ledger, otlp
@@ -155,7 +156,7 @@ def run_lander(ctx: LanderContext, stream, conn, stop_after: int | None = None) 
             if d is not None:
                 try:
                     decoded = otlp.decode(d.body, d.offset, ctx.pats)
-                except Exception as e:  # noqa: BLE001
+                except (DecodeError, ValueError) as e:
                     if pending and not flush():
                         return FENCED
                     pending, n_spans, n_bytes = [], 0, 0

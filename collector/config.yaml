@@ -19,6 +19,12 @@ processors:
   redaction:
     allow_all_keys: true
     summary: info
+    # Ids carry long digit runs that look like phone numbers; only content is masked.
+    ignored_keys:
+      - gen_ai.conversation.id
+      - gen_ai.response.id
+      - gen_ai.tool.call.id
+      - app.replay_run
     blocked_values:
       - '[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}'
       - '(\+?\d{1,3}(?:[\s.-]|\\{1,2}[nrt])?)?\(?\d{3}\)?(?:[\s.-]|\\{1,2}[nrt])?\d{3}(?:[\s.-]|\\{1,2}[nrt])?\d{4}'
