@@ -39,8 +39,15 @@ def main(fonts: Path, names: list[str]) -> None:
             page.locator("svg").screenshot(path=str(svg.with_suffix(".png")))
             page.close()
         if stack.exists() and not names:
-            page = browser.new_page(viewport={"width": 1400, "height": 900})
-            page.goto(stack.resolve().as_uri())
+            url = stack.resolve().as_uri()
+            page = browser.new_page(viewport={"width": 1500, "height": 900})
+            page.goto(url)
+            width = page.locator(".page").bounding_box()["width"]
+            page.close()
+            page = browser.new_page(
+                viewport={"width": 1500, "height": 900}, device_scale_factor=1200 / width
+            )
+            page.goto(url)
             page.evaluate("document.fonts.ready")
             page.locator(".page").screenshot(path=str(HERE / "stack.png"))
         browser.close()
