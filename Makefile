@@ -71,3 +71,9 @@ status:
 
 hooks:
 	git config core.hooksPath .githooks
+
+drill:
+	@test -n "$(NAME)" || { echo "usage: make drill NAME=dup_export [ARGS='--day 2024-02-17']"; exit 2; }
+	uv run python -m scripts.drills $(NAME) $(ARGS)
+
+.PHONY: drill

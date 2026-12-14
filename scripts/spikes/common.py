@@ -1,6 +1,8 @@
+import atexit
+import contextlib
 import os
-import urllib.error
-import urllib.request
+import sys
+from pathlib import Path
 
 import pika
 from opentelemetry.proto.collector.trace.v1.trace_service_pb2 import ExportTraceServiceRequest
@@ -13,9 +15,26 @@ from opentelemetry.proto.common.v1.common_pb2 import (
 from opentelemetry.proto.resource.v1.resource_pb2 import Resource
 from opentelemetry.proto.trace.v1.trace_pb2 import ResourceSpans, ScopeSpans, Span
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from scripts.drills.scratch_stream import (  # noqa: E402
+    collector_up,
+    scratch_collector,
+    scratch_stream,
+    stream_name,
+)
+
 RMQ_URL = os.environ.get("SPIKE_RMQ_URL", "amqp://ltw:ltw_dev_rabbit@127.0.0.1:55672/%2F")
-OTLP_HTTP = "http://127.0.0.1:4318/v1/traces"
-STREAM = "otlp_spans"
+STREAM = stream_name("spike")
+_stack = contextlib.ExitStack()
+_endpoint = []
+atexit.register(_stack.close)
+
+
+def endpoint():
+    if not _endpoint:
+        _stack.enter_context(scratch_stream(STREAM))
+        _endpoint.append(_stack.enter_context(scratch_collector(STREAM)))
+    return _endpoint[0]
 
 
 def any_value(v):
@@ -64,19 +83,14 @@ def spans_of(body):
 
 
 def post(req, timeout=30):
-    http = urllib.request.Request(
-        OTLP_HTTP, req.SerializeToString(), {"Content-Type": "application/x-protobuf"}
-    )
     try:
-        with urllib.request.urlopen(http, timeout=timeout) as resp:
-            return resp.status
-    except urllib.error.HTTPError as e:
-        return e.code
+        return collector_up(endpoint(), req.SerializeToString(), timeout)
     except OSError as e:
         return type(e).__name__
 
 
 def read_stream(queue=STREAM, since=None, idle=3.0):
+    endpoint()
     conn = pika.BlockingConnection(pika.URLParameters(RMQ_URL))
     ch = conn.channel()
     ch.basic_qos(prefetch_count=20)

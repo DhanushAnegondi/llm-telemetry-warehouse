@@ -1,0 +1,11 @@
+== product mutants vs drills (mutate.py; kill = drill exit 1; PYTHONPATH=src:. so the copy is what runs)
+== src/evals/judge.py: if resp.model != jv.model: => if False: vs judge_swap: killed 1 survived 0 (previous run, drill code unchanged)
+== src/telemetry/monitor.py: ORPHAN_PAGE_PCT 1.0 => 100.0 vs propagation: killed 1 survived 0 (previous run)
+== collector/config.yaml: email blocked_value => zzzz vs pii
+{"id": "baseline", "exit": 0, "verdict": "green", "tail": "PASS pii: 5/5 checks", "failed": []}
+{"id": "no-email-pattern", "op": "edit", "line": 23, "before": "- '[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}'", "after": "- 'zzzz-no-email-zzzz'", "exit": 1, "verdict": "killed", "tail": "FAIL pii: 4/5 checks", "failed": []}
+{"id": "summary", "mutants": 1, "killed": 1, "survived": 0, "errors": 0}
+== sql/modeler/upsert_trace.sql: is distinct from => is not distinct from vs dup_export
+{"id": "baseline", "exit": 0, "verdict": "green", "tail": "PASS dup_export: 6/6 checks", "failed": []}
+{"id": "edit-1", "op": "edit", "line": 39, "before": "is distinct from (", "after": "is not distinct from (", "exit": 1, "verdict": "killed", "tail": "FAIL dup_export: 5/6 checks", "failed": []}
+{"id": "summary", "mutants": 1, "killed": 1, "survived": 0, "errors": 0}

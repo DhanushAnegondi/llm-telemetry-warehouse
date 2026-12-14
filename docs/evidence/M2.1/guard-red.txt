@@ -1,0 +1,25 @@
+E         
+E         Left contains one more item: 'tests/integration/test_lander.py:199'
+E         Use -v to get more diff
+
+tests/unit/test_stream_isolation.py:22: AssertionError
+_____ test_spikes_do_not_post_to_the_dev_collector_or_read_the_dev_stream ______
+
+    def test_spikes_do_not_post_to_the_dev_collector_or_read_the_dev_stream():
+        hits = [
+            f"{p.relative_to(ROOT)}:{n}"
+            for p in sources("scripts/spikes/*.py")
+            for n, line in enumerate(p.read_text().splitlines(), 1)
+            if SPIKE_TO_DEV.search(line)
+        ]
+>       assert hits == []
+E       AssertionError: assert ['scripts/spi...common.py:18'] == []
+E         
+E         Left contains 2 more items, first extra item: 'scripts/spikes/common.py:17'
+E         Use -v to get more diff
+
+tests/unit/test_stream_isolation.py:32: AssertionError
+=========================== short test summary info ============================
+FAILED tests/unit/test_stream_isolation.py::test_no_test_or_script_publishes_to_the_dev_stream_otlp_spans
+FAILED tests/unit/test_stream_isolation.py::test_spikes_do_not_post_to_the_dev_collector_or_read_the_dev_stream
+2 failed, 1 passed in 0.03s
