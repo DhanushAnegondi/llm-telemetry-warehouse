@@ -1,4 +1,5 @@
 import os
+import secrets
 from collections import defaultdict
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -89,7 +90,7 @@ def _write(root: Path, rel: Path, rows: list, schema: pa.Schema) -> int:
     path = root / rel
     path.parent.mkdir(parents=True, exist_ok=True)
     table = pa.table({n: [getattr(r, n) for r in rows] for n in schema.names}, schema=schema)
-    tmp = path.with_suffix(".tmp")
+    tmp = path.with_name(f"{path.name}.{os.getpid()}.{secrets.token_hex(4)}.tmp")
     pq.write_table(table, tmp, compression="zstd")
     with tmp.open("rb") as f:
         os.fsync(f.fileno())
@@ -116,7 +117,10 @@ def write_files(
     for (hour_n, source), rows in sorted(by_hour.items()):
         hour = datetime.fromtimestamp(hour_n * 3600, UTC)
         wm = max(min(r.end_ns, landed_at_ns + WM_SLACK_NS) for r in rows)
-        eor = max((r.end_ns for r in rows if r.name == END_OF_RUN), default=None)
+        eor = max(
+            (min(r.end_ns, landed_at_ns + WM_SLACK_NS) for r in rows if r.name == END_OF_RUN),
+            default=None,
+        )
         part = Path(f"source={source}", f"event_date={hour:%Y-%m-%d}", f"hour={hour:%H}", name)
         for kind, root, kind_rows, schema in (
             ("spans", roots.lake, rows, SPAN_SCHEMA),

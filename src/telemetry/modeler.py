@@ -7,6 +7,7 @@ from collections.abc import Iterator, Sequence
 from dataclasses import asdict, dataclass
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from time import sleep
 
 import pyarrow as pa
 import pyarrow.compute as pc
@@ -31,6 +32,7 @@ class PassStats:
     late_spans: int
     span_conflicts: int
     calls_without_usage: int
+    bad_usage_calls: int
 
 
 def closed(last_end_ns: int, w_ns: int, e_ns: int | None) -> bool:
@@ -49,20 +51,26 @@ def run_pass(
             conn.execute("select job, value from ops.job_watermark where job like 'modeler.%'")
         )
         done = marks.get("modeler.file_id", 0)
+        if reprice:
+            top = done
         sources = {
             s: (w, e, to_ns(first))
             for s, w, e, first in conn.execute(_sql("sources"), {"top": top})
         }
         open_from = {s: marks.get(f"modeler.open_from.{s}", v[2]) for s, v in sources.items()}
-        files = conn.execute(
-            _sql("candidate_files"),
-            {
-                "top": top,
-                "done": done,
-                "sources": list(open_from),
-                "open_from": [utc(v) for v in open_from.values()],
-            },
-        ).fetchall()
+        files = (
+            []
+            if reprice
+            else conn.execute(
+                _sql("candidate_files"),
+                {
+                    "top": top,
+                    "done": done,
+                    "sources": list(open_from),
+                    "open_from": [utc(v) for v in open_from.values()],
+                },
+            ).fetchall()
+        )
 
         extent: dict[bytes, tuple[int, int]] = {}
         for _, row in _rows(lake, files, ("trace_id", "name", "start_ns", "end_ns")):
@@ -115,6 +123,7 @@ def run_pass(
                 open_hours[r.row["source"]].append(_hour(to_ns(r.row["start_at"])))
 
         revisions = _upsert_traces(conn, [r.row for r in ready])
+        written = [r for r in ready if r.row["trace_id"] in revisions]
         touched = {stored[r.row["trace_id"]][0] for r in ready if r.row["trace_id"] in stored}
         touched |= {_hour(to_ns(r.row["start_at"])) for r in ready}
         if touched:
@@ -129,24 +138,27 @@ def run_pass(
         stats = PassStats(
             files=len(span_files),
             written=len(revisions),
-            restated=sum(1 for rev in revisions if rev > 1),
+            restated=sum(1 for rev in revisions.values() if rev > 1),
             still_open=sum(len(v) for v in open_hours.values()),
             late_spans=late,
-            span_conflicts=sum(r.span_conflicts for r in ready),
-            calls_without_usage=sum(r.calls_without_usage for r in ready),
+            span_conflicts=sum(r.span_conflicts for r in written),
+            calls_without_usage=sum(r.calls_without_usage for r in written),
+            bad_usage_calls=sum(r.bad_usage_calls for r in written),
         )
         with conn.cursor() as cur:
-            cur.executemany(
-                "insert into ops.job_watermark (job, value) values (%s, %s)"
-                " on conflict (job) do update set value = excluded.value",
-                list(marks.items()),
-            )
+            if not reprice:
+                cur.executemany(
+                    "insert into ops.job_watermark (job, value) values (%s, %s)"
+                    " on conflict (job) do update set value = excluded.value",
+                    list(marks.items()),
+                )
             metrics = {
                 "modeler_pass_s": time.monotonic() - started,
                 "late_spans": stats.late_spans,
                 "restated_traces": stats.restated,
                 "span_conflicts": stats.span_conflicts,
                 "calls_without_usage": stats.calls_without_usage,
+                "bad_usage_calls": stats.bad_usage_calls,
             }
             cur.executemany(
                 "insert into ops.metric (at, name, labels, value) values (now(), %s, '{}', %s)",
@@ -185,14 +197,14 @@ def _prices(conn, include_drill: bool) -> list[Price]:
     ]
 
 
-def _upsert_traces(conn, rows: list[dict]) -> list[int]:
-    revisions: list[int] = []
+def _upsert_traces(conn, rows: list[dict]) -> dict[bytes, int]:
+    revisions: dict[bytes, int] = {}
     if not rows:
         return revisions
     with conn.cursor() as cur:
         cur.executemany(_sql("upsert_trace"), rows, returning=True)
         while True:
-            revisions += [rev for (rev,) in cur.fetchall()]
+            revisions |= {bytes(tid): rev for tid, rev in cur.fetchall()}
             if not cur.nextset():
                 return revisions
 
@@ -221,13 +233,22 @@ def main(argv: list[str]) -> int:
     import psycopg
 
     lake = Path(os.environ["LTW_LAKE"])
-    with psycopg.connect(os.environ["PG_DSN"], autocommit=True) as conn:
-        if not conn.execute("select pg_try_advisory_lock(hashtext('modeler'))").fetchone()[0]:
-            print("modeler: lock held by another runner", file=sys.stderr)
-            return 4
-        while True:
-            stats = run_pass(conn, lake, reprice, include_drill)
-            print("modeler pass " + " ".join(f"{k}={v}" for k, v in asdict(stats).items()))
-            if args.once or reprice:
-                return 0
-            time.sleep(LOOP_S)
+    delay = 1
+    while True:
+        try:
+            with psycopg.connect(os.environ["PG_DSN"], autocommit=True) as conn:
+                lock = "select pg_try_advisory_lock(hashtext('modeler'))"
+                if not conn.execute(lock).fetchone()[0]:
+                    print("modeler: lock held by another runner", file=sys.stderr)
+                    return 4
+                while True:
+                    stats = run_pass(conn, lake, reprice, include_drill)
+                    print("modeler pass " + " ".join(f"{k}={v}" for k, v in asdict(stats).items()))
+                    if args.once or reprice:
+                        return 0
+                    delay = 1
+                    sleep(LOOP_S)
+        except psycopg.OperationalError as e:
+            print(f"modeler: transient {e}; retry in {delay} s", file=sys.stderr)
+            sleep(delay)
+            delay = min(delay * 2, 60)

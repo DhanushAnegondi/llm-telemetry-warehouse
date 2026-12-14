@@ -1,0 +1,61 @@
+== RED unit (unchanged src) ==
+      
+      At index 0 diff: b'\x00\x00\x00\x00\x00\x00\x00\x00' != None
+      Use -v to get more diff
+/home/user/Downloads/Vertical/llm-telemetry-warehouse/.claude/worktrees/agent-acc405354ba833707/tests/unit/telemetry/test_otlp.py:168: AssertionError: assert [b'\x00\x00\x...\x00\x00\x00'] == [None]
+E   pika.exceptions.StreamLostError: connection reset
+/home/user/Downloads/Vertical/llm-telemetry-warehouse/.claude/worktrees/agent-acc405354ba833707/tests/unit/telemetry/test_rmq.py:9: pika.exceptions.StreamLostError: connection reset
+=========================== short test summary info ============================
+FAILED tests/unit/telemetry/test_cost.py::test_cache_tokens_above_input_or_a_negative_count_is_unpriced
+FAILED tests/unit/telemetry/test_land.py::test_eor_is_capped_like_the_watermark
+FAILED tests/unit/telemetry/test_land.py::test_two_writers_of_one_range_in_one_lake_leave_one_valid_file
+FAILED tests/unit/telemetry/test_otlp.py::test_parent_span_id_of_the_wrong_length_is_undecodable
+FAILED tests/unit/telemetry/test_otlp.py::test_all_zero_parent_span_id_is_a_root
+FAILED tests/unit/telemetry/test_rmq.py::test_ack_on_a_lost_connection_raises_broker_unavailable
+6 failed, 34 passed, 1 skipped in 0.29s
+
+== RED integration (unchanged src, first fixtures) ==
+E   assert 0 == 2
+tests/integration/test_lander.py:220: assert 0 == 2
+E   psycopg.errors.InsufficientPrivilege: permission denied for table landing_file
+.venv/lib/python3.12/site-packages/psycopg/connection.py:316: psycopg.errors.InsufficientPrivilege: permission denied for table landing_file
+E   AssertionError: assert [(Decimal('0....0000'), 0, 2)] == [(Decimal('0.0001'), 1, 2)]
+tests/integration/test_modeler.py:439: AssertionError: assert [(Decimal('0....0000'), 0, 2)] == [(Decimal('0.0001'), 1, 2)]
+E   AssertionError: assert {1: (Decimal(...0000'), True)} == {1: (Decimal('0.0117'), True)}
+tests/integration/test_modeler.py:471: AssertionError: assert {1: (Decimal(...0000'), True)} == {1: (Decimal('0.0117'), True)}
+E   AssertionError: assert [('calls_with...flicts', 1.0)] == [('calls_with...flicts', 0.0)]
+tests/integration/test_modeler.py:500: AssertionError: assert [('calls_with...flicts', 1.0)] == [('calls_with...flicts', 0.0)]
+E   psycopg.OperationalError: server closed the connection unexpectedly
+tests/integration/test_modeler.py:524: psycopg.OperationalError: server closed the connection unexpectedly
+FAILED tests/integration/test_lander.py::test_a_parent_span_id_of_the_wrong_length_takes_the_undecodable_path
+FAILED tests/integration/test_lander.py::test_expiry_deletes_old_payload_files_and_rows_only
+FAILED tests/integration/test_modeler.py::test_bad_usage_call_is_unpriced_counted_and_the_pass_completes
+FAILED tests/integration/test_modeler.py::test_reprice_touches_only_its_window_and_keeps_every_watermark
+FAILED tests/integration/test_modeler.py::test_trace_counters_count_only_traces_written_in_the_pass
+FAILED tests/integration/test_modeler.py::test_lost_connection_retries_with_backoff_and_retakes_the_lock
+6 failed, 16 passed in 17.66s
+== RED integration rerun after fixture fixes (expiry as admin, bad call cache 500+200 > trace input 600) ==
+tests/integration/test_lander.py:229: AttributeError: module 'telemetry.lander' has no attribute 'expire_payloads'
+psycopg.errors.CheckViolation: new row for relation "trace" violates check constraint "trace_check1"
+tests/integration/test_modeler.py:471: AssertionError: assert {1: (Decimal(...0000'), True)} == {1: (Decimal('0.0117'), True)}
+Passed on unchanged src (existing behaviour, mutation-checked below): test_second_modeler_refuses_while_the_lock_is_held, test_failure_mid_upsert_rolls_back_the_whole_pass, test_a_second_lander_is_refused_the_ledger_lock
+
+== GREEN ==
+40 passed, 1 skipped in 0.39s
+22 passed in 24.70s
+
+== Mutants (one per fix, scratchpad mutate.py; killed = pytest exit 1) ==
+mutant 1 bad usage: pytest exit=1 KILLED (1 failed in 0.02s)
+mutant 2 reprice scope: pytest exit=1 KILLED (1 failed in 0.39s)
+mutant 3 zero parent: pytest exit=1 KILLED (1 failed in 0.04s)
+mutant 3 parent length: pytest exit=1 KILLED (1 failed in 0.05s)
+mutant 4 tmp name: pytest exit=1 KILLED (1 failed in 0.20s)
+mutant 5 ack: pytest exit=1 KILLED (1 failed in 0.04s)
+mutant 5 modeler retry: pytest exit=1 KILLED (1 failed in 0.25s)
+mutant 6 expiry kind: pytest exit=1 KILLED (1 failed in 1.97s)
+mutant 7 modeler lock: pytest exit=1 KILLED (1 failed in 0.32s)
+mutant 7 ledger lock: pytest exit=1 KILLED (1 failed in 1.89s)
+mutant 7 pass rollback: pytest exit=1 KILLED (1 failed in 0.30s)
+mutant 8 counters: pytest exit=1 KILLED (1 failed in 0.39s)
+mutant 9 eor clamp: pytest exit=1 KILLED (1 failed in 0.20s)
+Earlier survivors, then fixed: '2 reprice scope' (test lacked a late span for an in-window trace in a new file) and '7 pass rollback' (a mart.trace trigger fails inside one pipelined executemany, atomic alone); both tests strengthened, both now killed.

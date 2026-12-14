@@ -118,3 +118,10 @@ def test_prompt_tokens_pick_the_tier():
 def test_call_before_the_first_version_or_unknown_model_is_unpriced():
     assert pick_price([HAIKU], "anthropic", "claude-haiku-5-5", ns("2026-12-13"), 10) is None
     assert pick_price([GPT35], "openai", "gpt-3.5-turbo-0613", ns("2024-02-17"), 10) is None
+
+
+def test_cache_tokens_above_input_or_a_negative_count_is_unpriced():
+    assert call_cost(Usage(100, 10, 80, 40), HAIKU) is None
+    for bad in (Usage(-1, 10), Usage(100, -1), Usage(100, 10, -1, 0), Usage(100, 10, 0, -1)):
+        assert call_cost(bad, HAIKU) is None
+    assert call_cost(Usage(100, 10, 60, 40), HAIKU) == Decimal("0.0000106")

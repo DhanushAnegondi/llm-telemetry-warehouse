@@ -1,12 +1,25 @@
 import os
 import subprocess
 import uuid
+from datetime import timedelta
 from pathlib import Path
 
 import psycopg
 import pyarrow.parquet as pq
 import pytest
-from tests.unit.telemetry.spans import CHAT_A, CHAT_B, EOR_B, GARBAGE, MSG_A, MSG_B, ROOT_A
+from tests.unit.telemetry.spans import (
+    CHAT_A,
+    CHAT_B,
+    EOR_B,
+    GARBAGE,
+    H05,
+    MSG_A,
+    MSG_B,
+    ROOT_A,
+    TRACE_A,
+    request,
+    span,
+)
 
 from telemetry import lander, landing, ledger, pii
 from telemetry.rmq import Delivery, Stream
@@ -29,9 +42,9 @@ LEDGER = (
 CLEAN = [(0, 1, 2, 2, 0, 6, 4, 1, 1)]
 
 
-def psql(sql):
+def psql(sql, db="ltw"):
     cmd = ["docker", "exec", "ltw-postgres", "psql", "-X", "-q", "-v", "ON_ERROR_STOP=1"]
-    subprocess.run([*cmd, "-U", ADMIN, "-d", "ltw", "-c", sql], check=True, capture_output=True)
+    subprocess.run([*cmd, "-U", ADMIN, "-d", db, "-c", sql], check=True, capture_output=True)
 
 
 @pytest.fixture
@@ -130,9 +143,10 @@ def test_crash_mid_write_leaves_a_tmp_then_reruns_clean(conn, tmp_path, monkeypa
         m.setattr(landing.pq, "write_table", dies_on_second)
         with pytest.raises(RuntimeError):
             run(tmp_path, conn)
-    assert len(list(tmp_path.rglob("*.tmp"))) == 1
+    stale = list(tmp_path.rglob("*.tmp"))
+    assert len(stale) == 1
     assert run(tmp_path, conn) == 0
-    assert list(tmp_path.rglob("*.tmp")) == []
+    assert list(tmp_path.rglob("*.tmp")) == stale
     assert len(snapshot(tmp_path)) == 3
     assert conn.execute(LEDGER).fetchall() == CLEAN
 
@@ -200,3 +214,37 @@ def test_a_full_prefetch_window_flushes_instead_of_stalling(conn, tmp_path, monk
     monkeypatch.setattr(lander, "PREFETCH", 2)
     assert run(tmp_path, conn, (MSG_A, MSG_B, MSG_B), stop_after=2) == 0
     assert [r[:2] for r in conn.execute(LEDGER).fetchall()] == [(0, 1), (2, 2)]
+
+
+def test_a_parent_span_id_of_the_wrong_length_takes_the_undecodable_path(conn, tmp_path):
+    bad = request(("traffic", [span(TRACE_A, CHAT_A, "chat", H05, H05, parent=b"\x01" * 4)]))
+    assert run(tmp_path, conn, (MSG_A, bad, MSG_B), stop_after=2) == lander.UNDECODABLE
+    assert conn.execute(LEDGER).fetchall() == [(0, 0, 1, 1, 0, 3, 2, 0, 1)]
+
+
+def test_expiry_deletes_old_payload_files_and_rows_only(conn, tmp_path):
+    assert run(tmp_path, conn) == 0
+    before = snapshot(tmp_path)
+    psql("update ops.landing_file set landed_at = now() - interval '22 days'", conn.info.dbname)
+    roots = ctx(tmp_path).roots
+    assert lander.expire_payloads(conn, roots, timedelta(days=23)) == 0
+    assert lander.expire_payloads(conn, roots, timedelta(days=21)) == 1
+    assert lander.expire_payloads(conn, roots, timedelta(days=21)) == 0
+    assert manifest(conn) == [("spans", "assistant", 0, 1, 2), ("spans", "traffic", 0, 1, 2)]
+    gone = {k for k in before if k.startswith("payloads/")}
+    assert len(gone) == 1
+    assert snapshot(tmp_path) == {k: v for k, v in before.items() if k not in gone}
+
+
+def test_a_second_lander_is_refused_the_ledger_lock(conn):
+    dsn = f"postgresql://ltw_app:{APP_PW}@127.0.0.1:55432/{conn.info.dbname}"
+    first = ledger.lock(dsn, lander.CONSUMER, lander.STREAM)
+    assert first is not None
+    try:
+        assert ledger.lock(dsn, lander.CONSUMER, lander.STREAM) is None
+        assert ledger.lock(dsn, lander.CONSUMER, lander.STREAM, first) is first
+    finally:
+        first.close()
+    second = ledger.lock(dsn, lander.CONSUMER, lander.STREAM)
+    assert second is not None
+    second.close()
