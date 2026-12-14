@@ -1,0 +1,1 @@
+monitor checks=16 alerts_new=0

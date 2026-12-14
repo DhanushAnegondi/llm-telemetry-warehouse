@@ -1,0 +1,11 @@
+{"event": "alert", "check_id": "orphan_rate", "subject": "assistant", "severity": "page", "owner": "modeler", "message": "orphan_rate assistant: 100 above 1", "dedup_key": "orphan_rate:assistant:page"
+{"event": "alert", "check_id": "output_tokens_p95", "subject": "wildchat-unknown@2024-04-02", "severity": "info", "owner": "modeler", "message": "output_tokens_p95 wildchat-unknown@2024-04-02: no base
+{"event": "alert", "check_id": "unroutable", "subject": "otlp_spans", "severity": "info", "owner": "broker", "message": "unroutable otlp_spans: no baseline reading yet", "dedup_key": "unroutable:otlp_
+{"event": "alert", "check_id": "stream_silent", "subject": "otlp_spans", "severity": "info", "owner": "broker", "message": "stream_silent otlp_spans: no baseline reading yet", "dedup_key": "stream_sil
+{"event": "alert", "check_id": "lander_pii_hits", "subject": "ops.metric", "severity": "page", "owner": "collector", "message": "lander_pii_hits ops.metric: 43 above 0", "dedup_key": "lander_pii_hits:
+{"event": "alert", "check_id": "attr_type_errors", "subject": "ops.metric", "severity": "warn", "owner": "lander", "message": "attr_type_errors ops.metric: 7 above 0", "dedup_key": "attr_type_errors:o
+{"event": "alert", "check_id": "content_not_json", "subject": "ops.metric", "severity": "warn", "owner": "lander", "message": "content_not_json ops.metric: 65 above 0", "dedup_key": "content_not_json:
+{"event": "alert", "check_id": "span_conflicts", "subject": "ops.metric", "severity": "warn", "owner": "modeler", "message": "span_conflicts ops.metric: 546 above 0", "dedup_key": "span_conflicts:ops.
+{"event": "alert", "check_id": "calls_without_usage", "subject": "ops.metric", "severity": "warn", "owner": "modeler", "message": "calls_without_usage ops.metric: 400 above 0", "dedup_key": "calls_wit
+{"event": "alert", "check_id": "trace_close_lag_p95_s", "subject": "mart.trace", "severity": "warn", "owner": "modeler", "message": "trace_close_lag_p95_s mart.trace: 8.52124e+07 above 600", "dedup_ke
+monitor checks=16 alerts_new=10
