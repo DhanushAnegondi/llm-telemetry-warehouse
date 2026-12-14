@@ -48,6 +48,7 @@ LONG_TURN_INDEX = 8
 KEEP_BUCKETS = 20
 ATE_ESCAPE = re.compile(r"(?<!\\)((?:\\\\)*)\\(?:u[0-9A-Fa-f]{0,3})?\*{4}")
 JSON_COMPACT = {"ensure_ascii": False, "separators": (",", ":")}
+SURROGATE_ESCAPE = re.compile(r"\\u[dD][89a-fA-F]")
 
 
 @dataclass(frozen=True, slots=True)
@@ -143,13 +144,19 @@ def _mask(value: object, pats: list[re.Pattern[str]]) -> tuple[object, int]:
     return value, 0
 
 
+def _utf8(value: object, text: str) -> object:
+    if SURROGATE_ESCAPE.search(text):
+        json.dumps(value, **JSON_COMPACT).encode()
+    return value
+
+
 def _content(text: str, counts: Counter[str]) -> object:
     try:
-        return json.loads(text)
+        return _utf8(json.loads(text), text)
     except ValueError:
         pass
     try:
-        value = json.loads(ATE_ESCAPE.sub(r"\1****", text))
+        value = _utf8(json.loads(ATE_ESCAPE.sub(r"\1****", text)), text)
     except ValueError:
         counts["content_not_json"] += 1
         return text

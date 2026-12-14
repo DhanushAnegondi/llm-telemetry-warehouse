@@ -31,6 +31,7 @@ pytestmark = pytest.mark.integration
 
 ROOT = Path(__file__).resolve().parents[2]
 PATS = pii.patterns(ROOT / "collector/config.yaml")
+ALERTS = "select check_id, severity, subject from ops.alert"
 LEDGER = (
     "select first_offset, last_offset, n_in, n_out, n_dlq, spans_decoded, spans_landed,"
     " spans_dup, spans_invalid from ops.stream_commit where consumer_id = 'lander'"
@@ -171,18 +172,16 @@ def test_a_stale_instance_is_fenced_and_writes_no_ledger_row(conn, tmp_path, mon
     assert len(manifest(conn)) == 3
 
 
-def test_undecodable_message_commits_the_buffer_first_then_skip_offset(conn, tmp_path):
+def test_undecodable_message_commits_the_buffer_then_is_dead_lettered_with_a_page(conn, tmp_path):
     bodies = (MSG_A, GARBAGE, MSG_B)
-    assert run(tmp_path, conn, bodies, stop_after=2) == lander.UNDECODABLE
-    assert conn.execute(LEDGER).fetchall() == [(0, 0, 1, 1, 0, 3, 2, 0, 1)]
-    assert lander.skip_offset(conn, 2) == lander.UNDECODABLE
-    assert lander.skip_offset(conn, 1) == 0
     assert run(tmp_path, conn, bodies, stop_after=2) == 0
     assert conn.execute(LEDGER).fetchall() == [
         (0, 0, 1, 1, 0, 3, 2, 0, 1),
         (1, 1, 1, 0, 1, 0, 0, 0, 0),
         (2, 2, 1, 1, 0, 3, 3, 0, 0),
     ]
+    assert conn.execute(ALERTS).fetchall() == [("undecodable", "page", "otlp_spans")]
+    assert lander.skip_offset(conn, 1) == lander.UNDECODABLE
 
 
 def test_lands_messages_published_to_its_own_stream_on_the_running_broker(
@@ -213,8 +212,9 @@ def test_a_full_prefetch_window_flushes_instead_of_stalling(conn, tmp_path, monk
 
 def test_a_parent_span_id_of_the_wrong_length_takes_the_undecodable_path(conn, tmp_path):
     bad = request(("traffic", [span(TRACE_A, CHAT_A, "chat", H05, H05, parent=b"\x01" * 4)]))
-    assert run(tmp_path, conn, (MSG_A, bad, MSG_B), stop_after=2) == lander.UNDECODABLE
-    assert conn.execute(LEDGER).fetchall() == [(0, 0, 1, 1, 0, 3, 2, 0, 1)]
+    assert run(tmp_path, conn, (MSG_A, bad, MSG_B), stop_after=2) == 0
+    assert conn.execute(LEDGER).fetchall()[1] == (1, 1, 1, 0, 1, 0, 0, 0, 0)
+    assert conn.execute(ALERTS).fetchall() == [("undecodable", "page", "otlp_spans")]
 
 
 def test_expiry_deletes_old_payload_files_and_rows_only(conn, tmp_path):

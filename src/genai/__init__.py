@@ -2,6 +2,7 @@ import contextvars
 import hashlib
 import json
 import logging
+import re
 from collections.abc import Callable, Iterator, Mapping, Sequence
 from concurrent.futures import Future, ThreadPoolExecutor
 from contextlib import contextmanager
@@ -17,9 +18,11 @@ from opentelemetry.trace import Span, SpanKind, Tracer
 SCOPE = "ltw.genai"
 SCHEMA_URL = "https://opentelemetry.io/schemas/semconv-genai-dev/0.1.0-dev"
 MAX_QUEUE_SPANS = 8192
+MAX_EXPORT_SPANS = 128
 FLUSH_TIMEOUT_MS = 30_000
 SDK_LOGGER = "opentelemetry.sdk"
 DROP_MESSAGE = "Queue full, dropping"
+SURROGATE = re.compile("[\ud800-\udfff]")
 
 # Derived ids: the key names the source record (a turn), the stem is the span name's first word.
 _ID_KEY: contextvars.ContextVar[str] = contextvars.ContextVar("ltw_id_key")
@@ -98,7 +101,11 @@ def setup(
     ids = _DerivedIds(id_source) if id_source else RandomIdGenerator()
     provider = TracerProvider(resource=Resource.create(attributes), id_generator=ids)
     counted = _CountingExporter(exporter)
-    provider.add_span_processor(BatchSpanProcessor(counted, max_queue_size=MAX_QUEUE_SPANS))
+    provider.add_span_processor(
+        BatchSpanProcessor(
+            counted, max_queue_size=MAX_QUEUE_SPANS, max_export_batch_size=MAX_EXPORT_SPANS
+        )
+    )
     drops = _DropCounter()
     logging.getLogger(SDK_LOGGER).addHandler(drops)
     return Producer(provider, provider.get_tracer(SCOPE, schema_url=SCHEMA_URL), counted, drops)
@@ -165,18 +172,26 @@ def record_usage(
     span.set_attribute("app.usage_source", source)
 
 
-def _json(value: list[dict]) -> str:
-    return json.dumps(value, separators=(",", ":"))
+def _json(value: list[dict]) -> tuple[str, int]:
+    return SURROGATE.subn("\ufffd", json.dumps(value, ensure_ascii=False, separators=(",", ":")))
 
 
 def record_content(
     span: Span, inputs: list[dict], outputs: list[dict], system: list[dict] | None = None
 ) -> None:
     """JSON strings, not structured values: the Collector redaction masks strings only (D-015)."""
-    span.set_attribute("gen_ai.input.messages", _json(inputs))
-    span.set_attribute("gen_ai.output.messages", _json(outputs))
-    if system is not None:
-        span.set_attribute("gen_ai.system_instructions", _json(system))
+    replaced = 0
+    for key, value in (
+        ("gen_ai.input.messages", inputs),
+        ("gen_ai.output.messages", outputs),
+        ("gen_ai.system_instructions", system),
+    ):
+        if value is not None:
+            text, n = _json(value)
+            span.set_attribute(key, text)
+            replaced += n
+    if replaced:
+        span.set_attribute("app.content.surrogates_replaced", replaced)
 
 
 def submit_in_context(

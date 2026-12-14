@@ -11,8 +11,8 @@ from datetime import timedelta
 from pathlib import Path
 
 import psycopg
-from google.protobuf.message import DecodeError
 
+from obskit import sink
 from telemetry import landing, ledger, otlp
 from telemetry.pii import patterns
 from telemetry.rmq import BrokerUnavailable, Delivery, Stream
@@ -26,6 +26,7 @@ CONFIG_ERROR, UNDECODABLE, FENCED = 1, 2, 4
 COLLECTOR_CONFIG = Path("collector/config.yaml")
 PAYLOAD_TTL = timedelta(days=21)
 EXPIRE_EVERY_S = 3600
+SKIPPED = ledger.CommitCounts(1, 0, 1, 0, 0, 0, 0)
 
 
 @dataclass(frozen=True, slots=True)
@@ -118,6 +119,17 @@ def expire_payloads(conn: psycopg.Connection, roots: landing.Roots, older_than: 
     return len(paths)
 
 
+def dead_letter(conn: psycopg.Connection, offset: int, error: Exception) -> bool:
+    message = f"undecodable message at offset {offset} ({type(error).__name__}) skipped"
+    with conn.transaction():
+        if not ledger.insert_commit(conn, CONSUMER, STREAM, offset, offset, counts=SKIPPED):
+            return False
+        page = sink.Alert("undecodable", STREAM, "page", CONSUMER, message, f"undecodable:{offset}")
+        sink.alert(conn, page)
+    print(f"lander: page: {message}", file=sys.stderr)
+    return True
+
+
 def run_lander(ctx: LanderContext, stream, conn, stop_after: int | None = None) -> int:
     first = ledger.next_offset(conn, CONSUMER, STREAM)
     if stop_after is not None and first > stop_after:
@@ -143,15 +155,16 @@ def run_lander(ctx: LanderContext, stream, conn, stop_after: int | None = None) 
             if d is not None:
                 try:
                     decoded = otlp.decode(d.body, d.offset, ctx.pats)
-                except DecodeError as e:
+                except Exception as e:  # noqa: BLE001
                     if pending and not flush():
                         return FENCED
-                    print(
-                        f"lander: page: undecodable message at offset {d.offset} ({e});"
-                        f" fix the producer, then run: lander --skip-offset {d.offset}",
-                        file=sys.stderr,
-                    )
-                    return UNDECODABLE
+                    pending, n_spans, n_bytes = [], 0, 0
+                    if not dead_letter(conn, d.offset, e):
+                        return FENCED
+                    stream.ack(d.tag)
+                    if stop_after is not None and d.offset >= stop_after:
+                        return 0
+                    continue
                 if not pending:
                     started = time.monotonic()
                 pending.append((d, decoded))
@@ -184,8 +197,7 @@ def skip_offset(conn: psycopg.Connection, n: int) -> int:
         print(f"lander: --skip-offset {n} refused: next offset is {expected}", file=sys.stderr)
         return UNDECODABLE
     with conn.transaction():
-        skipped = ledger.CommitCounts(1, 0, 1, 0, 0, 0, 0)
-        ok = ledger.insert_commit(conn, CONSUMER, STREAM, n, n, counts=skipped)
+        ok = ledger.insert_commit(conn, CONSUMER, STREAM, n, n, counts=SKIPPED)
     return 0 if ok else FENCED
 
 

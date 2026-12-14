@@ -197,3 +197,16 @@ def test_a_mask_that_ate_a_json_escape_still_lands_structured_content(text, kept
     assert json.loads(d.payloads[0].content_json) == [
         {"parts": [{"type": "text", "content": kept}]}
     ]
+
+
+def test_a_mask_that_split_a_surrogate_pair_lands_as_content_not_json():
+    attr = '[{"parts":[{"type":"text","content":"call \\ud83d\\udcf****"}]}]'
+    body = request(
+        (
+            "assistant",
+            [span(TRACE_A, ROOT_A, "chat", H05, H05 + S, {"gen_ai.input.messages": attr})],
+        )
+    )
+    d = otlp.decode(body, 3, PATS)
+    assert d.counts == {"spans_decoded": 1, "content_not_json": 1}
+    assert json.loads(d.payloads[0].content_json) == attr
