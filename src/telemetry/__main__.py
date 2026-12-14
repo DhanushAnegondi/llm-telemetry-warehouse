@@ -1,8 +1,8 @@
 import sys
 
-from telemetry import lander, modeler
+from telemetry import lander, modeler, monitor
 
-COMMANDS = {"lander": lander.main, "modeler": modeler.main}
+COMMANDS = {"lander": lander.main, "modeler": modeler.main, "monitor": monitor.main}
 
 
 def main(argv: list[str]) -> int:

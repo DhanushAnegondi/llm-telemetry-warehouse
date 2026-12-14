@@ -1,0 +1,24 @@
+MUTANT: orphan page threshold 1.0 -> 10.0
+FAILED tests/unit/telemetry/test_monitor.py::test_one_iteration_gives_the_exact_results 1 failed in 0.12s 
+MUTANT: orphan warn threshold 0.1 -> 1.0
+FAILED tests/unit/telemetry/test_monitor.py::test_one_iteration_gives_the_exact_results 1 failed in 0.12s 
+MUTANT: silent needs strictly smaller tail
+FAILED tests/unit/telemetry/test_monitor.py::test_one_iteration_gives_the_exact_results 1 failed in 0.12s 
+MUTANT: unroutable reset not clamped
+FAILED tests/unit/telemetry/test_monitor.py::test_unroutable_rise_pages_and_a_broker_restart_does_not 1 failed, 6 passed in 0.13s 
+MUTANT: no-baseline marker ignored
+FAILED tests/unit/telemetry/test_monitor.py::test_alerts_are_the_failures_and_the_missing_baselines 1 failed, 1 passed in 0.14s 
+MUTANT: resolve own key too
+FAILED tests/unit/telemetry/test_monitor.py::test_alerts_are_the_failures_and_the_missing_baselines 1 failed, 1 passed in 0.12s 
+MUTANT: unreachable broker not handled
+FAILED tests/unit/telemetry/test_monitor.py::test_unreachable_broker_pages_instead_of_going_quiet 1 failed, 3 passed in 0.10s 
+MUTANT: apply returns the plan, not inserts
+FAILED tests/integration/test_monitor.py::test_alerts_are_written_once_across_iterations 1 failed, 8 passed in 0.57s 
+MUTANT: lag subject-less (page severity -> warn)
+FAILED tests/unit/telemetry/test_monitor.py::test_one_iteration_gives_the_exact_results 1 failed in 0.11s 
+MUTANT: payload age in hours
+FAILED tests/unit/telemetry/test_monitor.py::test_one_iteration_gives_the_exact_results 1 failed in 0.12s 
+MUTANT: counters read the monitor's own metric rows
+FAILED tests/integration/test_monitor.py::test_alerts_are_written_once_across_iterations 1 failed, 8 passed in 0.30s 
+MUTANT: close lag uses end_at for replay
+FAILED tests/integration/test_monitor.py::test_alerts_are_written_once_across_iterations 1 failed, 8 passed in 0.33s 
