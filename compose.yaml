@@ -70,6 +70,21 @@ services:
     depends_on:
       streams: {condition: service_completed_successfully}
 
+  modeler:
+    image: ltw-app:dev
+    container_name: ltw-modeler
+    profiles: ["pipeline"]
+    restart: unless-stopped
+    mem_limit: 256m
+    command: ["python", "-m", "telemetry", "modeler"]
+    environment:
+      PG_DSN: postgresql://ltw_app:${LTW_APP_PASSWORD:-ltw_dev_app}@postgres:5432/ltw
+      LTW_LAKE: /lake
+    volumes:
+      - ./data/lake:/lake:ro
+    depends_on:
+      postgres: {condition: service_healthy}
+
   grafana:
     image: grafana/grafana-oss:12.3.1
     container_name: ltw-grafana

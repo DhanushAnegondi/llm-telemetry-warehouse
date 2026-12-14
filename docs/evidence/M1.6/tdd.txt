@@ -1,0 +1,108 @@
+== RED 2026-12-14T20:39:56Z stubs only (commit 56a7d03 + stub modules) ==
+$ uv run pytest tests/unit/telemetry -q
+            n_errors=0, orphan_spans=0, depth=2, input_tokens=1500, output_tokens=300,
+E         {'n_errors': None} != {'n_errors': 0}
+        want = dict(n_calls=1, n_errors=1, input_tokens=0, cost_usd=Decimal(0))
+E         At index 0 diff: {'n_calls': None, 'n_errors': None, 'input_tokens': None, 'cost_usd': None} != {'n_calls': 1, 'n_errors': 1, 'input_tokens': 0, 'cost_usd': Decimal('0')}
+FAILED tests/unit/telemetry/test_cost.py::test_cache_read_and_cache_write_take_their_own_rates
+FAILED tests/unit/telemetry/test_cost.py::test_zero_token_term_with_null_rate_costs_nothing
+FAILED tests/unit/telemetry/test_cost.py::test_call_time_picks_the_price_across_a_drill_row
+FAILED tests/unit/telemetry/test_cost.py::test_prompt_tokens_pick_the_tier - ...
+FAILED tests/unit/telemetry/test_modeler.py::test_trace_closes_three_event_minutes_after_its_last_span
+FAILED tests/unit/telemetry/test_modeler.py::test_idle_source_closes_every_trace
+FAILED tests/unit/telemetry/test_trace.py::test_agent_trace_costs_leaf_model_calls_only
+FAILED tests/unit/telemetry/test_trace.py::test_inference_wrapping_inference_prices_the_inner_call_only
+FAILED tests/unit/telemetry/test_trace.py::test_tool_only_trace_gets_sentinels_and_no_calls
+FAILED tests/unit/telemetry/test_trace.py::test_duplicate_span_keeps_the_lowest_offset_and_counts_the_conflict
+FAILED tests/unit/telemetry/test_trace.py::test_call_without_usage_counts_zero_tokens
+11 failed, 2 passed in 0.05s
+exit=1
+$ uv run --with 'psycopg[binary]>=3.2' pytest tests/integration/test_modeler.py -q
+E           psycopg.ProgrammingError: the query has 10 placeholders but 9 parameters were passed
+E           psycopg.ProgrammingError: the query has 10 placeholders but 9 parameters were passed
+E           psycopg.ProgrammingError: the query has 10 placeholders but 9 parameters were passed
+E           psycopg.ProgrammingError: the query has 10 placeholders but 9 parameters were passed
+E           psycopg.ProgrammingError: the query has 10 placeholders but 9 parameters were passed
+FAILED tests/integration/test_modeler.py::test_late_root_and_child_restate_the_trace_and_both_hours
+FAILED tests/integration/test_modeler.py::test_open_trace_closes_on_a_later_pass_without_new_spans
+FAILED tests/integration/test_modeler.py::test_drill_price_only_in_the_drill_reprice
+FAILED tests/integration/test_modeler.py::test_orphan_tool_trace_is_counted_and_stays_out_of_cost_hourly
+FAILED tests/integration/test_modeler.py::test_rerun_of_a_pass_over_the_same_files_changes_no_row
+5 failed in 0.82s
+
+note: test_tokens_at_a_null_rate_are_unpriced and test_call_before_the_first_version_or_unknown_model_is_unpriced pass on the stubs (they return None); covered by mutations below.
+first integration RED run failed on a fixture bug (10 placeholders, 9 values in land()); fixed, rerun:
+$ uv run --with 'psycopg[binary]>=3.2' pytest tests/integration/test_modeler.py -q
+E       KeyError: 1
+E       assert set() == {5}
+E         
+E         Extra items in the right set:
+E         5
+E         Use -v to get more diff
+E       AssertionError: assert [] == [(Decimal('0....013'), False)]
+E         
+E         Right contains 2 more items, first extra item: (Decimal('0.013'), False)
+E         Use -v to get more diff
+E       assert set() == {8, 9}
+E         
+E         Extra items in the right set:
+E         8
+E         9
+E         Use -v to get more diff
+E       KeyError: 5
+FAILED tests/integration/test_modeler.py::test_late_root_and_child_restate_the_trace_and_both_hours
+FAILED tests/integration/test_modeler.py::test_open_trace_closes_on_a_later_pass_without_new_spans
+FAILED tests/integration/test_modeler.py::test_drill_price_only_in_the_drill_reprice
+FAILED tests/integration/test_modeler.py::test_orphan_tool_trace_is_counted_and_stays_out_of_cost_hourly
+FAILED tests/integration/test_modeler.py::test_rerun_of_a_pass_over_the_same_files_changes_no_row
+5 failed in 0.47s
+
+== GREEN 2026-12-14T20:42:47Z ==
+$ uv run pytest tests/unit/telemetry -v
+tests/unit/telemetry/test_cost.py::test_cache_read_and_cache_write_take_their_own_rates PASSED [  7%]
+tests/unit/telemetry/test_cost.py::test_zero_token_term_with_null_rate_costs_nothing PASSED [ 15%]
+tests/unit/telemetry/test_cost.py::test_tokens_at_a_null_rate_are_unpriced PASSED [ 23%]
+tests/unit/telemetry/test_cost.py::test_call_time_picks_the_price_across_a_drill_row PASSED [ 30%]
+tests/unit/telemetry/test_cost.py::test_prompt_tokens_pick_the_tier PASSED [ 38%]
+tests/unit/telemetry/test_cost.py::test_call_before_the_first_version_or_unknown_model_is_unpriced PASSED [ 46%]
+tests/unit/telemetry/test_modeler.py::test_trace_closes_three_event_minutes_after_its_last_span PASSED [ 53%]
+tests/unit/telemetry/test_modeler.py::test_idle_source_closes_every_trace PASSED [ 61%]
+tests/unit/telemetry/test_trace.py::test_agent_trace_costs_leaf_model_calls_only PASSED [ 69%]
+tests/unit/telemetry/test_trace.py::test_inference_wrapping_inference_prices_the_inner_call_only PASSED [ 76%]
+tests/unit/telemetry/test_trace.py::test_tool_only_trace_gets_sentinels_and_no_calls PASSED [ 84%]
+tests/unit/telemetry/test_trace.py::test_duplicate_span_keeps_the_lowest_offset_and_counts_the_conflict PASSED [ 92%]
+tests/unit/telemetry/test_trace.py::test_call_without_usage_counts_zero_tokens PASSED [100%]
+============================== 13 passed in 0.07s ==============================
+exit=0
+$ uv run --with 'psycopg[binary]>=3.2' pytest tests/integration/test_modeler.py -v
+tests/integration/test_modeler.py::test_late_root_and_child_restate_the_trace_and_both_hours PASSED [ 20%]
+tests/integration/test_modeler.py::test_open_trace_closes_on_a_later_pass_without_new_spans PASSED [ 40%]
+tests/integration/test_modeler.py::test_drill_price_only_in_the_drill_reprice PASSED [ 60%]
+tests/integration/test_modeler.py::test_orphan_tool_trace_is_counted_and_stays_out_of_cost_hourly PASSED [ 80%]
+tests/integration/test_modeler.py::test_rerun_of_a_pass_over_the_same_files_changes_no_row PASSED [100%]
+============================== 5 passed in 0.84s ===============================
+exit=0
+
+== MUTATIONS (one per assertion; scratchpad mutate.py, each file restored after) ==
+KILLED exit=1 | sum every span with usage | src/telemetry/trace.py | test_agent_trace_costs_leaf_model_calls_only
+KILLED exit=1 | price every inference span, not leaves | src/telemetry/trace.py | test_inference_wrapping_inference_prices_the_inner_call_only
+KILLED exit=1 | price at now() | src/telemetry/cost.py | test_call_time_picks_the_price_across_a_drill_row
+KILLED exit=1 | cache read at the input rate | src/telemetry/cost.py | test_cache_read_and_cache_write_take_their_own_rates
+KILLED exit=1 | null rate priced as 0 | src/telemetry/cost.py | test_tokens_at_a_null_rate_are_unpriced
+KILLED exit=1 | lowest tier wins | src/telemetry/cost.py | test_prompt_tokens_pick_the_tier
+KILLED exit=1 | no lower bound on valid | src/telemetry/cost.py | test_call_before_the_first_version_or_unknown_model_is_unpriced
+KILLED exit=1 | dedup keeps highest offset | src/telemetry/trace.py | test_duplicate_span_keeps_the_lowest_offset_and_counts_the_conflict
+KILLED exit=1 | null sentinel instead of unknown | src/telemetry/trace.py | test_tool_only_trace_gets_sentinels_and_no_calls
+KILLED exit=1 | close strictly after 3 min | src/telemetry/modeler.py | test_trace_closes_three_event_minutes_after_its_last_span
+KILLED exit=1 | idle rule dropped | src/telemetry/modeler.py | test_orphan_tool_trace_is_counted_and_stays_out_of_cost_hourly
+KILLED exit=1 | drop old-hour rebuild | src/telemetry/modeler.py | test_late_root_and_child_restate_the_trace_and_both_hours
+KILLED exit=1 | drill read outside reprice | src/telemetry/modeler.py | test_drill_price_only_in_the_drill_reprice
+SURVIVED exit=0 | open_from jumps to the watermark | src/telemetry/modeler.py | test_open_trace_closes_on_a_later_pass_without_new_spans
+KILLED exit=1 | no distinct-from guard | sql/modeler/upsert_trace.sql | test_rerun_of_a_pass_over_the_same_files_changes_no_row
+SURVIVED exit=0 | hour rebuild without n_calls > 0 | sql/modeler/rebuild_hourly.sql | test_orphan_tool_trace_is_counted_and_stays_out_of_cost_hourly
+survivors=2
+
+== open-trace test strengthened (trace near the hour end, W in the next hour); GREEN rerun above passed; mutation rerun: ==
+KILLED exit=1 | open_from jumps to the watermark | src/telemetry/modeler.py | test_open_trace_closes_on_a_later_pass_without_new_spans
+survivors=0
+equivalent mutant: 'hour rebuild without n_calls > 0' survives because delete_vanished_hourly.sql removes every group with no n_calls > 0 trace in the same transaction; observable cost_hourly is unchanged, so no test can tell them apart.
