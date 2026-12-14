@@ -35,3 +35,14 @@ labels:
 	uv run python scripts/build_labels.py $(RAW)/helpsteer2/validation.jsonl.gz data/labels/hs2-val-300-s1.jsonl
 
 .PHONY: prices labels drill-price
+
+LTW_LAKE ?= data/lake
+
+daily:
+	@test -n "$(DAY)" -a -n "$(SOURCE)" || { echo "usage: make daily DAY=YYYY-MM-DD SOURCE=traffic"; exit 2; }
+	inputs=$$(LTW_LAKE=$(LTW_LAKE) uv run python -m telemetry daily-inputs --day $(DAY) --source $(SOURCE)) \
+	&& $(COMPOSE) --profile spark run --rm spark --inputs /data/lake/$${inputs#$(LTW_LAKE)/} \
+	&& run=$$(basename $$inputs .json) \
+	&& LTW_LAKE=$(LTW_LAKE) uv run python -m telemetry load-daily --day $(DAY) --source $(SOURCE) --run $${run#inputs-}
+
+.PHONY: daily
