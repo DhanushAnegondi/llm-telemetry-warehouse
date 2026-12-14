@@ -111,8 +111,17 @@ services:
     restart: unless-stopped
     mem_limit: 384m
     ports: ["127.0.0.1:3300:3000"]
+    environment:
+      LTW_READER_PASSWORD: ${LTW_READER_PASSWORD:-ltw_dev_reader}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-ltw_dev_grafana}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+    depends_on:
+      postgres: {condition: service_healthy}
     volumes:
       - grafana-data:/var/lib/grafana
+      - ./grafana/provisioning/datasources:/etc/grafana/provisioning/datasources:ro
+      - ./grafana/provisioning/dashboards:/etc/grafana/provisioning/dashboards:ro
+      - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
     healthcheck:
       test: ["CMD-SHELL", "wget -q --spider http://127.0.0.1:3000/api/health"]
       interval: 10s

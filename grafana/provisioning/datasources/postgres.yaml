@@ -1,0 +1,17 @@
+apiVersion: 1
+datasources:
+  - name: ltw-postgres
+    uid: ltw-postgres
+    type: grafana-postgresql-datasource
+    access: proxy
+    url: postgres:5432
+    user: ltw_reader
+    isDefault: true
+    editable: false
+    jsonData:
+      database: ltw
+      sslmode: disable
+      postgresVersion: 1700
+      timescaledb: false
+    secureJsonData:
+      password: $LTW_READER_PASSWORD
