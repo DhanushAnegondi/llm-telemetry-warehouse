@@ -14,6 +14,7 @@ COLUMNS = [
     "language",
     "country",
     "redacted",
+    "toxic",
     "conversation",
 ]
 
@@ -39,6 +40,7 @@ class Turn:
     language: str | None
     country: str | None
     redacted: bool
+    toxic: bool
 
 
 def month_bounds(month: str) -> tuple[datetime, datetime]:
@@ -77,6 +79,7 @@ def conversation_turns(row: dict, start: datetime, end: datetime) -> Iterator[Tu
                 language=row["language"],
                 country=row["country"],
                 redacted=row["redacted"],
+                toxic=row["toxic"],
             )
 
 

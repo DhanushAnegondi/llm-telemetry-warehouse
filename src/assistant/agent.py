@@ -13,9 +13,9 @@ from datetime import UTC, datetime
 from decimal import Decimal
 from pathlib import Path
 
-import genai
-from opentelemetry import trace
 from opentelemetry.trace import SpanKind
+
+import genai
 
 MODEL = "claude-haiku-5-5"
 MAX_TOKENS = 1024
@@ -140,11 +140,9 @@ def _message(role: str, content) -> dict:
     return {"role": role, "parts": parts}
 
 
-def _run_tool(block) -> dict:
+def _run_tool(producer: genai.Producer, block) -> dict:
     """Runs on a pool worker; the span parent comes from the copied context."""
-    with trace.get_tracer("assistant").start_as_current_span(
-        f"execute_tool {block.name}", kind=SpanKind.INTERNAL
-    ) as span:
+    with genai.span(producer, f"execute_tool {block.name}", SpanKind.INTERNAL) as span:
         span.set_attribute("gen_ai.operation.name", "execute_tool")
         span.set_attribute("gen_ai.tool.name", block.name)
         span.set_attribute("gen_ai.tool.call.id", block.id)
@@ -160,12 +158,12 @@ def _run_tool(block) -> dict:
     return {"type": "tool_result", "tool_use_id": block.id, "content": out, "is_error": err}
 
 
-def _call(client, req, log, budget, attrs) -> tuple:
+def _call(producer, client, req, log, budget, attrs) -> tuple:
     chars = len(json.dumps(req, default=lambda b: b.model_dump(mode="json")))
     if budget:
         budget.check(reserve_usd(chars, MAX_TOKENS))
     started = datetime.now(UTC).isoformat()
-    with genai.chat_span(MODEL, "anthropic") as span:
+    with genai.chat_span(producer, MODEL, "anthropic") as span:
         for k, v in attrs.items():
             span.set_attribute(k, v)
         resp = client.messages.create(**req)
@@ -206,7 +204,9 @@ def _call(client, req, log, budget, attrs) -> tuple:
     return resp, cost_usd(usage)
 
 
-def answer(prompt, prompt_version, client, log, budget=None) -> AgentResult:
+def answer(
+    prompt, prompt_version, client, log, budget=None, *, producer: genai.Producer
+) -> AgentResult:
     system = [
         {
             "type": "text",
@@ -229,9 +229,7 @@ def answer(prompt, prompt_version, client, log, budget=None) -> AgentResult:
     root_attrs = attrs | {"gen_ai.operation.name": "invoke_agent", "gen_ai.agent.name": AGENT}
     total = Decimal(0)
     with (
-        trace.get_tracer("assistant").start_as_current_span(
-            f"invoke_agent {AGENT}", kind=SpanKind.INTERNAL, attributes=root_attrs
-        ),
+        genai.span(producer, f"invoke_agent {AGENT}", SpanKind.INTERNAL, attributes=root_attrs),
         ThreadPoolExecutor(max_workers=4, thread_name_prefix="assistant-tool") as pool,
     ):
         for n in range(1, MAX_CALLS + 1):
@@ -243,7 +241,7 @@ def answer(prompt, prompt_version, client, log, budget=None) -> AgentResult:
                 "tools": [TOOL],
                 "messages": messages,
             }
-            resp, cost = _call(client, req, log, budget, attrs)
+            resp, cost = _call(producer, client, req, log, budget, attrs)
             total += cost
             if resp.stop_reason == "end_turn":
                 text = "".join(b.text for b in resp.content if b.type == "text")
@@ -253,6 +251,6 @@ def answer(prompt, prompt_version, client, log, budget=None) -> AgentResult:
             if n == MAX_CALLS:
                 raise StepLimit(f"still asking for tools after {MAX_CALLS} calls")
             uses = [b for b in resp.content if b.type == "tool_use"]
-            futures = [genai.submit_in_context(pool, _run_tool, b) for b in uses]
+            futures = [genai.submit_in_context(pool, _run_tool, producer, b) for b in uses]
             messages.append({"role": "assistant", "content": resp.content})
             messages.append({"role": "user", "content": [f.result() for f in futures]})

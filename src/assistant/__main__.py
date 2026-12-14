@@ -7,8 +7,9 @@ import time
 from pathlib import Path
 
 import anthropic
-import genai
+from opentelemetry.exporter.otlp.proto.http.trace_exporter import OTLPSpanExporter
 
+import genai
 from assistant import agent
 
 
@@ -54,14 +55,16 @@ def main(argv=None, client=None) -> int:
             return 2
         client = make_client()
     prompts = wildchat_prompts(a.wildchat, a.n)
-    endpoint = os.environ.get("OTEL_EXPORTER_OTLP_ENDPOINT", "http://localhost:4318")
-    provider = genai.setup("assistant", endpoint)
+    # OTLPSpanExporter reads OTEL_EXPORTER_OTLP_ENDPOINT, default localhost:4318
+    producer = genai.setup("assistant", OTLPSpanExporter())
     budget = agent.Budget(a.budget_usd)
     answers, stopped = 0, "no"
     try:
         for i, prompt in enumerate(prompts, 1):
             try:
-                r = agent.answer(prompt, a.prompt_version, client, a.log, budget=budget)
+                r = agent.answer(
+                    prompt, a.prompt_version, client, a.log, budget=budget, producer=producer
+                )
             except agent.BudgetExceeded:
                 stopped = "budget"
                 break
@@ -71,7 +74,7 @@ def main(argv=None, client=None) -> int:
             answers += 1
             print(f"prompt {i}/{len(prompts)} calls={r.calls} cost_usd={r.cost_usd:.6f}")
     finally:
-        stats = genai.end_of_run(provider, time.time_ns())
+        stats = genai.end_of_run(producer, time.time_ns(), answers)
     print(f"answers={answers} stopped={stopped} spent_usd={budget.spent:.6f} send={stats}")
     return 0
 

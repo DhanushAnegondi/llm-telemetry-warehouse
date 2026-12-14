@@ -10,13 +10,13 @@ from datetime import datetime
 from decimal import Decimal
 
 import anthropic
-import genai
 import httpx2
 import pyarrow as pa
 import pyarrow.parquet as pq
 import pytest
 from anthropic.types import CacheCreation, Message, TextBlock, ToolUseBlock, Usage
 
+import genai
 from assistant import __main__ as cli
 from assistant import agent
 
@@ -107,7 +107,14 @@ def test_budget_stops_before_second_call(tmp_path, monkeypatch, spans):
     log = tmp_path / "u.jsonl"
     # call 1: 0 + 0.0005 <= 0.0006 ok; call 2: 0.00015 + 0.0005 = 0.00065 > 0.0006 stop
     with pytest.raises(agent.BudgetExceeded):
-        agent.answer("hi", "assistant-v1", client, log, budget=agent.Budget("0.0006"))
+        agent.answer(
+            "hi",
+            "assistant-v1",
+            client,
+            log,
+            budget=agent.Budget("0.0006"),
+            producer=spans.producer,
+        )
     assert len(client.calls) == 1
     assert len(lines(log)) == 1
 
@@ -116,7 +123,12 @@ def test_budget_allows_exact_fit(tmp_path, monkeypatch, spans):
     monkeypatch.setattr(agent, "reserve_usd", lambda chars, mt: Decimal("0.0005"))
     client = FakeClient(tool_msg(1), text_msg(n=2))
     res = agent.answer(
-        "hi", "assistant-v1", client, tmp_path / "u.jsonl", budget=agent.Budget("0.00066")
+        "hi",
+        "assistant-v1",
+        client,
+        tmp_path / "u.jsonl",
+        budget=agent.Budget("0.00066"),
+        producer=spans.producer,
     )
     assert len(client.calls) == 2
     assert res.cost_usd == Decimal("0.0003")
@@ -128,7 +140,7 @@ def test_budget_allows_exact_fit(tmp_path, monkeypatch, spans):
 def test_span_usage_mapping_d006(tmp_path, spans):
     # input 1200 + cache_read 900 + cache_write 0 = 2100 on the span
     client = FakeClient(text_msg(inp=1200, out=50, read=900, write=0))
-    agent.answer("hi", "assistant-v1", client, tmp_path / "u.jsonl")
+    agent.answer("hi", "assistant-v1", client, tmp_path / "u.jsonl", producer=spans.producer)
     chat = next(s for s in spans.get_finished_spans() if s.name == "chat claude-haiku-5-5")
     a = chat.attributes
     assert a["gen_ai.usage.input_tokens"] == 2100
@@ -145,14 +157,20 @@ def test_record_usage_gets_raw_api_numbers(tmp_path, monkeypatch, spans):
         genai, "record_usage", lambda span, *a, **k: (seen.append((a, k)), real(span, *a, **k))
     )
     client = FakeClient(text_msg(inp=1200, out=50, read=900, write=300))
-    agent.answer("hi", "assistant-v1", client, tmp_path / "u.jsonl")
+    agent.answer("hi", "assistant-v1", client, tmp_path / "u.jsonl", producer=spans.producer)
     # genai sums (D-006), so the agent must pass input_tokens without the cache tokens
     assert seen == [((1200, 50, 900, 300), {})]
 
 
 def test_usage_log_line_shape(tmp_path, spans):
     log = tmp_path / "deep" / "usage.jsonl"
-    agent.answer("hi", "assistant-v1", FakeClient(text_msg(inp=1200, out=50, read=900)), log)
+    agent.answer(
+        "hi",
+        "assistant-v1",
+        FakeClient(text_msg(inp=1200, out=50, read=900)),
+        log,
+        producer=spans.producer,
+    )
     (line,) = lines(log)
     assert set(line) == {
         "response_id", "model", "trace_id", "span_id", "started_at", "ended_at", "usage",
@@ -183,7 +201,7 @@ def test_log_written_before_record_usage(tmp_path, monkeypatch, spans):
         real(span, *a, **k)
 
     monkeypatch.setattr(genai, "record_usage", spy)
-    agent.answer("hi", "assistant-v1", FakeClient(text_msg()), log)
+    agent.answer("hi", "assistant-v1", FakeClient(text_msg()), log, producer=spans.producer)
     assert at_call == [1]
 
 
@@ -192,7 +210,9 @@ def test_log_written_before_record_usage(tmp_path, monkeypatch, spans):
 
 def test_request_shape_and_cached_system_prompt(tmp_path, spans):
     client = FakeClient(text_msg())
-    agent.answer("what is 2+2?", "assistant-v1", client, tmp_path / "u.jsonl")
+    agent.answer(
+        "what is 2+2?", "assistant-v1", client, tmp_path / "u.jsonl", producer=spans.producer
+    )
     (req,) = client.calls
     assert req["model"] == "claude-haiku-5-5"
     assert req["max_tokens"] == 1024
@@ -231,7 +251,9 @@ def test_tool_loop_tree_and_thread(tmp_path, monkeypatch, spans):
 
     monkeypatch.setattr(agent, "check_refund", spy)
     client = FakeClient(tool_msg(1), text_msg("done", n=2))
-    res = agent.answer("refund?", "assistant-v1", client, tmp_path / "u.jsonl")
+    res = agent.answer(
+        "refund?", "assistant-v1", client, tmp_path / "u.jsonl", producer=spans.producer
+    )
     assert res.text == "done"
     assert res.calls == 2
     assert ran_in and ran_in[0] != threading.current_thread().name
@@ -265,7 +287,7 @@ def test_tool_loop_tree_and_thread(tmp_path, monkeypatch, spans):
 def test_bad_tool_arguments_return_an_error_result(tmp_path, spans):
     bad = tool_msg(1, args={"days_since_delivery": -5, "item_state": "opened"})
     client = FakeClient(bad, text_msg(n=2))
-    agent.answer("refund?", "assistant-v1", client, tmp_path / "u.jsonl")
+    agent.answer("refund?", "assistant-v1", client, tmp_path / "u.jsonl", producer=spans.producer)
     (block,) = client.calls[1]["messages"][-1]["content"]
     assert block["is_error"] is True
 
@@ -273,14 +295,20 @@ def test_bad_tool_arguments_return_an_error_result(tmp_path, spans):
 @pytest.mark.parametrize("stop", ["max_tokens", "refusal"])
 def test_unfinished_answers_raise(tmp_path, spans, stop):
     with pytest.raises(agent.Stopped):
-        agent.answer("hi", "assistant-v1", FakeClient(text_msg(stop=stop)), tmp_path / "u.jsonl")
+        agent.answer(
+            "hi",
+            "assistant-v1",
+            FakeClient(text_msg(stop=stop)),
+            tmp_path / "u.jsonl",
+            producer=spans.producer,
+        )
 
 
 def test_step_limit(tmp_path, spans):
     client = FakeClient(*[tool_msg(i) for i in range(1, 6)])
     log = tmp_path / "u.jsonl"
     with pytest.raises(agent.StepLimit):
-        agent.answer("loop", "assistant-v1", client, log)
+        agent.answer("loop", "assistant-v1", client, log, producer=spans.producer)
     assert len(client.calls) == 4 and len(lines(log)) == 4
 
 
@@ -330,7 +358,7 @@ def test_main_stops_at_budget(tmp_path, monkeypatch, capsys, spans):
     # a later, smaller prompt would fit (reserve 0.00001): the run must still stop, not skip
     reserves = iter([Decimal("0.0005"), Decimal("0.0005"), Decimal("0.00001")])
     monkeypatch.setattr(agent, "reserve_usd", lambda chars, mt: next(reserves))
-    monkeypatch.setattr(genai, "setup", lambda *a, **k: object())
+    monkeypatch.setattr(genai, "setup", lambda *a, **k: spans.producer)
     monkeypatch.setattr(genai, "end_of_run", lambda *a, **k: "stats")
     log = tmp_path / "usage.jsonl"
     client = FakeClient(text_msg(n=1), text_msg(n=2), text_msg(n=3))
@@ -342,10 +370,10 @@ def test_main_stops_at_budget(tmp_path, monkeypatch, capsys, spans):
 
 
 @pytest.mark.parametrize("make, sdk_spans", [(cli.make_client, 0), (anthropic.Anthropic, 1)])
-def test_sdk_own_spans_are_off(spans, make, sdk_spans):
+def test_sdk_own_spans_are_off(global_spans, make, sdk_spans):
     """The control (default client) shows the duplicate leaf the CLI client must not emit."""
     body = text_msg().model_dump(mode="json")
     http = httpx2.Client(transport=httpx2.MockTransport(lambda r: httpx2.Response(200, json=body)))
     client = make(api_key="test-key", http_client=http)
     client.messages.create(model="claude-haiku-5-5", max_tokens=8, messages=[])
-    assert len(spans.get_finished_spans()) == sdk_spans
+    assert len(global_spans.get_finished_spans()) == sdk_spans

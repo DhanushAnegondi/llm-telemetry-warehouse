@@ -48,3 +48,27 @@ KILLED replay.py: 'turn.country or "unknown"' -> 'turn.country' [null_country]
 KILLED replay.py: 'chat.set_attributes(app)' -> 'pass' [span_tree]
 mutants 13 survived 0
 exit=0
+
+INTEGRATION (run_id 2026-12-14-M1.3-int, 2026-12-14T20:42:21Z): shared M1.2 types, real genai in assistant, D-018
+$ uv run pytest tests/unit -q
+107 passed in 4.57s
+$ uv run python docs/evidence/M1.3/mutate.py
+KILLED __init__.py: 'self._trace() + _ID_STEM.get().encode()' -> 'self._trace()' [span_tree]
+KILLED __init__.py: '_DerivedIds(id_source) if id_source else ' -> '' [rerun_gives_the_same_ids]
+KILLED __init__.py: 'contextvars.copy_context().run, fn' -> 'fn' [child_of_agent_span]
+KILLED __init__.py: 'if not propagate:' -> 'if False:' [drill_orphans]
+KILLED __init__.py: '"gen_ai.input.messages", _json(inputs)' -> '"gen_ai.input.messages", inputs' [json]
+KILLED __init__.py: 'current.end(end_time=start_ns)' -> 'current.end()' [span_tree]
+KILLED __init__.py: '(cache_read or 0) + (cache_write or 0)' -> '0' [cache_tokens_in_input]
+KILLED __init__.py: 'if result is not SpanExportResult.SUCCESS:' -> 'if False:' [failures_are_counted]
+KILLED __init__.py: '"Queue full, dropping"' -> '"Queue full: dropping"' [drops_are_counted]
+KILLED __init__.py: '"ltw.end_of_run", SpanKind.INTERNAL' -> '"ltw.eor", SpanKind.INTERNAL' [span_tree]
+KILLED replay.py: '// timedelta(microseconds=1) * 1000' -> '// timedelta(seconds=1) * 1000' [span_tree]
+KILLED replay.py: 'turn.country or "unknown"' -> 'turn.country' [null_country]
+KILLED replay.py: 'chat.set_attributes(app)' -> 'pass' [span_tree]
+KILLED replay.py: 'turn.language or "unknown"' -> 'turn.language' [null_country]
+KILLED __main__.py: 'return 1 if stats.spans_dropped or stats.export_failures else 0' -> 'return 0' [exits_1]
+KILLED __init__.py: '(cache_read or 0) + (cache_write or 0)' -> '0' [d006]
+KILLED agent.py: 'genai.submit_in_context(pool, _run_tool, producer, b)' -> 'pool.submit(_run_tool, producer, b)' [tool_loop_tree]
+mutants 17 survived 0
+exit=0

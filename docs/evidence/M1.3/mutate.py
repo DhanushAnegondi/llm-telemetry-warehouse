@@ -7,6 +7,8 @@ from pathlib import Path
 
 G, R = Path("src/genai/__init__.py"), Path("src/traffic/replay.py")
 TG, TR = "tests/unit/genai/test_genai.py", "tests/unit/traffic/test_replay.py"
+M, A = Path("src/traffic/__main__.py"), Path("src/assistant/agent.py")
+TA = "tests/unit/assistant/test_assistant_agent.py"
 MUTANTS = [
     (G, "self._trace() + _ID_STEM.get().encode()", "self._trace()", TR, "span_tree"),
     (G, "_DerivedIds(id_source) if id_source else ", "", TR, "rerun_gives_the_same_ids"),
@@ -21,6 +23,22 @@ MUTANTS = [
     (R, "// timedelta(microseconds=1) * 1000", "// timedelta(seconds=1) * 1000", TR, "span_tree"),
     (R, 'turn.country or "unknown"', "turn.country", TR, "null_country"),
     (R, "chat.set_attributes(app)", "pass", TR, "span_tree"),
+    (R, 'turn.language or "unknown"', "turn.language", TR, "null_country"),
+    (
+        M,
+        "return 1 if stats.spans_dropped or stats.export_failures else 0",
+        "return 0",
+        TR,
+        "exits_1",
+    ),
+    (G, "(cache_read or 0) + (cache_write or 0)", "0", TA, "d006"),
+    (
+        A,
+        "genai.submit_in_context(pool, _run_tool, producer, b)",
+        "pool.submit(_run_tool, producer, b)",
+        TA,
+        "tool_loop_tree",
+    ),
 ]
 
 
