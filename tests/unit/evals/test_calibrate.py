@@ -92,6 +92,42 @@ def test_after_a_budget_stop_no_worker_takes_a_new_item():
     assert sorted(ran) == [0, 1]
 
 
+def test_a_fingerprint_stop_is_raised_as_itself_when_an_earlier_call_sees_stop_set(monkeypatch):
+    import threading
+    import time
+    from concurrent.futures import ThreadPoolExecutor
+
+    from evals import calibrate
+    from evals.judge import FingerprintMismatch
+
+    raised = threading.Event()
+
+    class FirstCallStartsAfterTheMismatch(ThreadPoolExecutor):
+        first = True
+
+        def submit(self, fn, *a):
+            if not self.first:
+                return super().submit(fn, *a)
+            self.first = False
+
+            def late(*b):
+                raised.wait(5)
+                time.sleep(0.1)
+                return fn(*b)
+
+            return super().submit(late, *a)
+
+    def fn(i):
+        if i == 1:
+            raised.set()
+            raise FingerprintMismatch("judge swapped")
+        return i
+
+    monkeypatch.setattr(calibrate, "ThreadPoolExecutor", FirstCallStartsAfterTheMismatch)
+    with pytest.raises(FingerprintMismatch, match="judge swapped"):
+        calibrate.run_all(fn, [(0,), (1,)], 2)
+
+
 def test_pair_verdicts_are_logged_like_point_judgments(tmp_path):
     import json
 

@@ -110,13 +110,15 @@ def run_all(fn, args: list, workers: int) -> list:
     """Map fn over args on a pool. A budget or fingerprint stop cancels the rest and raises;
     any other failure of one call is kept as that call's result."""
     stop = threading.Event()  # set by the first budget or fingerprint stop, seen by every worker
+    first_stop: list[Exception] = []  # appended before stop is set, so a stopped worker finds it
 
     def guarded(*a):
         if stop.is_set():
             raise BudgetExceeded("stopped: another call hit a budget or fingerprint stop")
         try:
             return fn(*a)
-        except (BudgetExceeded, FingerprintMismatch):
+        except (BudgetExceeded, FingerprintMismatch) as e:
+            first_stop.append(e)
             stop.set()
             raise
 
@@ -128,7 +130,7 @@ def run_all(fn, args: list, workers: int) -> list:
                 out.append(f.result())
             except (BudgetExceeded, FingerprintMismatch):
                 pool.shutdown(cancel_futures=True)
-                raise
+                raise first_stop[0] from None
             except Exception as e:  # noqa: BLE001 - one bad call is reported, not fatal
                 out.append(e)
         return out
