@@ -1,4 +1,4 @@
-dashboard uid ltw-ai12 provisioned True panels 13
+dashboard uid ltw-ai12 provisioned True panels 13 sql_equals_file True
 Cost per feature (hourly)                            status=200 error=None
 Cost per tenant (hourly)                             status=200 error=None
 Cost per model (hourly)                              status=200 error=None
@@ -12,13 +12,3 @@ Output tokens p95 per prompt_version                 status=200 error=None
 Orphan span rate per source                          status=200 error=None
 Judge pass rate per rubric item (Wilson 95% band)    status=200 error=None
 Alerts                                               status=200 error=None
-logger=settings t=2026-12-14T20:51:23.481481343Z level=info msg="Config overridden from command line" arg="default.paths.provisioning=/etc/grafana/provisioning"
-logger=settings t=2026-12-14T20:51:23.481503893Z level=info msg="Config overridden from Environment variable" var="GF_PATHS_PROVISIONING=/etc/grafana/provisioning"
-logger=settings t=2026-12-14T20:51:23.481546733Z level=info msg="Path Provisioning" path=/etc/grafana/provisioning
-logger=backgroundsvcs.managerAdapter t=2026-12-14T20:51:23.999832084Z level=info msg=starting module=provisioning
-logger=provisioning.alerting t=2026-12-14T20:51:24.018622915Z level=info msg="starting to provision alerting"
-logger=provisioning.alerting t=2026-12-14T20:51:24.018666945Z level=info msg="finished to provision alerting"
-logger=provisioning.dashboard t=2026-12-14T20:51:24.020377494Z level=info msg="starting to provision dashboards"
-logger=provisioning.dashboard t=2026-12-14T20:51:24.021545534Z level=info msg="finished to provision dashboards"
---- level=error lines in docker logs ltw-grafana:
-0
