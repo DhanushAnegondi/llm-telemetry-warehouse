@@ -1,0 +1,49 @@
+
+==================================== ERRORS ====================================
+______________ ERROR collecting tests/unit/traffic/test_labels.py ______________
+ImportError while importing test module '/home/user/Downloads/Vertical/llm-telemetry-warehouse/.claude/worktrees/agent-afdb32c1c7e2ac0c9/tests/unit/traffic/test_labels.py'.
+Hint: make sure your test modules/packages have valid Python names.
+Traceback:
+/usr/lib/python3.12/importlib/__init__.py:90: in import_module
+    return _bootstrap._gcd_import(name[level:], package, level)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/unit/traffic/test_labels.py:1: in <module>
+    from scripts.build_labels import binary_labels, stratified_sample
+E   ModuleNotFoundError: No module named 'scripts.build_labels'
+______________ ERROR collecting tests/unit/traffic/test_prices.py ______________
+ImportError while importing test module '/home/user/Downloads/Vertical/llm-telemetry-warehouse/.claude/worktrees/agent-afdb32c1c7e2ac0c9/tests/unit/traffic/test_prices.py'.
+Hint: make sure your test modules/packages have valid Python names.
+Traceback:
+/usr/lib/python3.12/importlib/__init__.py:90: in import_module
+    return _bootstrap._gcd_import(name[level:], package, level)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/unit/traffic/test_prices.py:6: in <module>
+    from scripts.load_prices import load_rows, price_at
+E   ModuleNotFoundError: No module named 'scripts.load_prices'
+______________ ERROR collecting tests/unit/traffic/test_usage.py _______________
+ImportError while importing test module '/home/user/Downloads/Vertical/llm-telemetry-warehouse/.claude/worktrees/agent-afdb32c1c7e2ac0c9/tests/unit/traffic/test_usage.py'.
+Hint: make sure your test modules/packages have valid Python names.
+Traceback:
+/usr/lib/python3.12/importlib/__init__.py:90: in import_module
+    return _bootstrap._gcd_import(name[level:], package, level)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/unit/traffic/test_usage.py:1: in <module>
+    from traffic.usage import Usage, rebuild_usage
+E   ModuleNotFoundError: No module named 'traffic.usage'
+_____________ ERROR collecting tests/unit/traffic/test_wildchat.py _____________
+ImportError while importing test module '/home/user/Downloads/Vertical/llm-telemetry-warehouse/.claude/worktrees/agent-afdb32c1c7e2ac0c9/tests/unit/traffic/test_wildchat.py'.
+Hint: make sure your test modules/packages have valid Python names.
+Traceback:
+/usr/lib/python3.12/importlib/__init__.py:90: in import_module
+    return _bootstrap._gcd_import(name[level:], package, level)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/unit/traffic/test_wildchat.py:8: in <module>
+    from traffic.wildchat import Turn, turns
+E   ModuleNotFoundError: No module named 'traffic.wildchat'
+=========================== short test summary info ============================
+ERROR tests/unit/traffic/test_labels.py
+ERROR tests/unit/traffic/test_prices.py
+ERROR tests/unit/traffic/test_usage.py
+ERROR tests/unit/traffic/test_wildchat.py
+!!!!!!!!!!!!!!!!!!! Interrupted: 4 errors during collection !!!!!!!!!!!!!!!!!!!!
+4 errors in 0.10s

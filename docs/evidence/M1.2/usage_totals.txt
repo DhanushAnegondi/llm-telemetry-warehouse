@@ -1,0 +1,6 @@
+month 2024-02 calls 88837
+gpt-3.5-turbo-0125 calls 15161 input 14826086 output 4429492
+gpt-3.5-turbo-0613 calls 7536 input 5832768 output 3081751
+gpt-4-1106-preview calls 66140 input 216724131 output 32548475
+wall_s 20 peak_rss_mb 1045
+exit=0
