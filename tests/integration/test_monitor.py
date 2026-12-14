@@ -18,7 +18,7 @@ ADMIN_DSN = os.environ.get(
 APP_PASSWORD = os.environ.get("LTW_APP_PASSWORD") or "ltw_dev_app"
 MIGRATIONS = sorted((Path(__file__).parents[2] / "sql/migrations").glob("*.sql"))
 NOW = datetime(2026, 12, 14, 12, 0, tzinfo=UTC)
-BROKER = Broker(True, 1000, 0, 0)
+BROKER = Broker(True, 1000, 0)
 
 SEED = """
 insert into ops.landing_file (kind, source, stream, first_offset, last_offset, event_hour, path,
@@ -30,9 +30,19 @@ insert into mart.trace (trace_id, source, start_at, end_at, feature, tenant, pro
   output_tokens, cache_read_tokens, cache_write_tokens, max_call_output_tokens, cost_usd,
   unpriced_calls, drill_priced, usage_source, payload_kept, first_file_id, last_file_id, closed_at)
 select '\\x00000000000000000000000000000001', 'traffic', '2026-12-14 11:00Z', '2026-12-14 11:01Z',
-  'chat', 't', 'v1', 'openai', 'm', 100, 1, 0, 0, 5, 1, 10, 10, 0, 0, 10, 1, 0, false,
+  'chat', 't', 'v1', 'openai', 'm', 100, 1, 0, 0, 5, 1, 10, 10, 0, 0, 100, 1, 0, false,
   'provider', false, file_id, file_id, '2026-12-14 11:30Z'
 from ops.landing_file;
+insert into mart.trace (trace_id, source, start_at, end_at, feature, tenant, prompt_version,
+  provider, model, n_spans, n_calls, n_tools, n_errors, orphan_spans, depth, input_tokens,
+  output_tokens, cache_read_tokens, cache_write_tokens, max_call_output_tokens, cost_usd,
+  unpriced_calls, drill_priced, usage_source, payload_kept, first_file_id, last_file_id, closed_at)
+select decode(lpad(to_hex(n + 1), 32, '0'), 'hex'), 'traffic',
+  '2026-12-07 11:00Z'::timestamptz + n * interval '1 day',
+  '2026-12-07 11:01Z'::timestamptz + n * interval '1 day',
+  'chat', 't', 'v1', 'openai', 'm', 1, 1, 0, 0, 0, 1, 10, 10, 0, 0, n * 10, 1, 0, false,
+  'provider', false, 1, 1, '2026-12-01Z'
+from generate_series(1, 4) as n;
 insert into ops.stream_commit (consumer_id, stream, first_offset, last_offset, n_in, n_out, n_dlq,
   spans_decoded, spans_landed, spans_dup, spans_invalid, committed_at)
 values ('lander', 'otlp_spans', 0, 99, 100, 100, 0, 100, 100, 0, 0, '2026-12-14 11:50Z');
@@ -47,11 +57,12 @@ values ('2026-12-14 11:30Z', 'lander_pii_hits', '{"consumer": "lander"}', 2),
   ('2026-12-14 11:40Z', 'modeler_pass_s', '{}', 3);
 """
 FIRING = {
-    "orphan_rate:traffic:page",
-    "cost_vs_baseline:chat@2026-12-13:warn",
-    "output_tokens_p95:v1@2026-12-14:info",
+    "orphan_span_rate:traffic:page",
+    "cost_vs_baseline:chat:warn",
+    "output_tokens_p95:v1:warn",
     "stream_lag_s:otlp_spans:page",
     "lander_pii_hits:ops.metric:page",
+    "pii_leak_hits:lander:page",
     "trace_close_lag_p95_s:mart.trace:warn",
 }
 DATA_TABLES = ("mart.trace", "mart.cost_daily", "ops.stream_commit", "ops.landing_file")
@@ -97,6 +108,7 @@ def test_alerts_are_written_once_across_iterations(db):
     assert values["trace_close_lag_p95_s"] == 1800.0
     assert values["modeler_pass_s"] == 3.0
     assert round(values["cost_vs_baseline"], 6) == 40.0
+    assert round(values["output_tokens_p95"], 2) == 159.74
     later, second = one_iteration(app)
     assert second == []
     assert {f.result.check_id: f.result.value for f in later}["lander_pii_hits"] == 2.0
@@ -110,22 +122,59 @@ def test_a_cleared_alert_is_resolved_and_a_recurrence_alerts_again(db):
     one_iteration(app)
     admin.execute("update mart.trace set orphan_spans = 0")
     one_iteration(app)
-    closed = {k for k in keys(admin) if k.startswith("orphan_rate:traffic:page#closed-")}
+    closed = {k for k in keys(admin) if k.startswith("orphan_span_rate:traffic:page#closed-")}
     assert len(closed) == 1
     admin.execute("update mart.trace set orphan_spans = 5")
     _, again = one_iteration(app)
-    assert [a.dedup_key for a in again] == ["orphan_rate:traffic:page"]
-    count = admin.execute("select count(*) from ops.alert where check_id = 'orphan_rate'")
+    assert [a.dedup_key for a in again] == ["orphan_span_rate:traffic:page"]
+    count = admin.execute("select count(*) from ops.alert where check_id = 'orphan_span_rate'")
     assert count.fetchone()[0] == 2
 
 
-def row_counts(admin):
-    return [admin.execute(f"select count(*) from {t}").fetchone() for t in DATA_TABLES]  # noqa: S608
+def checksums(admin):
+    return [
+        admin.execute(
+            "select md5(coalesce(string_agg(t::text, '|' order by t::text), '')) "  # noqa: S608
+            f"from {table} t"
+        ).fetchone()
+        for table in DATA_TABLES
+    ]
 
 
 def test_the_monitor_changes_no_data_table(db):
     admin, app = db
-    before = row_counts(admin)
+    before = checksums(admin)
     one_iteration(app)
     one_iteration(app)
-    assert before == row_counts(admin) == [(1,), (8,), (1,), (1,)]
+    assert before == checksums(admin)
+
+
+def test_webhooks_go_out_only_after_the_alert_transaction_commits(db, monkeypatch):
+    admin, app = db
+    seen = []
+
+    def fake_notify(_url, a):
+        row = admin.execute("select count(*) from ops.alert where dedup_key = %s", (a.dedup_key,))
+        seen.append(row.fetchone()[0])
+        return True
+
+    monkeypatch.setattr("obskit.sink.notify", fake_notify)
+    apply(app, evaluate(collect(app, NOW, BROKER, BROKER, None), NOW), "http://hook.invalid")
+    assert seen == [1] * len(FIRING)
+
+
+def test_the_alert_of_a_past_day_is_resolved_when_the_next_day_is_ok(db):
+    admin, app = db
+    one_iteration(app)
+    admin.execute(
+        "insert into mart.cost_daily (day, source, feature, tenant, prompt_version, model, traces,"
+        " calls, input_tokens, output_tokens, cache_read_tokens, cache_write_tokens, cost_usd,"
+        " unpriced_calls, max_file_id, price_hash)"
+        " values ('2026-12-14', 'traffic', 'chat', 't', 'v1', 'm', 1, 1, 0, 0, 0, 0, 10, 0, 1, 'h')"
+    )
+    one_iteration(app)
+    closed = [k for k in keys(admin) if k.startswith("cost_vs_baseline:chat:warn#closed-")]
+    assert len(closed) == 1
+    settled = keys(admin)
+    one_iteration(app)
+    assert keys(admin) == settled

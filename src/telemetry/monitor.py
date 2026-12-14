@@ -6,8 +6,8 @@ import os
 import time
 import urllib.request
 from collections import defaultdict
-from collections.abc import Iterator, Sequence
-from dataclasses import dataclass
+from collections.abc import Collection, Iterator, Sequence
+from dataclasses import dataclass, replace
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from typing import Any, Literal
@@ -15,13 +15,14 @@ from typing import Any, Literal
 from obskit import (
     Alert,
     Result,
-    alert,
     band,
     lag,
+    leak_hits,
     orphan_rate,
     payload_oldest_days,
     record,
     resolve,
+    sink,
     vs_baseline,
 )
 from telemetry.rmq import BrokerUnavailable, Stream
@@ -51,6 +52,7 @@ COUNTERS: dict[str, tuple[Severity, str]] = {
     "span_conflicts": ("warn", "modeler"),
     "calls_without_usage": ("warn", "modeler"),
 }
+RETIRED_CHECKS = {"orphan_rate", "stream_silent"}
 SQL_DIR = Path(__file__).resolve().parents[2] / "sql" / "monitor"
 
 Series = Sequence[tuple[str, date, Any, bool]]
@@ -60,7 +62,6 @@ Series = Sequence[tuple[str, date, Any, bool]]
 class Broker:
     exists: bool
     tail: int
-    published: int
     unroutable: int
 
 
@@ -68,7 +69,7 @@ class Broker:
 class Inputs:
     orphans: Sequence[tuple[str, int, int]]
     cost: Series
-    output_p95: Series
+    output_p95: Sequence[tuple[str, date, float, float | None]]
     judge: Series
     committed_next: int
     last_commit_at: datetime | None
@@ -94,6 +95,10 @@ def _limit(check_id: str, subject: str, value: float, max_value: float) -> Resul
     return Result(check_id, subject, value, max_value, ok, message)
 
 
+def _dated(result: Result, day: date) -> Result:
+    return replace(result, message=f"{result.message} (day {day})")
+
+
 def _no_reading(check_id: str, subject: str) -> Result:
     return Result(
         check_id, subject, 0.0, 0.0, True, f"{check_id} {subject}: no baseline reading yet"
@@ -111,27 +116,41 @@ def _latest_and_prior(rows: Series) -> list[tuple[str, date, Any, list[Any]]]:
     return [(key, day, value, prior[key]) for key, (day, value) in sorted(latest.items())]
 
 
+def _span_rate(result: Result) -> Result:
+    message = result.message.replace("orphan_rate", "orphan_span_rate", 1)
+    return replace(result, check_id="orphan_span_rate", message=message)
+
+
 def _orphans(rows: Sequence[tuple[str, int, int]]) -> Iterator[Finding]:
     for source, orphans, spans in rows:
-        page = orphan_rate(source, orphans, spans, ORPHAN_PAGE_PCT)
+        page = _span_rate(orphan_rate(source, orphans, spans, ORPHAN_PAGE_PCT))
         if not page.ok:
             yield Finding(page, "page", "modeler")
         else:
-            yield Finding(orphan_rate(source, orphans, spans, ORPHAN_WARN_PCT), "warn", "modeler")
+            warn = _span_rate(orphan_rate(source, orphans, spans, ORPHAN_WARN_PCT))
+            yield Finding(warn, "warn", "modeler")
 
 
 def _against_prior(check_id: str, rows: Series, max_pct: float) -> Iterator[Finding]:
     for key, day, value, prior in _latest_and_prior(rows):
-        result = vs_baseline(check_id, f"{key}@{day}", value, prior, max_pct)
-        yield Finding(result, "warn", "modeler")
+        result = vs_baseline(check_id, key, value, prior, max_pct)
+        yield Finding(_dated(result, day), "warn", "modeler")
+
+
+def _output_p95(rows: Sequence[tuple[str, date, float, float | None]]) -> Iterator[Finding]:
+    for key, day, value, baseline in rows:
+        prior = [] if baseline is None else [baseline]
+        result = vs_baseline("output_tokens_p95", key, value, prior, OUTPUT_P95_MAX_INCREASE_PCT)
+        yield Finding(_dated(result, day), "warn", "modeler")
 
 
 def _judge(rows: Series) -> Iterator[Finding]:
     for key, day, (passes, total), history in _latest_and_prior(rows):
-        yield Finding(band(f"{key}@{day}", passes, total, history), "warn", "evals")
+        yield Finding(_dated(band(key, passes, total, history), day), "warn", "evals")
 
 
-def _rise(check_id: str, delta: float | None) -> Finding:
+def _unroutable(delta: float | None) -> Finding:
+    check_id = "unroutable"
     result = (
         _no_reading(check_id, STREAM) if delta is None else _limit(check_id, STREAM, delta, 0.0)
     )
@@ -151,17 +170,21 @@ def _stream(inputs: Inputs, now: datetime) -> Iterator[Finding]:
     age_s = None if inputs.last_commit_at is None else (now - inputs.last_commit_at).total_seconds()
     yield Finding(lag(STREAM, backlog, age_s, LAG_MAX_S), "page", "lander")
     if prev is None or not prev.exists:
-        yield _rise("unroutable", None)
-        yield _rise("stream_silent", None)
-        return
-    yield _rise("unroutable", max(0, now_b.unroutable - prev.unroutable))
-    sent = max(0, now_b.published - prev.published)
-    yield _rise("stream_silent", float(sent) if now_b.tail <= prev.tail else 0.0)
+        yield _unroutable(None)
+    else:
+        yield _unroutable(max(0, now_b.unroutable - prev.unroutable))
 
 
 def _counters(counters: dict[str, float]) -> Iterator[Finding]:
     for name, (severity, owner) in COUNTERS.items():
         yield Finding(_limit(name, "ops.metric", counters.get(name, 0.0), 0.0), severity, owner)
+
+
+def _modeler_pass(p95_s: float | None) -> Result:
+    if p95_s is None:
+        message = "modeler_pass_s ops.metric: no pass in window"
+        return Result("modeler_pass_s", "ops.metric", 0.0, MODELER_PASS_MAX_S, False, message)
+    return _limit("modeler_pass_s", "ops.metric", p95_s, MODELER_PASS_MAX_S)
 
 
 def evaluate(inputs: Inputs, now: datetime) -> list[Finding]:
@@ -173,10 +196,13 @@ def evaluate(inputs: Inputs, now: datetime) -> list[Finding]:
     return [
         *_orphans(inputs.orphans),
         *_against_prior("cost_vs_baseline", inputs.cost, COST_MAX_INCREASE_PCT),
-        *_against_prior("output_tokens_p95", inputs.output_p95, OUTPUT_P95_MAX_INCREASE_PCT),
+        *_output_p95(inputs.output_p95),
         *_judge(inputs.judge),
         *_stream(inputs, now),
         *_counters(inputs.counters),
+        Finding(
+            leak_hits("lander", int(inputs.counters.get("lander_pii_hits", 0))), "page", "collector"
+        ),
         Finding(
             _limit(
                 "trace_close_lag_p95_s",
@@ -187,13 +213,7 @@ def evaluate(inputs: Inputs, now: datetime) -> list[Finding]:
             "warn",
             "modeler",
         ),
-        Finding(
-            _limit(
-                "modeler_pass_s", "ops.metric", inputs.modeler_pass_p95_s or 0.0, MODELER_PASS_MAX_S
-            ),
-            "warn",
-            "modeler",
-        ),
+        Finding(_modeler_pass(inputs.modeler_pass_p95_s), "warn", "modeler"),
         Finding(payload_oldest_days("payloads", oldest_days, PAYLOAD_MAX_DAYS), "warn", "lander"),
     ]
 
@@ -202,7 +222,9 @@ def _key(r: Result, severity: Severity) -> str:
     return f"{r.check_id}:{r.subject}:{severity}"
 
 
-def plan(findings: Sequence[Finding]) -> tuple[list[Alert], list[str]]:
+def plan(
+    findings: Sequence[Finding], open_keys: Collection[str] = ()
+) -> tuple[list[Alert], list[str]]:
     alerts: list[Alert] = []
     resolved: list[str] = []
     for f in findings:
@@ -215,16 +237,23 @@ def plan(findings: Sequence[Finding]) -> tuple[list[Alert], list[str]]:
         if firing:
             alerts.append(Alert(r.check_id, r.subject, firing, f.owner, r.message, _key(r, firing)))
         resolved += [_key(r, s) for s in SEVERITIES if s != firing]
-    return alerts, resolved
+    current = {_key(f.result, s) for f in findings for s in SEVERITIES}
+    return alerts, resolved + sorted(set(open_keys) - current)
 
 
 def apply(conn, findings: Sequence[Finding], webhook_url: str | None) -> list[Alert]:
-    alerts, resolved = plan(findings)
+    check_ids = {f.result.check_id for f in findings} | RETIRED_CHECKS
     with conn.transaction():
+        rows = conn.execute(_sql("open_alerts"), {"check_ids": sorted(check_ids)})
+        alerts, resolved = plan(findings, {key for (key,) in rows})
         record(conn, [f.result for f in findings])
         for key in resolved:
             resolve(conn, key)
-        return [a for a in alerts if alert(conn, a, webhook_url)]
+        inserted = [a for a in alerts if sink.alert(conn, a)]
+    if webhook_url:
+        for a in inserted:
+            sink.notify(webhook_url, a)
+    return inserted
 
 
 def _sql(name: str) -> str:
@@ -291,7 +320,7 @@ def read_broker(amqp_url: str, api_url: str, user: str, password: str) -> Broker
         log.warning("broker not readable: %s", type(exc).__name__)
         return None
     unroutable = stats.get("drop_unroutable", 0) + stats.get("return_unroutable", 0)
-    return Broker(exists, tail, stats.get("publish", 0), unroutable)
+    return Broker(exists, tail, unroutable)
 
 
 def main(argv: list[str]) -> int:
