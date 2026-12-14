@@ -1,0 +1,41 @@
+import hashlib
+import json
+import re
+
+import pytest
+from evalitems import item
+
+from evals.freeze import freeze
+
+PATS = [re.compile(r"[\w.+-]+@[\w-]+\.[\w.]+")]
+META = {
+    "sampler": {"seed": "t:1"},
+    "source_window": ["2024-02-01T00:00:00Z", "2024-03-01T00:00:00Z"],
+}
+
+
+def sha(path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def test_freeze_twice_gives_the_same_version_and_sha(tmp_path):
+    items = [item(1, "hello there"), item(2, "how do magnets work")]
+    a = freeze(items, "t", tmp_path, META, PATS)
+    b = freeze(list(reversed(items)), "t", tmp_path, META, PATS)
+    assert (a.version, a.sha256) == (1, b.sha256) and b.version == 1
+    assert sha(tmp_path / "datasets/t/v1/items.parquet") == a.sha256
+
+
+def test_a_changed_item_makes_a_new_version_and_leaves_the_old_one(tmp_path):
+    a = freeze([item(1, "hello there"), item(2, "how do magnets work")], "t", tmp_path, META, PATS)
+    b = freeze([item(1, "hello there"), item(2, "how do magnets fail")], "t", tmp_path, META, PATS)
+    assert b.version == 2 and b.sha256 != a.sha256
+    assert sha(tmp_path / "datasets/t/v1/items.parquet") == a.sha256
+    manifest = json.loads((tmp_path / "datasets/t/v2/manifest.json").read_text())
+    assert (manifest["version"], manifest["sha256"], manifest["parent_version"]) == (2, b.sha256, 1)
+
+
+def test_an_item_with_a_pii_hit_is_refused(tmp_path):
+    with pytest.raises(ValueError, match="leak"):
+        freeze([item(1, "mail me at jo@example.com")], "t", tmp_path, META, PATS)
+    assert not (tmp_path / "datasets/t/v1").exists()
