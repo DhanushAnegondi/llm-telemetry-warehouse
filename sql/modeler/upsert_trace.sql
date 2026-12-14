@@ -46,4 +46,4 @@ where (
   excluded.cost_usd, excluded.unpriced_calls, excluded.drill_priced, excluded.usage_source,
   excluded.payload_kept, excluded.first_file_id, excluded.last_file_id
 )
-returning t.revision
+returning t.trace_id, t.revision

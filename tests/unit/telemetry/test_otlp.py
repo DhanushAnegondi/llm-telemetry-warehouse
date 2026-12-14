@@ -16,6 +16,8 @@ from tests.unit.telemetry.spans import (
     TRACE_A,
     TRACE_B,
     S,
+    request,
+    span,
 )
 
 from telemetry import otlp, pii
@@ -153,3 +155,14 @@ def test_keep_payload_rules_on_the_sample_trace_with_bucket_30(change, kept):
         redacted=False,
     )
     assert otlp.keep_payload(replace(chat, **change)) is kept
+
+
+def test_parent_span_id_of_the_wrong_length_is_undecodable():
+    body = request(("traffic", [span(TRACE_A, CHAT_A, "chat", H05, H05, parent=b"\x01" * 4)]))
+    with pytest.raises(DecodeError):
+        otlp.decode(body, 12, PATS)
+
+
+def test_all_zero_parent_span_id_is_a_root():
+    body = request(("traffic", [span(TRACE_A, ROOT_A, "chat_turn", H05, H05, parent=bytes(8))]))
+    assert [s.parent_span_id for s in otlp.decode(body, 12, PATS).spans] == [None]
