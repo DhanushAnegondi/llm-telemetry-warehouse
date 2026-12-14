@@ -1,0 +1,35 @@
+M3.1 step 6 at the stop point (partial month), run_id 2026-12-14-M3.1
+$ PG_DSN=<app dsn> LTW_LAKE=data/lake LTW_PAYLOADS=data/payloads LTW_DATA=data make dq
+DQ_CHECKS_DIR=dq/checks uv run python -m dqkit
+pass error assistant_usage 0
+pass warn bad_usage 0
+fail warn daily_stale 12
+pass error drill_priced 0
+skip error eval_version_immutable 0 LTW_EVALS is not set
+pass error event_time_range 0
+pass error hourly_equals_traces 0
+fail error hourly_vs_daily 785
+skip error invoice_month 0 no mart.cost_daily rows for source traffic in 2024-02
+pass error judge_fingerprint 0
+pass warn landing_orphans 0
+pass warn mixed_model_traces 0
+pass warn orphan_rate 0
+pass error payload_leak 0
+pass error price_scd2 0
+pass error trace_multi_source 0
+pass warn trace_too_long 0
+pass error trace_vs_gold 0
+pass error unpriced_calls 0
+make: *** [Makefile:51: dq] Error 1
+exit=2
+hourly_vs_daily 785: traffic days due without a daily run (blocked), see per-source query below
+invoice_month skip: data/invoice/openai-2024-02.csv present (M3.2 oracle), no traffic daily rows yet
+eval_version_immutable skip: LTW_EVALS not set (no dataset version exists yet, eval.dataset_version 0)
+$ per source: hourly groups, groups with no daily row, groups that differ
+ assistant | groups 1 | no_daily 0 | differ 0
+ traffic   | groups 885 | no_daily 885 | differ 885
+$ docker compose --profile pipeline run --rm --no-deps monitor python -m telemetry monitor --once
+{"event": "alert", "check_id": "unroutable", "subject": "otlp_spans", "severity": "info", "owner": "
+monitor checks=15 alerts_new=1
+exit=0
+failing monitor checks after the pass: stream_lag_s 1026.12 (page), pii_leak_hits 408 (page)

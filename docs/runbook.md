@@ -58,6 +58,21 @@ Run from the repository root. `docker exec ltw-postgres sh -c 'psql -U "$POSTGRE
 Recovery: the evidence copy restores `ops` and `mart` (`psql -f` on the dump after step 7) and the
 lake (`tar -xzf`); the stream cannot be restored, so a failed rerun is fixed by replaying again.
 
+Month replay: `OTEL_EXPORTER_OTLP_ENDPOINT=http://127.0.0.1:4318 uv run python -m traffic --month
+2024-02 --root data/raw --run <run>`. `--root` is the folder that holds `wildchat/`, as in `make
+replay`; with `--root data/raw/wildchat` the replay finds no turns and exits 1 before it sends.
+
+**Lander stopped on a message.** Signs: `stream_lag_s` page that keeps rising, `ltw-lander` exited
+or restarting, the same traceback from `otlp.decode` at the same offset in `docker logs
+ltw-lander`, `ops.stream_commit` stuck at one `last_offset`. Contain: stop the producers; the
+stream keeps the backlog for 7 days (`x-max-age`), so nothing is lost while the lander is down.
+Leave the lander stopped. A `DecodeError` prints `lander: page: undecodable message at offset N`;
+any other exception (M3.1: `UnicodeEncodeError` on a lone surrogate at offset 589) is a lander
+defect: record the offset and the traceback, send it to the lander owner, deploy the fix with
+`make run` and the lander resumes at its next offset. Do not use `--skip-offset N` for a message
+that holds real spans: it drops every span of that message and the month no longer reconciles.
+After the fix, rerun the replay if it printed `export_failures` above 0 (D-018).
+
 ## Drills
 
 One module per row of the failure table (design section 12): `scripts/drills/<name>.py`. Run one

@@ -1,0 +1,8 @@
+M3.1 step 5 (assistant day only; traffic days blocked: lander stopped at offset 589), run_id 2026-12-14-M3.1
+$ PG_DSN=postgresql://ltw_app:<app password>@127.0.0.1:55432/ltw make daily DAY=2026-12-14 SOURCE=assistant
+spark 4.3.0 tz UTC ansi true files 16
+gold run-763-1a1c0b1bc57d rows=150 traces=150 seconds=19.0
+load-daily day=2026-12-14 source=assistant upserted=1 deleted=0
+wall_s=28.81
+exit=0
+traffic days: not run (no end_of_run marker landed for source traffic; 12 days due per daily_stale)

@@ -1,5 +1,5 @@
 M3.1 step 1 reset, run_id 2026-12-14-M3.1
-### BEFORE
+== BEFORE
 == state 2026-12-14T21:54:03Z head 87d3de7
 == stream
 name	messages	type
@@ -53,7 +53,7 @@ $ select 'ref.price' t, count(*) from ref.price union all select 'eval.dataset_v
 
 == files
 66
-### evidence copy (outside repo: scratchpad/m31-before)
+== evidence copy (outside repo: scratchpad/m31-before)
 pg_dump exit=0 bytes=1004412
 tar exit=0
 payload files: 29
@@ -90,7 +90,7 @@ $ docker compose --profile pipeline up -d monitor
  Container ltw-monitor Starting 
  Container ltw-monitor Started 
 exit=0
-### AFTER
+== AFTER
 == state 2026-12-14T21:54:25Z head 87d3de7
 == stream
 name	messages	type
