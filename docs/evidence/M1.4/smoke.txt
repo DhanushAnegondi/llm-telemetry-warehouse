@@ -1,0 +1,30 @@
+# Smoke: 3 real WildChat English prompts, claude-haiku-5-5, 2026-12-14 (one run, live API)
+# Command: python smoke driver -> assistant.__main__.main(["--n","3","--budget-usd","0.05", ...])
+# Driver used the test shim for genai (src/genai is M1.3, not on this branch); spans stayed in memory.
+# Key read from .env inside the driver process; it is not printed or written.
+
+## CLI output
+prompt 1/3 calls=1 cost_usd=0.000539
+prompt 2/3 calls=1 cost_usd=0.000232
+prompt 3/3 calls=1 cost_usd=0.000456
+answers=3 stopped=no spent_usd=0.001227
+
+## usage.jsonl (3 lines, as written before any span call)
+{"response_id": "msg_011Ci2FzBMboqZM6HzS6UNa1", "model": "claude-haiku-5-5", "trace_id": "e7bd2ba4ec5de974673bfab5565ead97", "span_id": "21401faf1c0b5895", "started_at": "2026-12-14T20:35:54.856854+00:00", "ended_at": "2026-12-14T20:35:58.367197+00:00", "usage": {"cache_creation": {"ephemeral_1h_input_tokens": 0, "ephemeral_5m_input_tokens": 1980}, "cache_creation_input_tokens": 1980, "cache_read_input_tokens": 0, "inference_geo": "global", "input_tokens": 128, "output_tokens": 557, "output_tokens_details": {"thinking_tokens": 312}, "server_tool_use": null, "service_tier": "standard", "speed": "standard"}}
+{"response_id": "msg_011Ci2FzRj3bs9twy4kRiJzK", "model": "claude-haiku-5-5", "trace_id": "5196b37915d021669ae97235aa16c1a3", "span_id": "3f6919cb8eb4b7b4", "started_at": "2026-12-14T20:35:58.369017+00:00", "ended_at": "2026-12-14T20:36:00.966460+00:00", "usage": {"cache_creation": {"ephemeral_1h_input_tokens": 0, "ephemeral_5m_input_tokens": 0}, "cache_creation_input_tokens": 0, "cache_read_input_tokens": 1980, "inference_geo": "global", "input_tokens": 96, "output_tokens": 405, "output_tokens_details": {"thinking_tokens": 190}, "server_tool_use": null, "service_tier": "standard", "speed": "standard"}}
+{"response_id": "msg_011Ci2Fzcr2X2ZMU9JexTWBJ", "model": "claude-haiku-5-5", "trace_id": "0d2077cd0a278cafb47df5b0aefff3a3", "span_id": "17788bac9df2cbf7", "started_at": "2026-12-14T20:36:00.967332+00:00", "ended_at": "2026-12-14T20:36:06.154165+00:00", "usage": {"cache_creation": {"ephemeral_1h_input_tokens": 0, "ephemeral_5m_input_tokens": 0}, "cache_creation_input_tokens": 0, "cache_read_input_tokens": 1980, "inference_geo": "global", "input_tokens": 237, "output_tokens": 825, "output_tokens_details": {"thinking_tokens": 351}, "server_tool_use": null, "service_tier": "standard", "speed": "standard"}}
+
+## Reading
+call 1: cache_creation_input_tokens=1980 (5m=1980, 1h=0), cache_read=0   -> cache write
+call 2: cache_creation_input_tokens=0, cache_read_input_tokens=1980     -> cache read
+call 3: cache_creation_input_tokens=0, cache_read_input_tokens=1980     -> cache read
+prefix 1980 tokens (tools + system) is above the 512-token Haiku 5.5 minimum (cl-2).
+Span input_tokens per D-006 = input + read + write: 128+0+1980=2108, 96+1980+0=2076, 237+1980+0=2217 (all matched the spans).
+Hand cost call 1: 128*0.10 + 1980*0.125 + 557*0.50 = 12.8 + 247.5 + 278.5 = 538.8 micro-USD = 0.000539.
+Total spent (priced from the log with the cl-4 prices): $0.001227.
+
+## Finding during the smoke
+This run still used the default client. The SDK emitted its own span "anthropic.messages.create" with
+usage next to our chat span: two priced leaves per call. Fixed after the run: make_client() sets
+open_telemetry=False; test_sdk_own_spans_are_off shows 1 SDK span for a default client and 0 for ours.
+The usage log is unaffected. The fixed client was not re-run live (spec: one smoke).
