@@ -2,6 +2,7 @@ import json
 import logging
 from concurrent.futures import ThreadPoolExecutor
 
+import pytest
 from opentelemetry.sdk.trace.export import SpanExportResult
 from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
 from opentelemetry.trace import SpanKind
@@ -91,7 +92,10 @@ def test_provider_usage_counts_cache_tokens_in_input():
 
 
 class FailingExporter(InMemorySpanExporter):
+    """Records every span it was asked to export, and fails the export."""
+
     def export(self, spans):
+        super().export(spans)
         return SpanExportResult.FAILURE
 
 
@@ -102,7 +106,7 @@ def test_export_failures_are_counted_per_span():
         pass
     stats = genai.end_of_run(producer, AT_NS, 1)
 
-    assert stats == genai.SendStats(sent=1, spans_dropped=0, export_failures=2)
+    assert stats == genai.SendStats(sent=1, spans_dropped=0, export_failures=1)
 
 
 def test_sdk_queue_drops_are_counted():
@@ -115,3 +119,48 @@ def test_sdk_queue_drops_are_counted():
     stats = genai.end_of_run(producer, AT_NS, 0)
 
     assert stats.spans_dropped == 1
+
+
+def test_end_of_run_shuts_the_provider_down():
+    producer, exporter = live()
+    stopped = []
+    exporter.shutdown = lambda: stopped.append(True)
+
+    genai.end_of_run(producer, AT_NS, 0)
+
+    assert stopped == [True]
+    assert producer.drops not in logging.getLogger("opentelemetry.sdk").handlers
+
+
+def test_failed_run_does_not_emit_the_end_of_run_marker():
+    producer = genai.setup("assistant", exporter := FailingExporter())
+
+    with genai.chat_span(producer, "claude-haiku-5-5", "anthropic"):
+        pass
+    genai.end_of_run(producer, AT_NS, 1)
+
+    assert [s.name for s in exporter.get_finished_spans()] == ["chat claude-haiku-5-5"]
+
+
+def test_run_with_drops_does_not_emit_the_end_of_run_marker():
+    producer, exporter = live()
+    logging.getLogger("opentelemetry.sdk._shared_internal").warning("Queue full, dropping span.")
+
+    genai.end_of_run(producer, AT_NS, 0)
+
+    assert exporter.get_finished_spans() == ()
+
+
+def test_traffic_cli_shuts_down_when_replay_finds_no_turns(monkeypatch):
+    import traffic.__main__ as cli
+
+    exporter = InMemorySpanExporter()
+    stopped = []
+    exporter.shutdown = lambda: stopped.append(True)
+    monkeypatch.setattr(cli, "OTLPSpanExporter", lambda: exporter)
+    monkeypatch.setattr(cli, "turns", lambda month, root: iter([]))
+
+    with pytest.raises(ValueError):
+        cli.main(["--month", "2024-02", "--root", "x", "--run", "r"])
+
+    assert stopped == [True]
