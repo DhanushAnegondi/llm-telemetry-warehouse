@@ -25,7 +25,9 @@ HINTS = {
 
 
 class StatusError(Exception):
-    pass
+    def __init__(self, message, code=None):
+        super().__init__(message)
+        self.code = code
 
 
 def load_token(env, env_file):
@@ -60,7 +62,9 @@ def post(req, send=urllib.request.urlopen):
     try:
         send(req, timeout=15)
     except urllib.error.HTTPError as e:
-        raise StatusError(f"GitHub returned {e.code}: {HINTS.get(e.code, 'unexpected')}") from None
+        raise StatusError(
+            f"GitHub returned {e.code}: {HINTS.get(e.code, 'unexpected')}", e.code
+        ) from None
     except OSError as e:
         raise StatusError(f"GitHub unreachable: {type(e).__name__}") from None
 
@@ -117,7 +121,7 @@ def main(argv=None):
             post(req)
             break
         except StatusError as e:
-            if "422" not in str(e) or attempt == args.retry_422:
+            if e.code != 422 or attempt == args.retry_422:
                 sys.exit(f"post_status: {e}")
             time.sleep(4)
     print(f"post_status: {CONTEXT} {state} posted for {sha[:7]}")

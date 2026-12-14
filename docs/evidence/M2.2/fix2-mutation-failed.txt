@@ -1,0 +1,6 @@
+_____________________ test_zero_tests_passed_is_a_failure ______________________
+tmp_path = PosixPath('/tmp/pytest-of-user/pytest-426/test_zero_tests_passed_is_a_fa0')
+    def test_zero_tests_passed_is_a_failure(monkeypatch, tmp_path):
+FAILED tests/unit/test_ci.py::test_failing_unit_step_is_failure_and_stops - a...
+FAILED tests/unit/test_ci.py::test_zero_tests_passed_is_a_failure - assert 0 ...
+2 failed, 4 passed in 0.06s

@@ -1,6 +1,15 @@
-## integration skip when stack is down (ports faked to :1)
+## CURRENT behaviour (after fix1): stack down is partial. Ports faked to :1 and :2. Supersedes the pre-fix1 version of this file.
+-- CI_ALLOW_PARTIAL=''
 == format: uv run ruff format --check .
-103 files already formatted
 CI SKIP integration: dev stack not up: postgres 127.0.0.1:1, rabbitmq 127.0.0.1:2 unreachable
-CI SUCCESS (ci-result.json)
+CI PARTIAL (ci-result.json)
+CI PARTIAL: integration did not run; set CI_ALLOW_PARTIAL=1 to accept
+exit=1
+state = partial
+-- CI_ALLOW_PARTIAL='1'
+== format: uv run ruff format --check .
+CI SKIP integration: dev stack not up: postgres 127.0.0.1:1, rabbitmq 127.0.0.1:2 unreachable
+CI PARTIAL (ci-result.json)
+CI PARTIAL: integration did not run; allowed by CI_ALLOW_PARTIAL=1
 exit=0
+state = partial
