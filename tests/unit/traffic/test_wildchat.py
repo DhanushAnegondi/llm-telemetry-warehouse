@@ -66,6 +66,7 @@ def root(tmp_path: Path) -> Path:
         conversation(300, [at(1, 23, 59, month=1), at(1, 0, 1)]),
         conversation(400, [at(1, 0, 0, month=3)]),
         conversation(500, [at(20, 0, 0, month=1)]),
+        conversation(600, [at(29, 23, 0), at(1, 0, 0, month=3)]),
     ]
     shard = tmp_path / "wildchat"
     shard.mkdir()
@@ -81,6 +82,7 @@ def test_turns_are_the_february_event_time_calls_in_order(root: Path):
         (5, at(10, 10, 0)),
         (100, at(10, 10, 0)),
         (101, at(10, 10, 5)),
+        (600, at(29, 23, 0)),
     ]
 
 
@@ -111,3 +113,9 @@ def test_turn_is_frozen(root: Path):
     first: Turn = next(iter(turns("2024-02", root)))
     with pytest.raises(AttributeError):
         first.reply = "x"  # type: ignore[misc]
+
+
+def test_conversation_ending_in_march_yields_only_its_february_turn(root: Path):
+    ids = [t.turn_identifier for t in turns("2024-02", root)]
+    assert 600 in ids
+    assert 601 not in ids
