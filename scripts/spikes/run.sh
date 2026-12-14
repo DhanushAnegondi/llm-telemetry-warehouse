@@ -1,7 +1,8 @@
 set -uo pipefail
 id=$1
 shift
-out=docs/evidence/M1.1/$id.txt
+out=${EVIDENCE_FILE:-docs/evidence/M1.1/$id.txt}
+[ -n "${APPEND:-}" ] || : > "$out"
 {
   echo "spike: $id"
   echo "command: $*"
@@ -10,6 +11,6 @@ out=docs/evidence/M1.1/$id.txt
   rc=$?
   echo "end: $(date -u +%FT%TZ)"
   echo "exit: $rc"
-} > "$out" 2>&1
-cat "$out"
+} >> "$out" 2>&1
+tail -n 18 "$out"
 exit $rc

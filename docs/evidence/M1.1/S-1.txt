@@ -20,3 +20,17 @@ PASS clean string kept
 PASS int kept
 end: 2026-12-14T20:18:31Z
 exit: 1
+spike: S-1b
+command: uv run python scripts/spikes/s1b_json_content.py
+start: 2026-12-14T20:22:06Z
+http status 200
+spans found on otlp_spans 1
+gen_ai.input.messages = [{"role": "user", "parts": [{"type": "text", "content": "mail **** call ****"}]}]
+gen_ai.output.messages = [{"role": "assistant", "parts": [{"type": "text", "content": "noted ****"}]}]
+PASS email absent
+PASS phone absent
+PASS input still valid json
+PASS output still valid json
+PASS int kept
+end: 2026-12-14T20:22:10Z
+exit: 0
