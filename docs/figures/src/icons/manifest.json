@@ -1,0 +1,88 @@
+{
+  "otel": {
+    "source": "cncf",
+    "url": "https://raw.githubusercontent.com/cncf/artwork/bffd512a8b625f15cf5f8e0427469380b5768e90/projects/opentelemetry/icon/color/opentelemetry-icon-color.svg",
+    "file": "otel.svg",
+    "bytes": 1113,
+    "dark_file": "otel_dark.svg",
+    "dark_url": "https://raw.githubusercontent.com/cncf/artwork/bffd512a8b625f15cf5f8e0427469380b5768e90/projects/opentelemetry/icon/white/opentelemetry-icon-white.svg"
+  },
+  "rabbitmq": {
+    "source": "devicon",
+    "url": "https://raw.githubusercontent.com/devicons/devicon/master/icons/rabbitmq/rabbitmq-original.svg",
+    "file": "rabbitmq.svg",
+    "bytes": 634
+  },
+  "postgresql": {
+    "source": "svgl",
+    "url": "https://svgl.app/library/postgresql.svg",
+    "file": "postgresql.svg",
+    "bytes": 3944
+  },
+  "spark": {
+    "source": "gilbarbara",
+    "url": "https://cdn.jsdelivr.net/gh/gilbarbara/logos/logos/apache-spark.svg",
+    "file": "spark.svg",
+    "bytes": 13080
+  },
+  "grafana": {
+    "source": "svgl",
+    "url": "https://svgl.app/library/grafana.svg",
+    "file": "grafana.svg",
+    "bytes": 5850
+  },
+  "python": {
+    "source": "svgl",
+    "url": "https://svgl.app/library/python.svg",
+    "file": "python.svg",
+    "bytes": 1126
+  },
+  "claude": {
+    "source": "devicon",
+    "url": "https://raw.githubusercontent.com/devicons/devicon/master/icons/claude/claude-original.svg",
+    "file": "claude.svg",
+    "bytes": 1835
+  },
+  "docker": {
+    "source": "svgl",
+    "url": "https://svgl.app/library/docker.svg",
+    "file": "docker.svg",
+    "bytes": 1488
+  },
+  "lake": {
+    "source": "lucide",
+    "url": "https://cdn.jsdelivr.net/npm/lucide-static/icons/database.svg",
+    "file": "lake.svg",
+    "bytes": 403
+  },
+  "chat": {
+    "source": "lucide",
+    "url": "https://cdn.jsdelivr.net/npm/lucide-static/icons/messages-square.svg",
+    "file": "chat.svg",
+    "bytes": 540
+  },
+  "lock": {
+    "source": "lucide",
+    "url": "https://cdn.jsdelivr.net/npm/lucide-static/icons/lock.svg",
+    "file": "lock.svg",
+    "bytes": 381
+  },
+  "shield": {
+    "source": "lucide",
+    "url": "https://cdn.jsdelivr.net/npm/lucide-static/icons/shield-check.svg",
+    "file": "shield.svg",
+    "bytes": 495
+  },
+  "gauge": {
+    "source": "lucide",
+    "url": "https://cdn.jsdelivr.net/npm/lucide-static/icons/activity.svg",
+    "file": "gauge.svg",
+    "bytes": 422
+  },
+  "scale": {
+    "source": "lucide",
+    "url": "https://cdn.jsdelivr.net/npm/lucide-static/icons/scale.svg",
+    "file": "scale.svg",
+    "bytes": 468
+  }
+}
