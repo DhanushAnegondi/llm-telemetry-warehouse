@@ -422,8 +422,20 @@ def test_main_stops_at_budget(tmp_path, monkeypatch, capsys, spans):
     argv = ["--n", "3", "--budget-usd", "0.0006", "--wildchat", str(tmp_path), "--log", str(log)]
     assert cli.main(argv, client=client) == 0
     out = capsys.readouterr().out
-    assert "answers=1" in out and "stopped=budget" in out
+    assert "answers=1" in out and "budget_stop=yes" in out
     assert len(lines(log)) == 1
+
+
+def test_main_counts_traces_answers_stopped_and_calls_apart(tmp_path, monkeypatch, capsys, spans):
+    write_wildchat(tmp_path, ROWS)
+    monkeypatch.setattr(genai, "setup", lambda *a, **k: spans.producer)
+    log = tmp_path / "usage.jsonl"
+    client = FakeClient(text_msg(n=1), tool_msg(2), text_msg(n=3), text_msg(stop="max_tokens", n=4))
+    argv = ["--n", "3", "--wildchat", str(tmp_path), "--log", str(log), "--budget-usd", "1"]
+    assert cli.main(argv, client=client) == 0
+    out = capsys.readouterr().out
+    assert "traces=3 answers=2 stopped=1 answer_calls=3 budget_stop=no" in out
+    assert "sent=3" in out
 
 
 def test_wildchat_prompts_n_zero_is_zero_prompts(tmp_path):

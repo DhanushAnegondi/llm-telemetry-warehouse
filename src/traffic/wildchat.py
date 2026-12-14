@@ -22,6 +22,9 @@ COLUMNS = [
 MAX_CONVERSATION_SPAN = timedelta(days=35)
 
 
+class NoShards(Exception): ...
+
+
 @dataclass(frozen=True, slots=True)
 class Message:
     role: str
@@ -90,8 +93,13 @@ def turns(month: str, root: Path) -> Iterator[Turn]:
         pa.scalar(start, pa.timestamp("us", tz="UTC")),
         pa.scalar(last, pa.timestamp("us", tz="UTC")),
     )
+    shards = sorted((root / "wildchat").glob("*.parquet"))
+    if not shards:
+        raise NoShards(
+            f"no parquet shards in {root / 'wildchat'}: --root is the folder holding wildchat/"
+        )
     found: list[Turn] = []
-    for path in sorted((root / "wildchat").glob("*.parquet")):
+    for path in shards:
         shard = pq.ParquetFile(path)
         for group in overlapping_row_groups(shard, start, last):
             table = shard.read_row_group(group, columns=COLUMNS)

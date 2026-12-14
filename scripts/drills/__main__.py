@@ -18,14 +18,12 @@ def main(argv=None) -> int:
     p.add_argument("--hold", type=int, help="seconds the fault lasts")
     p.add_argument("--settle", type=int, default=600, help="seconds to wait for the pipeline")
     p.add_argument("--reprice", action="store_true", help="price: only undo the drill")
-    p.add_argument("--trace", help="late_child: hex trace id of the live agent trace")
     p.add_argument("--log", default="data/assistant/usage.jsonl", help="late_child usage log")
     p.add_argument("--clean-cost", help="lander_crash: cost of a clean run of the same day")
     a = p.parse_args(argv)
     mod = importlib.import_module(f"scripts.drills.{a.name}")
-    for flag, need in (("day", "NEEDS_DAY"), ("trace", "NEEDS_TRACE")):
-        if getattr(mod, need, False) and not getattr(a, flag):
-            p.error(f"{a.name} needs --{flag}")
+    if getattr(mod, "NEEDS_DAY", False) and not a.day:
+        p.error(f"{a.name} needs --day")
     if a.name == "lander_crash" and not a.clean_cost:
         p.error("lander_crash needs --clean-cost")
     print(f"drill {a.name}: {mod.NAME}")

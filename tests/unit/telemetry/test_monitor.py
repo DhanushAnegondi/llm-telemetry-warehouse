@@ -19,9 +19,9 @@ def make_inputs(**kw) -> Inputs:
         output_p95=[],
         judge=[],
         committed_next=0,
-        last_commit_at=None,
+        last_commit_at=NOW,
         counters={},
-        close_lag_p95_s=None,
+        close_lag_p95_s=[],
         modeler_pass_p95_s=1.0,
         payload_oldest=None,
         broker=broker(),
@@ -59,7 +59,7 @@ def hand_made() -> Inputs:
         committed_next=900,
         last_commit_at=NOW - timedelta(seconds=400),
         counters={"lander_pii_hits": 2.0},
-        close_lag_p95_s=700.0,
+        close_lag_p95_s=[("assistant", 700.0), ("traffic", 40.0)],
         modeler_pass_p95_s=12.0,
         payload_oldest=NOW - timedelta(days=25),
         broker=broker(tail=1000, unroutable=3),
@@ -84,7 +84,8 @@ def test_one_iteration_gives_the_exact_results():
         ("span_conflicts", "ops.metric", 0.0, 0.0, True, "warn", "modeler"),
         ("calls_without_usage", "ops.metric", 0.0, 0.0, True, "warn", "modeler"),
         ("pii_leak_hits", "lander", 2.0, 0.0, False, "page", "collector"),
-        ("trace_close_lag_p95_s", "mart.trace", 700.0, 600, False, "warn", "modeler"),
+        ("trace_close_lag_p95_s", "assistant", 700.0, 600, False, "warn", "modeler"),
+        ("trace_close_lag_p95_s", "traffic", 40.0, 600, True, "warn", "modeler"),
         ("modeler_pass_s", "ops.metric", 12.0, 30, True, "warn", "modeler"),
         ("payload_oldest_days", "payloads", 25.0, 21, False, "warn", "lander"),
     ]
@@ -101,7 +102,7 @@ def test_alerts_are_the_failures_and_the_missing_baselines():
         ("judge_pass_band", "abc123/correct", "info", "judge_pass_band:abc123/correct:info"),
         ("stream_lag_s", "otlp_spans", "page", "stream_lag_s:otlp_spans:page"),
         ("pii_leak_hits", "lander", "page", "pii_leak_hits:lander:page"),
-        ("trace_close_lag_p95_s", "mart.trace", "warn", "trace_close_lag_p95_s:mart.trace:warn"),
+        ("trace_close_lag_p95_s", "assistant", "warn", "trace_close_lag_p95_s:assistant:warn"),
         ("payload_oldest_days", "payloads", "warn", "payload_oldest_days:payloads:warn"),
     ]
     assert alerts[1].owner == "modeler"
@@ -223,3 +224,24 @@ def test_escalation_from_warn_to_page_resolves_the_warn_key():
     alerts, resolved = plan(page)
     assert [a.dedup_key for a in alerts] == ["orphan_span_rate:traffic:page"]
     assert "orphan_span_rate:traffic:warn" in resolved
+
+
+def lag_alerts(**kw):
+    f = pick(evaluate(make_inputs(**kw), NOW), "stream_lag_s")
+    return f, plan([f])[0]
+
+
+def test_before_the_first_commit_the_lag_is_info_not_a_page():
+    f, alerts = lag_alerts(
+        last_commit_at=None, broker=broker(tail=500), prev_broker=broker(tail=500)
+    )
+    assert "no commit yet" in f.result.message
+    assert [a.severity for a in alerts] == ["info"]
+
+
+def test_a_commit_older_than_the_limit_pages_while_the_stream_has_grown():
+    old = NOW - timedelta(seconds=400)
+    _, alerts = lag_alerts(committed_next=10, last_commit_at=old, broker=broker(tail=500))
+    assert [a.severity for a in alerts] == ["page"]
+    _, alerts = lag_alerts(committed_next=500, last_commit_at=old, broker=broker(tail=500))
+    assert alerts == []

@@ -45,7 +45,7 @@ CLOSE_LAG_MAX_S = 600.0
 MODELER_PASS_MAX_S = 30.0
 PAYLOAD_MAX_DAYS = 21.0
 PII_COUNTER = "lander_pii_hits"
-NO_BASELINE = ("no baseline", "no band yet")
+NO_BASELINE = ("no baseline", "no band yet", "no commit yet")
 COUNTERS: dict[str, tuple[Severity, str]] = {
     "attr_type_errors": ("warn", "lander"),
     "content_not_json": ("warn", "lander"),
@@ -74,7 +74,7 @@ class Inputs:
     committed_next: int
     last_commit_at: datetime | None
     counters: dict[str, float]
-    close_lag_p95_s: float | None
+    close_lag_p95_s: Sequence[tuple[str, float]]
     modeler_pass_p95_s: float | None
     payload_oldest: datetime | None
     broker: Broker | None
@@ -166,9 +166,15 @@ def _stream(inputs: Inputs, now: datetime) -> Iterator[Finding]:
     yield Finding(_limit("stream_missing", STREAM, missing, 0.0), "page", "broker")
     if not now_b.exists:
         return
-    backlog = now_b.tail - inputs.committed_next
-    age_s = None if inputs.last_commit_at is None else (now - inputs.last_commit_at).total_seconds()
-    yield Finding(lag(STREAM, backlog, age_s, LAG_MAX_S), "page", "lander")
+    if inputs.last_commit_at is None:
+        message = f"stream_lag_s {STREAM}: no commit yet"
+        yield Finding(
+            Result("stream_lag_s", STREAM, 0.0, LAG_MAX_S, True, message), "page", "lander"
+        )
+    else:
+        backlog = now_b.tail - inputs.committed_next
+        age_s = (now - inputs.last_commit_at).total_seconds()
+        yield Finding(lag(STREAM, backlog, age_s, LAG_MAX_S), "page", "lander")
     if prev is None or not prev.exists:
         yield _unroutable(None)
     else:
@@ -187,6 +193,13 @@ def _modeler_pass(p95_s: float | None) -> Result:
     return _limit("modeler_pass_s", "ops.metric", p95_s, MODELER_PASS_MAX_S)
 
 
+def _close_lag(rows: Sequence[tuple[str, float]]) -> Iterator[Finding]:
+    for source, p95_s in rows:
+        yield Finding(
+            _limit("trace_close_lag_p95_s", source, p95_s, CLOSE_LAG_MAX_S), "warn", "modeler"
+        )
+
+
 def evaluate(inputs: Inputs, now: datetime) -> list[Finding]:
     oldest_days = (
         0.0
@@ -201,16 +214,7 @@ def evaluate(inputs: Inputs, now: datetime) -> list[Finding]:
         *_stream(inputs, now),
         *_counters(inputs.counters),
         Finding(leak_hits("lander", int(inputs.counters.get(PII_COUNTER, 0))), "page", "collector"),
-        Finding(
-            _limit(
-                "trace_close_lag_p95_s",
-                "mart.trace",
-                inputs.close_lag_p95_s or 0.0,
-                CLOSE_LAG_MAX_S,
-            ),
-            "warn",
-            "modeler",
-        ),
+        *_close_lag(inputs.close_lag_p95_s),
         Finding(_modeler_pass(inputs.modeler_pass_p95_s), "warn", "modeler"),
         Finding(payload_oldest_days("payloads", oldest_days, PAYLOAD_MAX_DAYS), "warn", "lander"),
     ]
@@ -287,7 +291,7 @@ def collect(
         committed_next=next_offset,
         last_commit_at=last_commit_at,
         counters=counters,
-        close_lag_p95_s=_scalar(conn, "close_lag", since),
+        close_lag_p95_s=conn.execute(_sql("close_lag"), since).fetchall(),
         modeler_pass_p95_s=_scalar(conn, "modeler_pass", since),
         payload_oldest=payload_oldest,
         broker=broker,

@@ -80,7 +80,7 @@ process, then drops all of it. Safe beside a month run. No Claude API call.
 | `propagation` | Broken context propagation | scratch, fake client | - | none needed |
 | `judge_swap` | Judge swapped silently | scratch, fake client | - | none needed |
 | `price` | Mid-month price change | dev DB | `PG_DSN`, `LTW_LAKE`, February in `mart.trace` | `--reprice` |
-| `late_child` | Late child span | dev DB, verify only | `--trace HEX`, `--log usage.jsonl` | none |
+| `late_child` | Late child span | dev stack, own 2-call trace | `--log usage.jsonl`, `--settle` | none |
 | `lander_crash` | Lander crash mid-file | dev stack replay | `--day D --clean-cost USD` | restarts `ltw-lander` |
 | `pg_down` | Postgres down | dev stack replay | `--day D` (`--hold 120`) | starts `ltw-postgres` |
 | `rmq_restart` | RabbitMQ restart | dev stack replay | `--day D` | none |
@@ -96,5 +96,6 @@ between insert and undo, run `make drill NAME=price ARGS=--reprice`: it reprices
 default prices and checks `drill_priced` is 0. The drill row stays in `ref.price` as audit.
 
 Not covered by a drill run: the `trace_vs_gold` and gold-duplicate leg of `dup_export` (needs
-Spark `daily`), and the live-agent hold of `late_child` (the assistant has no flag that holds a
-span; the drill checks the result for a trace the operator produced). Both are M3.1 work.
+Spark `daily`), and the hold of a late span in `late_child`. `late_child` builds its own 2-call
+trace through the producer path (a fake client, the real exporter) because real prompts rarely
+call the tool; it does not depend on the live agent. Both are M3.1 work.

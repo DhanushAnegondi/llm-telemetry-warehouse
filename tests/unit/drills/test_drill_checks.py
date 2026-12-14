@@ -14,6 +14,9 @@ from scripts.drills import (
     propagation,
 )
 from scripts.drills.common import Check, eq, over, replay_checks, report
+from scripts.drills.pipeline import Capture
+
+import genai
 
 
 def failed(checks):
@@ -155,6 +158,16 @@ def test_late_child_prices_only_the_lines_of_its_trace_from_the_usage_log(tmp_pa
     assert late_child.priced_from_log(log, "aa") == D("0.0003")
 
 
+def test_late_child_makes_its_own_two_call_trace_without_the_live_agent(tmp_path):
+    cap = Capture()
+    producer = genai.setup("assistant", cap)
+    log = tmp_path / "usage.jsonl"
+    trace = late_child.produce(log, producer)
+    genai.shutdown(producer)
+    assert late_child.priced_from_log(log, trace) == D("0.0003")
+    assert len(log.read_text().splitlines()) == 2
+
+
 def test_replay_drills_want_every_turn_a_trace_no_drop_and_no_backlog():
     assert failed(replay_checks(2604, 0, 2604, 0)) == []
     assert failed(replay_checks(2604, 0, 2603, 0)) == ["trace_count_equals_turns_sent"]
@@ -162,7 +175,7 @@ def test_replay_drills_want_every_turn_a_trace_no_drop_and_no_backlog():
     assert failed(replay_checks(2604, 0, 2604, 3)) == ["stream_backlog"]
 
 
-@pytest.mark.parametrize("name", ["pg_down", "rmq_restart", "lander_crash", "late_child"])
+@pytest.mark.parametrize("name", ["pg_down", "rmq_restart", "lander_crash"])
 def test_a_drill_that_needs_an_argument_refuses_to_start_without_it(name):
     with pytest.raises(SystemExit) as e:
         cli.main([name])

@@ -60,9 +60,11 @@ def main(argv: list[str] | None = None, client: anthropic.Anthropic | None = Non
     # OTLPSpanExporter reads OTEL_EXPORTER_OTLP_ENDPOINT, default localhost:4318
     producer = genai.setup("assistant", OTLPSpanExporter())
     budget = agent.Budget(a.budget_usd)
-    answers, stopped = 0, "no"
+    traces = answers = stopped = answer_calls = 0
+    budget_stop = "no"
     try:
         for i, prompt in enumerate(prompts, 1):
+            traces += 1
             try:
                 r = agent.answer(
                     prompt,
@@ -74,16 +76,21 @@ def main(argv: list[str] | None = None, client: anthropic.Anthropic | None = Non
                     propagate=not a.no_propagate,
                 )
             except agent.BudgetExceeded:
-                stopped = "budget"
+                budget_stop = "yes"
                 break
             except agent.Stopped as e:
                 print(f"prompt {i}/{len(prompts)} stopped: {e}")
+                stopped += 1
                 continue
             answers += 1
+            answer_calls += r.calls
             print(f"prompt {i}/{len(prompts)} calls={r.calls} cost_usd={r.cost_usd:.6f}")
     finally:
-        stats = genai.end_of_run(producer, time.time_ns(), answers)
-    print(f"answers={answers} stopped={stopped} spent_usd={budget.spent:.6f} send={stats}")
+        stats = genai.end_of_run(producer, time.time_ns(), traces)
+    print(
+        f"traces={traces} answers={answers} stopped={stopped} answer_calls={answer_calls} "
+        f"budget_stop={budget_stop} spent_usd={budget.spent:.6f} send={stats}"
+    )
     return 1 if stats.spans_dropped or stats.export_failures else 0
 
 
