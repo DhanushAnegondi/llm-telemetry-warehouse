@@ -4,11 +4,44 @@ Target: kappa >= 0.7 per rubric item (design section 10), fixed before any run. 
 
 | Label set | Rubric | Fingerprint | answers_request kappa [95% CI] | correct kappa [95% CI] | coherent kappa [95% CI] | Spent |
 |---|---|---|---|---|---|---|
-| hs2-val-300-s1 | r1 | `a41f4932a4ba` | 0.284 [0.191, 0.378] | 0.155 [0.083, 0.226] | 0.305 [0.149, 0.454] | $2.3792 |
-| hs2-val-300-s1 | r2 | `a09d26077de6` | 0.312 [0.225, 0.401] | 0.172 [0.106, 0.239] | 0.384 [0.204, 0.549] | $1.5492 |
-| hs2-val-300-s2 | r2 | `a09d26077de6` | 0.253 [0.171, 0.339] | 0.141 [0.092, 0.194] | 0.346 [0.182, 0.500] | $1.5762 |
+| hs2-val-300-s1 | r1, claude-sonnet-5-5 | `a41f4932a4ba` | 0.284 [0.191, 0.378] | 0.155 [0.083, 0.226] | 0.305 [0.149, 0.454] | $2.3792 |
+| hs2-val-300-s1 | r2, claude-sonnet-5-5 | `a09d26077de6` | 0.312 [0.225, 0.401] | 0.172 [0.106, 0.239] | 0.384 [0.204, 0.549] | $1.5492 |
+| hs2-val-300-s2 | r2, claude-sonnet-5-5 | `a09d26077de6` | 0.253 [0.171, 0.339] | 0.141 [0.092, 0.194] | 0.346 [0.182, 0.500] | $1.5762 |
 
-## hs2-val-300-s1, rubric r1 (measured 2026-12-14T21:02:40+00:00)
+## r3 pre-registration
+
+Written 2026-12-14 before any r3 judge call and committed before the runs (D-020, run_id
+2026-12-14-M1.10-r3). Nothing below changes after the runs.
+
+- Label set `hs2-val-300-s3`: 300 rows drawn by `python -m evals labels` (stratified on
+  helpfulness, seed = the set name) from the 438 validation rows in neither s1 nor s2. It shares
+  no item with s1 or s2 (test `test_the_real_s1_s2_s3_label_sets_are_pairwise_disjoint`). File
+  sha256 starts `8d7c089ad7b346a2`. Human labels: attribute >= 3, unchanged. Human pass rates
+  0.717 / 0.740 / 0.950 (coherent is low prevalence).
+- Rubric r3 = `judge-r2.md` plus 9 anchors taken from s1 (dev) only, by the fixed rule in
+  `evals.calibrate.anchors`. Per rubric item and human level 4, 3 and 2 (both sides of the >= 3
+  bar), the rule takes the first unused s1 row in item_id order at that level with prompt +
+  response <= 1,500 characters. That gives 3 per item, 9 in all. Each anchor shows all three
+  human levels. No row was hand-picked. Built by `python -m evals anchors --labels
+  data/labels/hs2-val-300-s1.jsonl --base r2 --rubric r3`; prompt sha256 `b5e330338826a7476399b750e75d5a8598f89953be683c1ae6c7cf51c74a4bd9`.
+- Fingerprints. Both send params {'max_tokens': 2048, 'effort': 'low'}: adaptive thinking with no thinking parameter (Opus
+  5.5 cannot disable thinking), structured output, and the system prompt as a cached block.
+  - Sonnet 5.5 + r3: `ddc572dd9cee7b3b945547015259531cc05228994fe9e6ab37dbbe85d3a1a1b2`
+  - Opus 5.5 + r3: `5933988cd8df0c3cc0d268b9b7803bfef3792ec7109b8975d7cea7abad751782`
+- Target: kappa >= 0.7 per item, fixed. Gated items under a fingerprint = the items at or above
+  0.7 on s3. With none, the gate fails closed.
+- Runs: each fingerprint once on s3, no reruns. A run that fails or stops over budget is
+  reported as it is.
+- Cost cap: $8 in total. Sonnet point run $2.50, Opus point run $4.00, and one Opus pairwise run
+  $1.50 if it is needed.
+- Position bias, for the better fingerprint (higher mean kappa over the three items on s3). If
+  that is Sonnet, the r1 measurement stands (same model and pairwise prompt `pair-r1`:
+  consistency 0.920). If it is Opus, one pairwise run: 100 pairs, both orders, `pair-r1`, cap
+  $1.50. Length bias comes from each point run.
+- Planned cost (estimate, not measured): Sonnet about $1.3, Opus about $2.8 per 300 items, with
+  the 3.2K-token rubric read from cache after the first calls.
+
+## hs2-val-300-s1, rubric r1, claude-sonnet-5-5 (measured 2026-12-14T21:02:40+00:00)
 
 Judge `claude-sonnet-5-5` (model id as returned by the API on every call), rubric `r1`, params `{"effort": "low", "max_tokens": 2048}`.
 Fingerprint `a41f4932a4ba935b8c4edf21618d6557aa2297cf63bfe68a245c701717f55949`; judge prompt sha256 `e8f4744dd88e5763c2bfbe391c44abac763e909165ee20831555b4d9e6983c35`; pairwise prompt sha256 `e9fc2383fa3d20575bcd8d1014e878aa228d96ac6abee5b79e0c4f4cdfaced06`.
@@ -65,7 +98,7 @@ Judge passes / items per human score 0-4 (a pass means a human score >= 3):
 
 - c4772c7fc225626f6ea0e3591aa482da: ValueError: judge stopped with refusal
 
-## hs2-val-300-s1, rubric r2 (measured 2026-12-14T21:10:33+00:00)
+## hs2-val-300-s1, rubric r2, claude-sonnet-5-5 (measured 2026-12-14T21:10:33+00:00)
 
 Judge `claude-sonnet-5-5` (model id as returned by the API on every call), rubric `r2`, params `{"effort": "low", "max_tokens": 2048}`.
 Fingerprint `a09d26077de67756128954acda55d4f35be0a41be735063f3cca04123d90fccf`; judge prompt sha256 `138bd022f7bb65491f80c4ad5ff6ab460c3ef68dcf979a3514382e6654d5ffe9`; pairwise prompt sha256 `None`.
@@ -121,7 +154,7 @@ the r1 run on hs2-val-300-s1, so its result stands.
 
 - c4772c7fc225626f6ea0e3591aa482da: ValueError: judge stopped with refusal
 
-## hs2-val-300-s2, rubric r2 (measured 2026-12-14T21:12:41+00:00)
+## hs2-val-300-s2, rubric r2, claude-sonnet-5-5 (measured 2026-12-14T21:12:41+00:00)
 
 Judge `claude-sonnet-5-5` (model id as returned by the API on every call), rubric `r2`, params `{"effort": "low", "max_tokens": 2048}`.
 Fingerprint `a09d26077de67756128954acda55d4f35be0a41be735063f3cca04123d90fccf`; judge prompt sha256 `138bd022f7bb65491f80c4ad5ff6ab460c3ef68dcf979a3514382e6654d5ffe9`; pairwise prompt sha256 `None`.

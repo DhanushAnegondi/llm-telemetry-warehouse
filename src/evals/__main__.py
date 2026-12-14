@@ -12,6 +12,7 @@ from pathlib import Path
 
 from evals import calibrate as cal
 from evals.judge import (
+    MODEL,
     RUBRIC_VERSION,
     Budget,
     BudgetExceeded,
@@ -49,7 +50,8 @@ def usage_summary(lines: list[dict]) -> dict:
 
 def write_page(out: Path) -> None:
     reports = [json.loads(p.read_text()) for p in sorted(out.glob("calibration-*.json"))]
-    (out / "calibration.md").write_text(cal.page(reports))
+    notes = [p.read_text() for p in sorted(out.glob("preregistration-*.md"))]
+    (out / "calibration.md").write_text(cal.page(reports, notes))
 
 
 def cmd_labels(a) -> int:
@@ -62,17 +64,29 @@ def cmd_labels(a) -> int:
     return 0
 
 
+def cmd_anchors(a) -> int:
+    """judge-{rubric}.md = the base rubric + anchors from a dev label set by the fixed rule."""
+    from evals.judge import PROMPTS
+
+    rows = cal.anchors(read_jsonl(a.labels))
+    base, _ = load_prompt(f"judge-{a.base}")
+    (PROMPTS / f"judge-{a.rubric}.md").write_text(cal.anchored_prompt(base, rows))
+    print(f"judge-{a.rubric}.md: {len(rows)} anchors: " + " ".join(r["item_id"][:8] for r in rows))
+    return 0
+
+
 def cmd_calibrate(a) -> int:
     import anthropic
 
     labels = read_jsonl(a.labels)
     pair_rows = read_jsonl(a.pairs) if a.pairs else None
     label_set = a.labels.name.removesuffix(".jsonl")
-    report_path = a.out / f"calibration-{label_set}-{a.rubric}.json"
+    tag = "" if a.model == MODEL else f"-{a.model}"
+    report_path = a.out / f"calibration-{label_set}-{a.rubric}{tag}.json"
     if report_path.exists():
         print(f"{report_path} exists: one calibration per label set and rubric", file=sys.stderr)
         return 2
-    jv, system = judge_version(a.rubric)
+    jv, system = judge_version(a.rubric, a.model)
     pair_system, pair_sha = load_prompt("pair-r1")
     for k in cal.ITEMS:
         rate = sum(r[k] for r in labels) / len(labels)
@@ -92,7 +106,7 @@ def cmd_calibrate(a) -> int:
     mine = [
         x
         for x in read_jsonl(log)
-        if x.get("label_set") == label_set and x.get("rubric") == a.rubric
+        if (x.get("label_set"), x.get("rubric"), x["model"]) == (label_set, a.rubric, a.model)
     ]
     commit = subprocess.run(["git", "rev-parse", "HEAD"], capture_output=True, text=True)
     report |= {
@@ -193,8 +207,13 @@ def main(argv=None) -> int:
     c.add_argument("--labels", type=Path, required=True)
     c.add_argument("--pairs", type=Path, help="HelpSteer2 validation.jsonl.gz: position bias")
     c.add_argument("--rubric", default=RUBRIC_VERSION)
+    c.add_argument("--model", default=MODEL, help="judge model id")
     c.add_argument("--out", type=Path, required=True)
     c.add_argument("--budget", type=float, default=5.0, help="USD cap per run (design: $5)")
+    an = sub.add_parser("anchors")
+    an.add_argument("--labels", type=Path, required=True, help="dev label set (s1)")
+    an.add_argument("--base", default="r2")
+    an.add_argument("--rubric", default="r3")
     r = sub.add_parser("record")
     r.add_argument("reports", type=Path, nargs="+")
     f = sub.add_parser("freeze")
@@ -215,6 +234,7 @@ def main(argv=None) -> int:
     a = p.parse_args(argv)
     cmds = {
         "labels": cmd_labels,
+        "anchors": cmd_anchors,
         "calibrate": cmd_calibrate,
         "record": cmd_record,
         "freeze": cmd_freeze,

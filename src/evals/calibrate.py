@@ -12,7 +12,7 @@ from concurrent.futures import ThreadPoolExecutor
 from decimal import Decimal
 from pathlib import Path
 
-from evals.judge import ITEMS, BudgetExceeded, FingerprintMismatch, judge, prefer
+from evals.judge import ITEMS, BudgetExceeded, FingerprintMismatch, envelope, judge, prefer
 from evals.stats import bootstrap_ci, kappa
 
 MIN_KAPPA = 0.7
@@ -269,7 +269,8 @@ def record(conn, report: dict, label_set: str, run_at) -> None:
 def section(r: dict) -> str:
     pos, use = r["position"], r["usage"]
     lines = [
-        f"## {r['label_set']}, rubric {r['rubric_version']} (measured {r['run_at']})",
+        f"## {r['label_set']}, rubric {r['rubric_version']}, {r['judge_model']}"
+        f" (measured {r['run_at']})",
         "",
         f"Judge `{r['judge_model']}` (model id as returned by the API on every call), rubric"
         f" `{r['rubric_version']}`, params `{json.dumps(r['params'], sort_keys=True)}`.",
@@ -364,7 +365,7 @@ def section(r: dict) -> str:
     return "\n".join(lines) + "\n"
 
 
-def page(reports: list[dict]) -> str:
+def page(reports: list[dict], notes: list[str] = ()) -> str:
     """calibration.md: a summary row per (label set, rubric), then one section each."""
     head = [
         "# Judge calibration",
@@ -385,8 +386,47 @@ def page(reports: list[dict]) -> str:
             for k in ITEMS
         ]
         head.append(
-            f"| {r['label_set']} | {r['rubric_version']} | `{r['fingerprint'][:12]}` | "
-            + " | ".join(cells)
-            + f" | ${r['spent_usd']} |"
+            f"| {r['label_set']} | {r['rubric_version']}, {r['judge_model']}"
+            f" | `{r['fingerprint'][:12]}` | " + " | ".join(cells) + f" | ${r['spent_usd']} |"
         )
-    return "\n".join(head) + "\n\n" + "\n".join(section(r) for r in reports)
+    body = [*notes, *(section(r) for r in reports)]
+    return "\n".join(head) + "\n\n" + "\n".join(body)
+
+
+def anchors(rows: list[dict], max_chars: int = 1500) -> list[dict]:
+    """Fixed rule, no hand picking: per rubric item and human level 4, 3, 2 (both sides of the
+    >= 3 bar), the first unused row in item_id order at that level whose prompt + response fit
+    in max_chars. A level with no such row is skipped."""
+    ordered = sorted(rows, key=lambda r: r["item_id"])
+    chosen: list[dict] = []
+    for k in ITEMS:
+        for level in (4, 3, 2):
+            for r in ordered:
+                short = len(r["prompt"]) + len(r["response"]) <= max_chars
+                if r[RAW[k]] == level and short and r not in chosen:
+                    chosen.append(r)
+                    break
+    return chosen
+
+
+def anchored_prompt(base: str, rows: list[dict]) -> str:
+    parts = [
+        base.rstrip("\n"),
+        "",
+        "Examples rated by the annotators, from a separate set. Each shows the human level per item"
+        " and the answer it implies. Grade the response you are given the same way.",
+        "",
+    ]
+    for r in rows:
+        levels = ", ".join(
+            f"{k} {r[RAW[k]]} -> {'true' if r[RAW[k]] >= 3 else 'false'}" for k in ITEMS
+        )
+        parts += [
+            "<example>",
+            envelope("prompt", r["prompt"]),
+            envelope("response", r["response"]),
+            f"human levels: {levels}",
+            "</example>",
+            "",
+        ]
+    return "\n".join(parts)

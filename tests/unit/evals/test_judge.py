@@ -13,7 +13,7 @@ VERDICT = {"rationale": "fine", "answers_request": True, "correct": False, "cohe
 class FakeClient:
     """Shape of anthropic.types.Message as the SDK returns it (python README, usage fields cl-1)."""
 
-    def __init__(self, model="claude-sonnet-5-5", text=None, stop="end_turn"):
+    def __init__(self, model="claude-sonnet-5-5", text=None, stop="end_turn", cached=0):
         self.requests = []
         self.messages = self
         self.resp = SimpleNamespace(
@@ -27,7 +27,7 @@ class FakeClient:
             usage=SimpleNamespace(
                 input_tokens=1000,
                 output_tokens=100,
-                cache_read_input_tokens=0,
+                cache_read_input_tokens=cached,
                 cache_creation_input_tokens=0,
             ),
         )
@@ -83,3 +83,24 @@ def test_a_truncated_or_invalid_verdict_raises():
     )
     with pytest.raises(ValueError):
         judge("p", "r", JV, FakeClient(text=bad), Budget(1), "system")
+
+
+OPUS = JudgeVersion("claude-opus-5-5", "a" * 64, "r3", {"max_tokens": 2048, "effort": "low"})
+
+
+def test_an_opus_judge_is_priced_at_opus_rates_and_sends_no_thinking_setting():
+    # Opus 5.5: 1000 x $4 + 100 x $20 + 2000 cache reads x $0.20, per MTok = $0.0064 (cl-4)
+    client = FakeClient(model="claude-opus-5-5", cached=2000)
+    j = judge("prompt", "response", OPUS, client, Budget(1), "system")
+    assert j.cost_usd == Decimal("0.0064")
+    req = client.requests[0]
+    assert "thinking" not in req  # Opus 5.5 rejects a disabled-thinking setting; adaptive default
+    assert req["output_config"]["effort"] == "low"
+
+
+def test_the_system_prompt_is_sent_as_a_cached_block():
+    client = FakeClient()
+    judge("p", "r", JV, client, Budget(1), "rubric text")
+    assert client.requests[0]["system"] == [
+        {"type": "text", "text": "rubric text", "cache_control": {"type": "ephemeral"}}
+    ]
