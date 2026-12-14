@@ -82,6 +82,13 @@ def describe(result):
     return "; ".join(parts)[:140]
 
 
+def status_of(result):
+    """Map a ci-result state to (GitHub state, description); partial is never success."""
+    if result["state"] == "partial":
+        return "error", "integration skipped: stack down"
+    return result["state"], describe(result)
+
+
 def git(*args):
     return subprocess.run(["git", *args], capture_output=True, text=True, check=True).stdout.strip()
 
@@ -103,7 +110,8 @@ def main(argv=None):
     sha = git("rev-parse", "HEAD")
     if result["sha"] != sha or result["dirty"]:
         sys.exit("post_status: ci-result.json is not for a clean HEAD; run make ci again")
-    req = build_request(repo_slug(), sha, token, result["state"], describe(result))
+    state, description = status_of(result)
+    req = build_request(repo_slug(), sha, token, state, description)
     for attempt in range(args.retry_422 + 1):
         try:
             post(req)
@@ -112,7 +120,7 @@ def main(argv=None):
             if "422" not in str(e) or attempt == args.retry_422:
                 sys.exit(f"post_status: {e}")
             time.sleep(4)
-    print(f"post_status: {CONTEXT} {result['state']} posted for {sha[:7]}")
+    print(f"post_status: {CONTEXT} {state} posted for {sha[:7]}")
 
 
 if __name__ == "__main__":

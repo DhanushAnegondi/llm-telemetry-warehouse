@@ -1,0 +1,59 @@
+FFFF                                                                     [100%]
+=================================== FAILURES ===================================
+____________________ test_skipped_integration_fails_the_run ____________________
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x71e5798be090>
+tmp_path = PosixPath('/tmp/pytest-of-user/pytest-403/test_skipped_integration_fails0')
+
+    def test_skipped_integration_fails_the_run(monkeypatch, tmp_path):
+        code, result = run_ci(monkeypatch, tmp_path)
+>       assert code == 1
+E       assert 0 == 1
+
+/home/user/Downloads/Vertical/llm-telemetry-warehouse/.claude/worktrees/agent-a29f2ffa4287fad06/tests/unit/test_ci.py:23: AssertionError
+----------------------------- Captured stdout call -----------------------------
+== unit: true
+CI SKIP integration: dev stack not up: postgres 127.0.0.1:55432 unreachable
+CI SUCCESS (ci-result.json)
+_______________ test_allow_partial_exits_zero_but_stays_partial ________________
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x71e5798bdd60>
+tmp_path = PosixPath('/tmp/pytest-of-user/pytest-403/test_allow_partial_exits_zero_0')
+
+    def test_allow_partial_exits_zero_but_stays_partial(monkeypatch, tmp_path):
+        code, result = run_ci(monkeypatch, tmp_path, allow="1")
+        assert code == 0
+>       assert result["state"] == "partial"
+E       AssertionError: assert 'success' == 'partial'
+E         
+E         - partial
+E         + success
+
+/home/user/Downloads/Vertical/llm-telemetry-warehouse/.claude/worktrees/agent-a29f2ffa4287fad06/tests/unit/test_ci.py:30: AssertionError
+----------------------------- Captured stdout call -----------------------------
+== unit: true
+CI SKIP integration: dev stack not up: postgres 127.0.0.1:55432 unreachable
+CI SUCCESS (ci-result.json)
+________________ test_partial_is_posted_as_error_never_success _________________
+
+    def test_partial_is_posted_as_error_never_success():
+>       state, desc = ps.status_of({"state": "partial", "steps": []})
+                      ^^^^^^^^^^^^
+E       AttributeError: module 'scripts.post_status' has no attribute 'status_of'
+
+tests/unit/test_ci.py:34: AttributeError
+____________________ test_success_and_failure_pass_through _____________________
+
+    def test_success_and_failure_pass_through():
+        steps = [{"name": "unit", "exit": 0, "passed": 2, "failed": 0, "skipped": 0}]
+>       assert ps.status_of({"state": "success", "steps": steps}) == ("success", "unit 2 passed")
+               ^^^^^^^^^^^^
+E       AttributeError: module 'scripts.post_status' has no attribute 'status_of'
+
+tests/unit/test_ci.py:40: AttributeError
+=========================== short test summary info ============================
+FAILED tests/unit/test_ci.py::test_skipped_integration_fails_the_run - assert...
+FAILED tests/unit/test_ci.py::test_allow_partial_exits_zero_but_stays_partial
+FAILED tests/unit/test_ci.py::test_partial_is_posted_as_error_never_success
+FAILED tests/unit/test_ci.py::test_success_and_failure_pass_through - Attribu...
+4 failed in 0.06s
