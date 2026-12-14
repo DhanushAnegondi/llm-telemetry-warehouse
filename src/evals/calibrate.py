@@ -12,7 +12,6 @@ from concurrent.futures import ThreadPoolExecutor
 from decimal import Decimal
 from pathlib import Path
 
-
 from evals.judge import ITEMS, BudgetExceeded, FingerprintMismatch, judge, prefer
 from evals.stats import bootstrap_ci, kappa
 
