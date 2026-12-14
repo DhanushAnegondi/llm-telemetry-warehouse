@@ -1,0 +1,31 @@
+== RED 2026-12-14T20:37:57Z stubs: otlp.decode -> empty, keep_payload -> False, pii -> no-op, write_files -> [], land/run_lander/skip_offset -> empty or 0
+$ uv run pytest tests/unit/telemetry tests/integration/test_lander.py -q --tb=line
+tests/unit/telemetry/test_land.py:17: AssertionError: assert CommitCounts(...ans_invalid=0) == CommitCounts(...ans_invalid=1)
+tests/unit/telemetry/test_land.py:70: assert [] == [1708148594000000000]
+tests/unit/telemetry/test_otlp.py:68: assert [] == [SpanRow(stre...rs_json='{}')]
+tests/unit/telemetry/test_otlp.py:75: AssertionError: assert [] == [(b'\x0c\x0c\...', False, 11)]
+tests/unit/telemetry/test_otlp.py:116: Failed: DID NOT RAISE DecodeError
+tests/unit/telemetry/test_otlp.py:155: AssertionError: assert False is True
+tests/unit/telemetry/test_otlp.py:155: AssertionError: assert False is True
+tests/unit/telemetry/test_otlp.py:155: AssertionError: assert False is True
+tests/unit/telemetry/test_otlp.py:155: AssertionError: assert False is True
+tests/unit/telemetry/test_otlp.py:155: AssertionError: assert False is True
+tests/unit/telemetry/test_otlp.py:155: AssertionError: assert False is True
+tests/unit/telemetry/test_otlp.py:155: AssertionError: assert False is True
+tests/unit/telemetry/test_pii.py:10: AssertionError: assert [] == ['[A-Za-z0-9....\s.-]?\\d{4}']
+tests/unit/telemetry/test_pii.py:18: AssertionError: assert ('mail bob@ex...-123-4567', 0) == ('mail ****, call ****', 2)
+tests/integration/test_lander.py:89: assert [] == [(0, 1, 2, 2, 0, 6, ...)]
+tests/integration/test_lander.py:104: Failed: DID NOT RAISE RuntimeError
+tests/integration/test_lander.py:116: AttributeError: module 'telemetry.landing' has no attribute 'pq'
+tests/integration/test_lander.py:141: Failed: DID NOT RAISE RuntimeError
+tests/integration/test_lander.py:154: AssertionError: assert 0 == 4
+tests/integration/test_lander.py:161: assert 0 == 2
+tests/integration/test_lander.py:187: assert [] == [(2, 2, 0, 6, 4, 1, ...)]
+21 failed, 4 passed in 7.64s
+exit=1
+
+== GREEN 2026-12-14T20:39:52Z
+$ uv run pytest tests/unit/telemetry tests/integration/test_lander.py -q
+..........................                                               [100%]
+26 passed in 8.22s
+exit=0
