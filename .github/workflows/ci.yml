@@ -20,5 +20,8 @@ jobs:
         with:
           enable-cache: true
       - run: uv sync --locked
-      # No dev stack here, so scripts/ci.py prints the integration skip and runs the rest.
+      # No dev stack here: integration is skipped and ci-result.json reads `partial`. The job
+      # exits 0 only because CI_ALLOW_PARTIAL=1; read the log, a green job is not a full pass.
       - run: make ci
+        env:
+          CI_ALLOW_PARTIAL: "1"

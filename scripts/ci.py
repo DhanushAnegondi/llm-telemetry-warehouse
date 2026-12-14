@@ -54,6 +54,8 @@ def run(name, cmd):
     step = {"name": name, "exit": p.returncode, "seconds": round(time.monotonic() - start, 1)}
     if name in ("unit", "integration"):
         step |= counts(p.stdout)
+        if p.returncode == 0 and step["passed"] == 0:
+            step |= {"exit": 1, "reason": "0 tests passed"}
     return step
 
 

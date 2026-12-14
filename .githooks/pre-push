@@ -1,10 +1,29 @@
 #!/usr/bin/env bash
-# Local CI gate. SKIP_LOCAL_CI=1 bypasses it.
+# Local CI gate, run by git with one "local_ref local_sha remote_ref remote_sha" line per ref.
+# SKIP_LOCAL_CI=1 bypasses it.
 if [ "${SKIP_LOCAL_CI:-}" = 1 ]; then
   echo "WARNING: SKIP_LOCAL_CI=1, local CI skipped; no local-ci status posted" >&2
   exit 0
 fi
 cd "$(git rev-parse --show-toplevel)" || exit 1
+zero=0000000000000000000000000000000000000000
+head=$(git rev-parse HEAD)
+branch=0
+while read -r lref lsha _rref _rsha; do
+  case "$lref" in
+    refs/heads/*)
+      if [ "$lsha" = "$zero" ]; then echo "local CI skipped: branch delete $lref"; continue; fi
+      if [ "$lsha" != "$head" ]; then
+        echo "push blocked: $lref is ${lsha:0:12} but HEAD is ${head:0:12}; CI tests HEAD." >&2
+        echo "Check out the branch, or SKIP_LOCAL_CI=1." >&2
+        exit 1
+      fi
+      branch=1 ;;
+    "(delete)") echo "local CI skipped: delete push" ;;
+    *) echo "local CI skipped: not a branch push ($lref)" ;;
+  esac
+done
+[ "$branch" = 1 ] || exit 0
 make ci || { echo "local CI failed: push blocked" >&2; exit 1; }
 # The commit is not on GitHub until this hook returns, so post in the background and retry.
 nohup uv run python scripts/post_status.py --retry-422 8 > .ci-status.log 2>&1 &

@@ -1,0 +1,11 @@
+## fix2 hook probes (stdin = refs git passes)
+-- tag push
+local CI skipped: not a branch push (refs/tags/v1)
+exit=0
+-- delete push
+local CI skipped: delete push
+exit=0
+-- branch push of a sha that is not HEAD
+push blocked: refs/heads/x is 2ca123c5f4fc but HEAD is 2ca123c5f4fc; CI tests HEAD.
+Check out the branch, or SKIP_LOCAL_CI=1.
+exit=1

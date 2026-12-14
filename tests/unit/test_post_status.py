@@ -54,6 +54,7 @@ def test_http_errors_exit_cleanly_without_token(code):
     with pytest.raises(ps.StatusError) as e:
         ps.post(req, send=send)
     assert str(code) in str(e.value)
+    assert e.value.code == code
     assert TOKEN not in str(e.value)
 
 
@@ -63,3 +64,26 @@ def test_post_ok_returns_none():
 
     req = ps.build_request("o/r", "a" * 40, TOKEN, "success", "d")
     assert ps.post(req, send=lambda r, timeout: Resp()) is None
+
+
+@pytest.mark.parametrize(("code", "calls"), [(422, 3), (404, 1)])
+def test_main_retries_on_422_only(monkeypatch, tmp_path, code, calls):
+    sha = "a" * 40
+    (tmp_path / "r.json").write_text(
+        json.dumps({"sha": sha, "dirty": False, "state": "success", "steps": []})
+    )
+    seen = []
+
+    def post(req):
+        seen.append(1)
+        raise ps.StatusError("x", code)
+
+    monkeypatch.setattr(ps, "post", post)
+    monkeypatch.setattr(ps.time, "sleep", lambda s: None)
+    monkeypatch.setenv("GITHUB_TOKEN", TOKEN)
+    monkeypatch.setattr(
+        ps, "git", lambda *a: sha if a[0] == "rev-parse" else "https://github.com/o/r.git"
+    )
+    with pytest.raises(SystemExit):
+        ps.main(["--result", str(tmp_path / "r.json"), "--retry-422", "2"])
+    assert len(seen) == calls
