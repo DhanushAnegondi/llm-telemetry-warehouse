@@ -1,0 +1,16 @@
+== item 4 RED (before fix): test_wildchat.py::test_row_groups_without_statistics (see AttributeError: 'NoneType' object has no attribute 'max' at src/traffic/wildchat.py:58)
+== item 1 GREEN: integration test of ref.model_prices on scratch DB
+....                                                                     [100%]
+4 passed in 0.52s
+== item 1 RED: mutated ref.model_prices (include_drill filter removed) on scratch DB only
+E       AssertionError: assert (Decimal('9.0...('30.000000')) == (10, 30)
+E         
+E         At index 0 diff: Decimal('9.000000') != 10
+E         Use -v to get more diff
+E       assert not ({7} & {1, 2, 3, 4, 5, 6, ...})
+FAILED tests/integration/test_prices.py::test_drill_row_applies_from_the_15th_and_only_when_asked
+FAILED tests/integration/test_prices.py::test_drill_row_is_flagged_and_hidden_unless_asked
+2 failed, 2 passed in 0.43s
+== item 4 GREEN
+.....................                                                    [100%]
+21 passed in 0.56s

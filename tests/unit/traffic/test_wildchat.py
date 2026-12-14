@@ -121,3 +121,10 @@ def test_conversation_ending_in_march_yields_only_its_february_turn(root: Path):
     ids = [t.turn_identifier for t in turns("2024-02", root)]
     assert 600 in ids
     assert 601 not in ids
+
+
+def test_row_groups_without_statistics_are_read_not_skipped(root: Path):
+    shard = root / "wildchat" / "train-00000-of-00001.parquet"
+    table = pq.read_table(shard)
+    pq.write_table(table, shard, row_group_size=2, write_statistics=False)
+    assert [t.turn_identifier for t in turns("2024-02", root)] == [301, 5, 100, 101, 600]
