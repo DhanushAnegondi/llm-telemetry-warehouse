@@ -1390,6 +1390,19 @@ def test_mixed_model_traces_names_the_mixed_trace(db):
     assert [(r["rule_id"], r["trace_id"]) for r in got] == [("mixed_model_trace", thex(2))]
 
 
+def test_trace_multi_source_names_a_trace_built_from_files_of_two_sources(db):
+    landing(db.conn, "other", "2024-02-17T05:00", 0)
+    landing(db.conn, "traffic", "2024-02-17T05:00", 1)
+    landing(db.conn, "traffic", "2024-02-17T05:00", 2)
+    trace(db.conn, 1, first_file_id=2, last_file_id=3)
+    assert rows_of(db, "trace_multi_source") == []
+    trace(db.conn, 2, source="other", first_file_id=1, last_file_id=2)
+    got = rows_of(db, "trace_multi_source")
+    assert [(r["rule_id"], r["trace_id"], r["source"]) for r in got] == [
+        ("trace_multi_source", thex(2), "other")
+    ]
+
+
 def test_trace_too_long_passes_at_exactly_one_hour(db):
     trace(db.conn, 1, end_at=T0 + timedelta(hours=1))
     assert rows_of(db, "trace_too_long") == []

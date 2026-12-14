@@ -61,7 +61,6 @@ FIRING = {
     "cost_vs_baseline:chat:warn",
     "output_tokens_p95:v1:warn",
     "stream_lag_s:otlp_spans:page",
-    "lander_pii_hits:ops.metric:page",
     "pii_leak_hits:lander:page",
     "trace_close_lag_p95_s:mart.trace:warn",
 }
@@ -103,7 +102,7 @@ def test_alerts_are_written_once_across_iterations(db):
     findings, first = one_iteration(app)
     assert {a.dedup_key for a in first} == FIRING
     values = {f.result.check_id: f.result.value for f in findings}
-    assert values["lander_pii_hits"] == 2.0
+    assert values["pii_leak_hits"] == 2.0
     assert values["stream_lag_s"] == 600.0
     assert values["trace_close_lag_p95_s"] == 1800.0
     assert values["modeler_pass_s"] == 3.0
@@ -111,7 +110,7 @@ def test_alerts_are_written_once_across_iterations(db):
     assert round(values["output_tokens_p95"], 2) == 159.74
     later, second = one_iteration(app)
     assert second == []
-    assert {f.result.check_id: f.result.value for f in later}["lander_pii_hits"] == 2.0
+    assert {f.result.check_id: f.result.value for f in later}["pii_leak_hits"] == 2.0
     assert keys(admin) == FIRING
     metrics = admin.execute("select count(*) from ops.metric where labels ? 'ok'").fetchone()[0]
     assert metrics == 2 * len(findings)

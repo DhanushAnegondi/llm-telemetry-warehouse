@@ -46,6 +46,7 @@ STATUS_ERROR = 2
 LONG_OUTPUT_TOKENS = 1018
 LONG_TURN_INDEX = 8
 KEEP_BUCKETS = 20
+ATE_ESCAPE = re.compile(r"(?<!\\)((?:\\\\)*)\\(?:u[0-9A-Fa-f]{0,3})?\*{4}")
 JSON_COMPACT = {"ensure_ascii": False, "separators": (",", ":")}
 
 
@@ -142,6 +143,20 @@ def _mask(value: object, pats: list[re.Pattern[str]]) -> tuple[object, int]:
     return value, 0
 
 
+def _content(text: str, counts: Counter[str]) -> object:
+    try:
+        return json.loads(text)
+    except ValueError:
+        pass
+    try:
+        value = json.loads(ATE_ESCAPE.sub(r"\1****", text))
+    except ValueError:
+        counts["content_not_json"] += 1
+        return text
+    counts["content_mask_repaired"] += 1
+    return value
+
+
 def keep_payload(span: SpanRow) -> bool:
     bucket = int.from_bytes(hashlib.sha256(span.trace_id).digest()[:8], "big") % 100
     return (
@@ -191,11 +206,7 @@ def decode(body: bytes, offset: int, pats: list[re.Pattern[str]]) -> Decoded:
                         if branch != STR:
                             content[kv.key] = _plain(kv.value)
                             continue
-                        try:
-                            content[kv.key] = json.loads(kv.value.string_value)
-                        except ValueError:
-                            content[kv.key] = kv.value.string_value
-                            counts["content_not_json"] += 1
+                        content[kv.key] = _content(kv.value.string_value, counts)
                     elif kv.key in TYPED:
                         column, want = TYPED[kv.key]
                         if branch == want:

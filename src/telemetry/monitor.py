@@ -44,9 +44,9 @@ LAG_MAX_S = 300.0
 CLOSE_LAG_MAX_S = 600.0
 MODELER_PASS_MAX_S = 30.0
 PAYLOAD_MAX_DAYS = 21.0
+PII_COUNTER = "lander_pii_hits"
 NO_BASELINE = ("no baseline", "no band yet")
 COUNTERS: dict[str, tuple[Severity, str]] = {
-    "lander_pii_hits": ("page", "collector"),
     "attr_type_errors": ("warn", "lander"),
     "content_not_json": ("warn", "lander"),
     "span_conflicts": ("warn", "modeler"),
@@ -200,9 +200,7 @@ def evaluate(inputs: Inputs, now: datetime) -> list[Finding]:
         *_judge(inputs.judge),
         *_stream(inputs, now),
         *_counters(inputs.counters),
-        Finding(
-            leak_hits("lander", int(inputs.counters.get("lander_pii_hits", 0))), "page", "collector"
-        ),
+        Finding(leak_hits("lander", int(inputs.counters.get(PII_COUNTER, 0))), "page", "collector"),
         Finding(
             _limit(
                 "trace_close_lag_p95_s",
@@ -274,7 +272,9 @@ def collect(
 ) -> Inputs:
     since = {"since": now - WINDOW}
     next_offset, last_commit_at = conn.execute(_sql("stream_commit"), {"stream": STREAM}).fetchone()
-    counters = dict(conn.execute(_sql("counters"), {**since, "names": list(COUNTERS)}).fetchall())
+    counters = dict(
+        conn.execute(_sql("counters"), {**since, "names": [*COUNTERS, PII_COUNTER]}).fetchall()
+    )
     judge = [
         (key, day, (passes, total), latest)
         for key, day, passes, total, latest in conn.execute(_sql("judge_band")).fetchall()

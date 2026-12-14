@@ -1,3 +1,4 @@
+import json
 from dataclasses import replace
 from pathlib import Path
 
@@ -166,3 +167,33 @@ def test_parent_span_id_of_the_wrong_length_is_undecodable():
 def test_all_zero_parent_span_id_is_a_root():
     body = request(("traffic", [span(TRACE_A, ROOT_A, "chat_turn", H05, H05, parent=bytes(8))]))
     assert [s.parent_span_id for s in otlp.decode(body, 12, PATS).spans] == [None]
+
+
+def masked_like_the_collector(text: str) -> str:
+    raw = json.dumps([{"parts": [{"type": "text", "content": text}]}], separators=(",", ":"))
+    return pii.scan(raw, PATS)[0]
+
+
+@pytest.mark.parametrize(
+    ("text", "kept"),
+    [
+        ("hi\nbob@example.com", "hi****"),
+        ("é 555-123-4567", "****"),
+        ("a\\bob@example.com and\nbob@example.com", "a\\**** and****"),
+    ],
+)
+def test_a_mask_that_ate_a_json_escape_still_lands_structured_content(text, kept):
+    attr = masked_like_the_collector(text)
+    with pytest.raises(ValueError, match="escape"):
+        json.loads(attr)
+    body = request(
+        (
+            "assistant",
+            [span(TRACE_A, ROOT_A, "chat", H05, H05 + S, {"gen_ai.input.messages": attr})],
+        )
+    )
+    d = otlp.decode(body, 3, PATS)
+    assert d.counts == {"spans_decoded": 1, "content_mask_repaired": 1}
+    assert json.loads(d.payloads[0].content_json) == [
+        {"parts": [{"type": "text", "content": kept}]}
+    ]

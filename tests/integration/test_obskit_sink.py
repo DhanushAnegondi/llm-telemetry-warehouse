@@ -8,6 +8,8 @@ import pytest
 
 from obskit import Alert, Result, alert, notify, record, resolve
 
+pytestmark = pytest.mark.integration
+
 
 def make_alert(key="k1", severity="page"):
     return Alert("freshness", "rc.clean", severity, "platform-obs", "rc.clean is 600 s old", key)

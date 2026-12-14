@@ -12,7 +12,7 @@ ADMIN_DSN = "postgresql://{u}:{p}@127.0.0.1:55432/ltw".format(
     u=os.environ.get("POSTGRES_USER") or "ltw_admin",
     p=os.environ.get("POSTGRES_PASSWORD") or "ltw_dev_admin",
 )
-MIGRATIONS = sorted((Path(__file__).parents[3] / "sql/migrations").glob("000[12]_*.sql"))
+MIGRATIONS = sorted((Path(__file__).parents[2] / "sql/migrations").glob("000[12]_*.sql"))
 
 
 @pytest.fixture

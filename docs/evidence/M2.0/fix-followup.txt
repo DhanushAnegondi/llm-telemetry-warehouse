@@ -1,0 +1,15 @@
+run_id: 2026-12-14-M2.0-fix
+D content_not_json 29 (27 invalid \escape, 2 invalid \uXXXX): root cause
+  shape 1: serialized `\n` + email-class letters  -> `\****`   (email class takes the `n`)
+  shape 2: serialized `\u00XX` hex digits + phone -> `\u00X****` (phone pattern takes digits)
+  Collector config is Go RE2: no lookbehind, so a pattern anchor is not possible; producers
+  cannot avoid `\n`. Fix in otlp.py: on ValueError, drop the eaten escape (`\****`,
+  `\u<0-3 hex>****` -> `****`, an even run of backslashes kept) and re-parse; counted as
+  content_mask_repaired (lander metric); a still-bad string stays content_not_json.
+  Proof: unit tests on crafted strings through the repo's own Collector patterns; the live
+  Collector is not exercised here, M3.1 shows content_not_json 0 on a day.
+SIGTERM: python -m telemetry lander|modeler|monitor exit 0 on SIGTERM (finally blocks run); batch commands keep the default kill.
+Monitor: lander_pii_hits stays a collected input of pii_leak_hits, no longer its own alert.
+dq trace_multi_source: flags a trace whose first or last span file has another source than
+  the trace. Limit: a middle file of another source is not seen (landing files hold no trace ids).
+Moved tests/unit/obskit/{conftest,test_sink}.py to tests/integration/ (need Postgres).

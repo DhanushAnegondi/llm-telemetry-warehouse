@@ -35,6 +35,7 @@ def test_two_traces_with_one_duplicate_land_as_hand_counted(tmp_path):
         "lander_pii_hits": 1,
         "attr_type_errors": 1,
         "content_not_json": 1,
+        "content_mask_repaired": 0,
         "source_other": 0,
     }
     hour05 = "event_date=2024-02-17/hour=05"
