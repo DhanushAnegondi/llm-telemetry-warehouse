@@ -1,0 +1,22 @@
+smoke run 2026-12-14T20:35:42Z
+$ OTEL_EXPORTER_OTLP_ENDPOINT=http://127.0.0.1:4318 uv run python docs/evidence/M1.3/smoke.py data/raw/wildchat/train-00013-of-00014.parquet
+before otlp_spans	5
+turns_sent=10 spans_dropped=0 export_failures=0
+first turn 2613861 2024-04-02T14:41:07+00:00
+last turn  2614200 2024-04-02T15:19:31+00:00
+exit=0
+after (separate command, 2026-12-14T20:35:46Z)
+$ docker exec ltw-rabbitmq rabbitmqctl list_queues name messages
+otlp_spans	5
+exit=0
+
+recheck (2026-12-14T20:36:02Z): stream message count is refreshed by the broker's stats timer
+$ docker exec ltw-rabbitmq rabbitmqctl list_queues name messages
+otlp_spans	6
+
+last stream message decoded (scripts/spikes/common.py read_stream, names and times only)
+offset 5 spans 21
+span names {'chat': 10, 'chat_turn': 10, 'ltw.end_of_run': 1}
+end_of_run start=end [(1712071171000000000, 1712071171000000000)]
+trace ids distinct 11
+exit=0
