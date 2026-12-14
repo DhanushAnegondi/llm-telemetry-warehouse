@@ -66,9 +66,6 @@ class _CountingExporter(SpanExporter):
     def shutdown(self) -> None:
         self._inner.shutdown()
 
-    def force_flush(self, timeout_millis: int = FLUSH_TIMEOUT_MS) -> bool:
-        return self._inner.force_flush(timeout_millis)
-
 
 class _DropCounter(logging.Handler):
     def __init__(self) -> None:
