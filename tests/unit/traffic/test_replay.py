@@ -40,8 +40,8 @@ A2 = (
     "(Ph∈)-S-S-S-S-(Ph∈), where Ph stands for the phenyl group (C6H5)."
 )
 INPUT_JSON = (
-    '[{"role":"user","parts":[{"type":"text","content":"(A\\u2208=Letters bonding to), my '
-    "modelled chemical formula is (A\\u2208)-CH-CH-CH-CH-CH-CH-(A\\u2208), name: benzene"
+    '[{"role":"user","parts":[{"type":"text","content":"(A∈=Letters bonding to), my '
+    "modelled chemical formula is (A∈)-CH-CH-CH-CH-CH-CH-(A∈), name: benzene"
     '"}]},{"role":"assistant","parts":[{"type":"text","content":"Correct! The chemical '
     "formula for benzene is C6H6, with alternate double bonds between carbon atoms. Each "
     'carbon atom is bonded to one hydrogen atom."}]},{"role":"user","parts":[{"type":"text",'
@@ -49,7 +49,7 @@ INPUT_JSON = (
 )
 OUTPUT_JSON = (
     '[{"role":"assistant","parts":[{"type":"text","content":"The chemical formula for phenyl '
-    "tetra-thio-tetrahedranide would be (Ph\\u2208)-S-S-S-S-(Ph\\u2208), where Ph stands for "
+    "tetra-thio-tetrahedranide would be (Ph∈)-S-S-S-S-(Ph∈), where Ph stands for "
     'the phenyl group (C6H5)."}]}]'
 )
 MODEL = "gpt-3.5-turbo-0125"

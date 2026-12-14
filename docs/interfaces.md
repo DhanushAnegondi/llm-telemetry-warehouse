@@ -312,7 +312,7 @@ Calibration report row = `eval.calibration` columns. Gate result (`docs/evidence
 | Command | Does | Exit |
 |---|---|---|
 | `python -m telemetry declare` | declares `otlp_spans` (idempotent); compose runs it before the Collector | 0 ok, 1 broker error |
-| `python -m telemetry lander` | loop; also expires payload files older than 21 d once an hour | 0 stop, 2 undecodable message (buffer before it committed first), 4 lock or fence lost |
+| `python -m telemetry lander` | loop; also expires payload files older than 21 d once an hour | 0 stop (an undecodable message is skipped: ledger n_dlq 1, page alert `undecodable`), 2 refused `--skip-offset`, 4 lock or fence lost |
 | `python -m telemetry lander --skip-offset N` | commits offset N alone with n_dlq = 1 | 0, 2 when N != next_offset |
 | `python -m telemetry modeler [--once]` | loop or one pass | 0, 4 lock |
 | `python -m telemetry modeler --reprice --from T1 --to T2` | restates traces overlapping [T1, T2) at current prices; `LTW_PRICE_DRILL=1` includes drill rows (drill only) | 0, 4 lock |

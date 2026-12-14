@@ -164,3 +164,38 @@ def test_traffic_cli_shuts_down_when_replay_finds_no_turns(monkeypatch):
         cli.main(["--month", "2024-02", "--root", "x", "--run", "r"])
 
     assert stopped == [True]
+
+
+def test_content_is_utf8_json_with_lone_surrogates_replaced_and_counted():
+    producer, exporter = live()
+    inputs = [{"role": "user", "parts": [{"type": "text", "content": "é \ud83d 555"}]}]
+    outputs = [{"role": "assistant", "parts": [{"type": "text", "content": "\udcf1\ud83d"}]}]
+
+    with genai.chat_span(producer, "gpt-4", "openai") as s:
+        genai.record_content(s, inputs, outputs)
+    genai.end_of_run(producer, AT_NS, 1)
+
+    attrs = by_name(exporter)["chat gpt-4"].attributes
+    assert attrs["gen_ai.input.messages"] == (
+        '[{"role":"user","parts":[{"type":"text","content":"é � 555"}]}]'
+    )
+    assert attrs["gen_ai.output.messages"].endswith('"content":"��"}]}]')
+    assert attrs["app.content.surrogates_replaced"] == 3
+
+
+def test_export_batches_hold_at_most_128_spans():
+    sizes = []
+
+    class Batches(InMemorySpanExporter):
+        def export(self, spans):
+            sizes.append(len(spans))
+            return super().export(spans)
+
+    producer = genai.setup("traffic", Batches())
+    for _ in range(300):
+        with genai.span(producer, "chat_turn", SpanKind.SERVER, AT_NS):
+            pass
+    genai.end_of_run(producer, AT_NS, 300)
+
+    assert sum(sizes) == 301
+    assert max(sizes) == 128

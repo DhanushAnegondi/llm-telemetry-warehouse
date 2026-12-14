@@ -1,0 +1,125 @@
+M3.1 write-path fix, run_id 2026-12-14-M3.1-fix, base 2c526cf. Scratch scripts lived in the agent scratchpad;
+every Collector below is a scratch container (drill-collector-<pid>) on a scratch stream, removed after use.
+
+== 1. Lander crash: where the lone surrogate comes from
+$ uv run python scan.py <raw> 2024-02          (every turn, history and reply, searched for U+D800..U+DFFF)
+turns 89336 conversations_with_lone_surrogate 0
+reading: WildChat Feb 2024 holds no lone surrogate; the brief's "broken emoji half" hypothesis is refuted.
+$ uv run python offset589.py 589 946           (read-only consume of the shared otlp_spans, otlp.decode per message)
+offset 605 decode raised UnicodeEncodeError
+ FAIL conversation_hash 255d62e2ad****bd1124d5c UnicodeEncodeError 'utf-8' codec can't encode character '\ud83d' in position 1346: surrogates not a
+   gen_ai.input.messages \ud83d\udcf**** shape 'aaaaa \\aa99a\\aaaa****9\\a\\aa'
+offset 606 decode raised UnicodeEncodeError   (same span, redelivered)
+messages read 944
+real conversation_hash (from the shards): 255d62e2ad8313107496975bd1124d5c, day 2024-02-14 (text not recorded)
+cause: the producer sent ensure_ascii JSON, so an emoji travelled as the escape pair \ud83d\udcfX. The Collector
+phone pattern matched from the pair's last hex digit into the following digits and masked them, leaving
+\ud83d\udcf****. otlp ATE_ESCAPE repaired that to \ud83d****, json.loads returned a lone high surrogate, and
+_text_bytes .encode() raised at otlp.py:127. Offset 589 is the first message of the unflushed batch that held 605.
+The Collector also masked digits inside the conversation id attribute itself (255d62e2ad****bd1124d5c).
+
+== 2. Export 400s: hypotheses on a scratch Collector (repo config, otel/opentelemetry-collector-contrib:0.167.0)
+$ uv run python post400.py
+control_small: request_bytes=135 status=200 body=b'\n\x00'
+h1_invalid_utf8: request_bytes=123 status=200 body=b'\n\x00'
+h2_19MiB: request_bytes=19001502 status=200 body=b'\n\x00'
+h2_21MiB: request_bytes=22001733 status=400 body=b'\x08\x03\x12\x1chttp: request body too large'
+collector log lines after ready: [only 'Everything is ready']
+H1 (invalid UTF-8 in a string field) refuted: 200. H2 (body over the 20 MiB receiver limit) confirmed: 400, nothing logged.
+$ uv run python repro.py scan <raw> 2024-02
+spans 178673 max_span_bytes 924673
+window 512: max_bytes=26264853 windows_over_20MiB=136 worst_turn_index=5067
+window 256: max_bytes=16670014 windows_over_20MiB=0 worst_turn_index=5156
+window 128: max_bytes=9197256 windows_over_20MiB=0 worst_turn_index=5228
+window 64: max_bytes=6427589 windows_over_20MiB=0 worst_turn_index=5252
+lander_side_matches_after_collector_mask []
+exit=0
+(the scan line 'lander_side_matches_after_collector_mask' above ran with the NEW config in cwd; with the old config the
+ same scan printed: lander_side_matches_after_collector_mask [(('pattern1', 'ctrl_whitespace'), 2770)])
+
+== Reproduction: turns 5067..5322 (512 spans, the largest 512-span window of the month)
+$ uv run python send.py   (BEFORE: genai at 2c526cf)
+turns_sent=256 spans_dropped=0 export_failures=512
+Failed to export spans batch code: 400, reason: Bad Request
+collector error/warn log lines: 1
+exit=0
+$ uv run python send.py   (AFTER: this change)
+turns_sent=256 spans_dropped=0 export_failures=0
+
+collector error/warn log lines: 1
+exit=0
+
+== 3. PII: the Collector saw JSON text, the lander decoded text. Old phone pattern separator [\s.-] cannot match the
+   two characters \n of an escaped newline or tab, so phones split by line breaks passed the Collector (pattern1,
+   class ctrl_whitespace: 2770 matches over the month, 0 in every other class; pattern0 email: 0).
+   New separator (?:[\s.-]|\\{1,2}[nrt]) in collector/config.yaml; pii.py reads the same list, so both agree.
+== PII: crafted strings through a scratch Collector with this collector/config.yaml
+$ uv run python pii_crafted.py
+post status 200
+newline                masked_by_collector=1 missed_by_collector_masked_by_lander=0
+tab                    masked_by_collector=1 missed_by_collector_masked_by_lander=0
+literal_backslash_n    masked_by_collector=1 missed_by_collector_masked_by_lander=0
+email_after_accent     masked_by_collector=1 missed_by_collector_masked_by_lander=0
+phone_after_emoji      masked_by_collector=1 missed_by_collector_masked_by_lander=0
+gap_arabic_digits      masked_by_collector=0 missed_by_collector_masked_by_lander=1
+gap_nbsp               masked_by_collector=0 missed_by_collector_masked_by_lander=1
+exit=0
+gap (RE2 \d and \s are ASCII, Python re is Unicode; RE2 \p{Nd} is not valid Python re): non-ASCII digits and spaces.
+measured over Feb 2024 with the old config: 0 matches in classes nonascii_digit and nonascii_space.
+
+== Verify: two real days (largest window day and crash day), real producer -> scratch Collector -> scratch stream -> otlp.decode
+$ uv run python verify.py <raw> <config> <root>
+genai from b-36dd8edb24ec/scratchpad/etl-m31fix/old | config old
+crash conversation_hash 255d62e2ad8313107496975bd1124d5c day 2024-02-14
+largest 512-span window starts at turn 5067, day 2024-02-03
+days=['2024-02-03', '2024-02-14'] turns_sent=5246 spans_dropped=0 export_failures=0
+stream messages=82 spans=10237 lander_decode_crashes={'UnicodeEncodeError': 2} counts={'spans_decoded': 10237, 'content_mask_repaired': 70} lander_pii_hits_kept_payloads=23
+container left: 0
+exit=0
+
+== AFTER (this change): two real days, real producer -> scratch Collector (this config) -> scratch stream -> otlp.decode
+$ uv run python verify.py <raw> <config> <root>
+genai from claude/worktrees/agent-ac0d2061b87a9ba1e | config agent-ac0d2061b87a9ba1e
+crash conversation_hash 255d62e2ad8313107496975bd1124d5c day 2024-02-14
+largest 512-span window starts at turn 5067, day 2024-02-03
+days=['2024-02-03', '2024-02-14'] turns_sent=5246 spans_dropped=0 export_failures=0
+stream messages=82 spans=10493 lander_decode_crashes={} counts={'spans_decoded': 10493, 'content_mask_repaired': 67} lander_pii_hits_kept_payloads=0
+container left: 0
+exit=0
+
+== RED on unchanged code (2c526cf)
+$ uv run pytest -q <4 new unit tests>
+E               UnicodeEncodeError: 'utf-8' codec can't encode character '\ud83d' in position 5: surrogates not allowed
+E       assert '[{"role":"us...d83d 555"}]}]' == '[{"role":"us..."é � 555"}]}]'
+E         
+E         Skipping 41 identical leading characters in diff, use -v to show
+E         - content":"é � 555"}]}]
+E         + content":"\u00e9 \ud83d 555"}]}]
+E       assert 300 == 128
+E        +  where 300 = max([300, 1])
+E       AssertionError: assert [{'content': ..., mail ****'}] == [{'content': ..., mail ****'}]
+E         
+E         At index 0 diff: {'content': 'call 555\n123\t4567 or 555\r123 4567, mail ****'} != {'content': 'call **** or ****, mail ****'}
+E         Use -v to get more diff
+FAILED tests/unit/telemetry/test_otlp.py::test_a_mask_that_split_a_surrogate_pair_lands_as_content_not_json
+FAILED tests/unit/genai/test_genai.py::test_content_is_utf8_json_with_lone_surrogates_replaced_and_counted
+FAILED tests/unit/genai/test_genai.py::test_export_batches_hold_at_most_128_spans
+FAILED tests/unit/telemetry/test_pii.py::test_collector_patterns_mask_a_phone_split_by_json_escaped_whitespace
+4 failed in 0.09s
+exit=1
+== RED integration (lander.py at HEAD, new tests)
+E       assert 2 == 0
+E       assert 2 == 0
+FAILED tests/integration/test_lander.py::test_undecodable_message_commits_the_buffer_then_is_dead_lettered_with_a_page
+FAILED tests/integration/test_lander.py::test_a_parent_span_id_of_the_wrong_length_takes_the_undecodable_path
+2 failed, 10 deselected in 3.33s
+
+== GREEN (this change)
+$ uv run pytest -q <4 new unit tests> tests/integration/test_lander.py -k undecodable
+6 passed, 10 deselected in 2.96s
+exit=0
+
+== Gate
+$ uv run ruff format --check . && uv run ruff check . && uv run pytest tests/unit -q
+122 files already formatted / All checks passed! / 267 passed, 2 skipped in 4.64s / exit=0
+(tests/unit/traffic/test_replay.py expectation moved from ∈ escapes to the raw character: content is now UTF-8 JSON)
