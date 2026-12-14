@@ -1,0 +1,95 @@
+dqkit: error: the following arguments are required: command
+=========================== short test summary info ============================
+FAILED tests/unit/dqkit/test_discover.py::test_main_exits_2_on_a_bad_check_name_and_on_a_missing_directory
+!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!
+1 failed, 5 passed in 0.22s
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+src/dqkit/runner.py:89: in main
+    args = parser.parse_args(argv)
+           ^^^^^^^^^^^^^^^^^^^^^^^
+/usr/lib/python3.12/argparse.py:1908: in parse_args
+    args, argv = self.parse_known_args(args, namespace)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/usr/lib/python3.12/argparse.py:1941: in parse_known_args
+    namespace, args = self._parse_known_args(args, namespace)
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/usr/lib/python3.12/argparse.py:2190: in _parse_known_args
+    self.error(_('the following arguments are required: %s') %
+/usr/lib/python3.12/argparse.py:2677: in error
+    self.exit(2, _('%(prog)s: error: %(message)s\n') % args)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = ArgumentParser(prog='dqkit', usage=None, description=None, formatter_class=<class 'argparse.HelpFormatter'>, conflict_handler='error', add_help=True)
+status = 2
+message = 'dqkit: error: the following arguments are required: command\n'
+
+    def exit(self, status=0, message=None):
+        if message:
+            self._print_message(message, _sys.stderr)
+>       _sys.exit(status)
+E       SystemExit: 2
+
+/usr/lib/python3.12/argparse.py:2664: SystemExit
+----------------------------- Captured stderr call -----------------------------
+usage: dqkit [-h] [--checks-dir CHECKS_DIR] [--only ONLY] {run}
+dqkit: error: the following arguments are required: command
+=========================== short test summary info ============================
+FAILED tests/unit/dqkit/test_discover.py::test_main_exits_2_on_a_bad_check_name_and_on_a_missing_directory
+FAILED tests/integration/test_dq_checks.py::test_trace_vs_gold_clean_state_passes
+FAILED tests/integration/test_dq_checks.py::test_trace_vs_gold_reports_a_duplicate_span_once_and_does_not_double_the_cost
+FAILED tests/integration/test_dq_checks.py::test_trace_vs_gold_flags_the_one_trace_that_differs[cost_usd-value0-cost_differs]
+FAILED tests/integration/test_dq_checks.py::test_trace_vs_gold_flags_the_one_trace_that_differs[input_tokens-151-tokens_differ]
+FAILED tests/integration/test_dq_checks.py::test_trace_vs_gold_flags_the_one_trace_that_differs[output_tokens-16-tokens_differ]
+FAILED tests/integration/test_dq_checks.py::test_trace_vs_gold_flags_a_missing_run_and_a_gold_trace_the_mart_lacks
+FAILED tests/integration/test_dq_checks.py::test_trace_vs_gold_a_null_cost_in_gold_is_one_violation_not_a_silent_zero
+FAILED tests/integration/test_dq_checks.py::test_trace_vs_gold_skips_without_a_lake
+FAILED tests/integration/test_dq_checks.py::test_hourly_vs_daily_clean_state_passes
+FAILED tests/integration/test_dq_checks.py::test_hourly_vs_daily_is_exact_on_every_measure[cost_usd-value0-cost_usd]
+FAILED tests/integration/test_dq_checks.py::test_hourly_vs_daily_is_exact_on_every_measure[calls-4-calls]
+FAILED tests/integration/test_dq_checks.py::test_hourly_vs_daily_is_exact_on_every_measure[unpriced_calls-1-unpriced_calls]
+FAILED tests/integration/test_dq_checks.py::test_hourly_vs_daily_flags_a_group_missing_on_either_side
+FAILED tests/integration/test_dq_checks.py::test_hourly_vs_daily_ignores_a_day_whose_daily_run_is_older_than_the_manifest
+FAILED tests/integration/test_dq_checks.py::test_daily_stale_clean_state_passes_and_ignores_files_outside_the_day_window
+FAILED tests/integration/test_dq_checks.py::test_daily_stale_flags_the_day_with_a_newer_file
+FAILED tests/integration/test_dq_checks.py::test_price_scd2_clean_history_with_a_correction_and_a_drill_row_passes
+FAILED tests/integration/test_dq_checks.py::test_price_scd2_flags_a_gap - Val...
+FAILED tests/integration/test_dq_checks.py::test_price_scd2_flags_an_overlap
+FAILED tests/integration/test_dq_checks.py::test_price_scd2_flags_an_open_range_that_is_not_the_newest
+FAILED tests/integration/test_dq_checks.py::test_price_scd2_flags_a_tier_without_the_zero_tier
+FAILED tests/integration/test_dq_checks.py::test_drill_priced_is_zero_on_a_clean_state_and_names_the_trace_otherwise
+FAILED tests/integration/test_dq_checks.py::test_unpriced_calls_is_zero_on_a_clean_state_and_names_the_trace_otherwise
+FAILED tests/integration/test_dq_checks.py::test_orphan_rate_passes_at_exactly_0_1_percent_and_ignores_hours_outside_the_window
+FAILED tests/integration/test_dq_checks.py::test_orphan_rate_grades_the_rate_per_source[2-orphan_rate_over_0_1pct]
+FAILED tests/integration/test_dq_checks.py::test_orphan_rate_grades_the_rate_per_source[10-orphan_rate_over_0_1pct]
+FAILED tests/integration/test_dq_checks.py::test_orphan_rate_grades_the_rate_per_source[11-orphan_rate_over_1pct]
+FAILED tests/integration/test_dq_checks.py::test_invoice_month_passes_within_two_percent_per_model_and_in_total
+FAILED tests/integration/test_dq_checks.py::test_invoice_month_flags_one_model_over_two_percent
+FAILED tests/integration/test_dq_checks.py::test_invoice_month_flags_the_total_and_each_model_when_everything_is_off
+FAILED tests/integration/test_dq_checks.py::test_invoice_month_flags_a_model_on_one_side_only_and_a_blank_cost
+FAILED tests/integration/test_dq_checks.py::test_invoice_month_skips_with_a_message_when_the_invoice_or_the_month_is_absent
+FAILED tests/integration/test_dq_checks.py::test_assistant_usage_clean_log_matches_the_mart
+FAILED tests/integration/test_dq_checks.py::test_assistant_usage_a_null_cache_field_counts_as_zero
+FAILED tests/integration/test_dq_checks.py::test_assistant_usage_flags_each_disagreement_on_its_own_key
+FAILED tests/integration/test_dq_checks.py::test_assistant_usage_flags_tokens_cost_and_one_sided_traces
+FAILED tests/integration/test_dq_checks.py::test_assistant_usage_flags_a_one_hour_cache_write_and_a_repeated_response_id
+FAILED tests/integration/test_dq_checks.py::test_assistant_usage_skips_without_a_log
+FAILED tests/integration/test_dq_checks.py::test_payload_leak_masked_and_null_content_pass
+FAILED tests/integration/test_dq_checks.py::test_payload_leak_names_file_and_row_but_never_prints_the_text
+FAILED tests/integration/test_dq_checks.py::test_payload_leak_scans_every_live_eval_version
+FAILED tests/integration/test_dq_checks.py::test_payload_leak_skips_when_no_store_exists
+FAILED tests/integration/test_dq_checks.py::test_eval_version_immutable_clean_and_retired_versions_pass
+FAILED tests/integration/test_dq_checks.py::test_eval_version_immutable_flags_a_single_changed_byte
+FAILED tests/integration/test_dq_checks.py::test_eval_version_immutable_flags_a_missing_file_and_a_manifest_that_disagrees
+FAILED tests/integration/test_dq_checks.py::test_eval_version_immutable_skips_with_no_versions_registered
+FAILED tests/integration/test_dq_checks.py::test_run_records_pass_fail_and_error_in_ops_dq_result_and_does_not_record_a_skip
+FAILED tests/integration/test_dq_checks.py::test_a_check_that_writes_is_rolled_back_and_still_recorded
+FAILED tests/integration/test_dq_checks.py::test_violations_are_capped_at_one_thousand_rows
+FAILED tests/integration/test_dq_checks.py::test_main_exit_code_gates_on_error_severity_violations[names0-0]
+FAILED tests/integration/test_dq_checks.py::test_main_exit_code_gates_on_error_severity_violations[names1-0]
+FAILED tests/integration/test_dq_checks.py::test_main_exit_code_gates_on_error_severity_violations[names2-1]
+FAILED tests/integration/test_dq_checks.py::test_main_exit_code_gates_on_error_severity_violations[names3-0]
+FAILED tests/integration/test_dq_checks.py::test_main_exit_code_gates_on_error_severity_violations[names4-2]
+FAILED tests/integration/test_dq_checks.py::test_main_exit_code_gates_on_error_severity_violations[names5-2]
+FAILED tests/integration/test_dq_checks.py::test_main_only_runs_the_named_check
+FAILED tests/integration/test_dq_checks.py::test_the_shipped_checks_pass_or_skip_on_a_migrated_empty_database
+58 failed, 7 passed in 10.55s

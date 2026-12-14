@@ -35,3 +35,8 @@ labels:
 	uv run python scripts/build_labels.py $(RAW)/helpsteer2/validation.jsonl.gz data/labels/hs2-val-300-s1.jsonl
 
 .PHONY: prices labels drill-price
+
+dq:
+	DQ_CHECKS_DIR=dq/checks uv run python -m dqkit
+
+.PHONY: dq
