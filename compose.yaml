@@ -104,6 +104,29 @@ services:
     depends_on:
       postgres: {condition: service_healthy}
 
+  spark:
+    build:
+      context: .
+      dockerfile: docker/spark.Dockerfile
+    image: ltw-spark:dev
+    profiles: ["spark"]
+    restart: "no"
+    mem_limit: 1536m
+    user: "${LTW_UID:-1000}:${LTW_GID:-1000}"
+    entrypoint:
+      - /opt/spark/bin/spark-submit
+      - --master
+      - local[2]
+      - --driver-memory
+      - 768m
+      - /opt/ltw/spark/daily.py
+    environment:
+      SPARK_USER: spark
+      HOME: /tmp
+    volumes:
+      - ./spark:/opt/ltw/spark:ro
+      - ${LTW_DATA_DIR:-./data}/lake:/data/lake
+
   monitor:
     image: ltw-app:dev
     container_name: ltw-monitor

@@ -1,0 +1,728 @@
+inputs=$(LTW_LAKE=/home/user/Downloads/Vertical/llm-telemetry-warehouse/data/lake uv run python -m telemetry daily-inputs --day 2024-02-17 --source traffic) \
+&& docker compose --profile spark run --rm --build spark --inputs /data/lake/${inputs#/home/user/Downloads/Vertical/llm-telemetry-warehouse/data/lake/} \
+&& run=$(basename $inputs .json) \
+&& LTW_LAKE=/home/user/Downloads/Vertical/llm-telemetry-warehouse/data/lake uv run python -m telemetry load-daily --day 2024-02-17 --source traffic --run ${run#inputs-}
+ Image ltw-spark:dev Building 
+#1 [internal] load local bake definitions
+#1 reading from stdin 647B done
+#1 DONE 0.0s
+
+#2 [internal] load build definition from spark.Dockerfile
+#2 transferring dockerfile: 505B done
+#2 DONE 0.0s
+
+#3 [internal] load metadata for docker.io/apache/spark:4.3.0
+#3 DONE 0.0s
+
+#4 [internal] load build context
+#4 transferring context: 1.54kB done
+#4 DONE 0.0s
+
+#5 [1/3] FROM docker.io/apache/spark:4.3.0@sha256:3dedc5c8665a6f472e2f0a3a828207a79a30785090ef325d3af219cb90a73d63
+#5 resolve docker.io/apache/spark:4.3.0@sha256:3dedc5c8665a6f472e2f0a3a828207a79a30785090ef325d3af219cb90a73d63 done
+#5 DONE 0.0s
+
+#6 [2/3] RUN pip install --no-cache-dir uv==0.12.0     && UV_PYTHON_INSTALL_DIR=/opt/python uv venv --python 3.12 /opt/venv     && useradd -u 1000 -M ltw     && uv pip install --no-cache --python /opt/venv/bin/python pandas==2.3.3 pyarrow==26.0.1
+#6 CACHED
+
+#7 [3/3] COPY src/telemetry /opt/ltw/telemetry
+#7 CACHED
+
+#8 exporting to image
+#8 exporting layers done
+#8 exporting manifest sha256:cfc69dee70d71bab134170520c486ff00692ce356d6220207b5125dc8b179d84 done
+#8 exporting config sha256:0e09e2950330d126cf40613e6b3ef9338d5062a485c8b4c687aae32c0c7e1dd9 done
+#8 exporting attestation manifest sha256:dcae922dc2b2ba7c704ece7f6e9e19aed9e4528f00fbb9498445abe150388b29 done
+#8 exporting manifest list sha256:87eb21c579d6d235abe1ef07cf911c7594db50bb232ac425dfeeae6b6cbeb3fe done
+#8 naming to docker.io/library/ltw-spark:dev done
+#8 unpacking to docker.io/library/ltw-spark:dev done
+#8 DONE 0.1s
+
+#9 resolving provenance for metadata file
+#9 DONE 0.0s
+ Image ltw-spark:dev Built 
+ Container ltw-spark-run-705100ae74fe Creating 
+ Container ltw-spark-run-705100ae74fe Created 
+WARNING: Using incubator modules: jdk.incubator.vector
+Using Spark's default log4j profile: org/apache/spark/log4j2-defaults.properties
+26/12/14 21:11:30 INFO SparkContext: Running Spark version 4.3.0
+26/12/14 21:11:30 INFO SparkContext: OS info Linux, 7.0.0-44-generic, amd64
+26/12/14 21:11:30 INFO SparkContext: Java version 21.0.13+9-LTS
+26/12/14 21:11:30 INFO ResourceUtils: ==============================================================
+26/12/14 21:11:30 INFO ResourceUtils: No custom resources configured for spark.driver.
+26/12/14 21:11:30 INFO ResourceUtils: ==============================================================
+26/12/14 21:11:30 INFO SparkContext: Submitted application: ltw-daily
+26/12/14 21:11:30 INFO SecurityManager: Changing view acls to: ltw,spark
+26/12/14 21:11:30 INFO SecurityManager: Changing modify acls to: ltw,spark
+26/12/14 21:11:30 INFO SecurityManager: Changing view acls groups to: ltw,spark
+26/12/14 21:11:30 INFO SecurityManager: Changing modify acls groups to: ltw,spark
+26/12/14 21:11:30 INFO SecurityManager: SecurityManager: authentication disabled; ui acls disabled; users with view permissions: ltw, spark groups with view permissions: EMPTY; users with modify permissions: ltw, spark; groups with modify permissions: EMPTY; RPC SSL disabled
+26/12/14 21:11:30 WARN NativeCodeLoader: Unable to load native-hadoop library for your platform... using builtin-java classes where applicable
+26/12/14 21:11:30 INFO Utils: Successfully started service 'sparkDriver' on port 34201.
+26/12/14 21:11:30 INFO SparkEnv: Registering MapOutputTracker
+26/12/14 21:11:30 INFO SparkEnv: Registering BlockManagerMaster
+26/12/14 21:11:30 INFO BlockManagerMasterEndpoint: Using org.apache.spark.storage.DefaultTopologyMapper for getting topology information
+26/12/14 21:11:30 INFO BlockManagerMasterEndpoint: BlockManagerMasterEndpoint up
+26/12/14 21:11:30 INFO SparkEnv: Registering BlockManagerMasterHeartbeat
+26/12/14 21:11:30 INFO DiskBlockManager: Created local directory at /tmp/blockmgr-cc6686b1-934b-4d10-9a8a-87f8182c1e39
+26/12/14 21:11:30 INFO SparkEnv: Registering OutputCommitCoordinator
+26/12/14 21:11:30 INFO JettyUtils: Start Jetty 0.0.0.0:4040 for SparkUI
+26/12/14 21:11:31 INFO Utils: Successfully started service 'SparkUI' on port 4040.
+26/12/14 21:11:31 INFO ResourceProfile: Default ResourceProfile created, executor resources: Map(cores -> name: cores, amount: 1, script: , vendor: , memory -> name: memory, amount: 1024, script: , vendor: , offHeap -> name: offHeap, amount: 0, script: , vendor: ), task resources: Map(cpus -> name: cpus, amount: 1.0)
+26/12/14 21:11:31 INFO ResourceProfile: Limiting resource is cpu
+26/12/14 21:11:31 INFO ResourceProfileManager: Added ResourceProfile id: 0
+26/12/14 21:11:31 INFO SecurityManager: Changing view acls to: ltw,spark
+26/12/14 21:11:31 INFO SecurityManager: Changing modify acls to: ltw,spark
+26/12/14 21:11:31 INFO SecurityManager: Changing view acls groups to: ltw,spark
+26/12/14 21:11:31 INFO SecurityManager: Changing modify acls groups to: ltw,spark
+26/12/14 21:11:31 INFO SecurityManager: SecurityManager: authentication disabled; ui acls disabled; users with view permissions: ltw, spark groups with view permissions: EMPTY; users with modify permissions: ltw, spark; groups with modify permissions: EMPTY; RPC SSL disabled
+26/12/14 21:11:31 INFO StreamingShuffleManager: Using StreamingShuffleManager
+26/12/14 21:11:31 INFO Executor: Starting executor ID driver on host ad13d7760317
+26/12/14 21:11:31 INFO Executor: Running Spark version 4.3.0
+26/12/14 21:11:31 INFO Executor: OS info Linux, 7.0.0-44-generic, amd64
+26/12/14 21:11:31 INFO Executor: Java version 21.0.13+9-LTS
+26/12/14 21:11:31 INFO Executor: Starting executor with user classpath (userClassPathFirst = false): ''
+26/12/14 21:11:31 INFO Executor: Created or updated repl class loader org.apache.spark.util.MutableURLClassLoader@690332b9 for default.
+26/12/14 21:11:31 INFO Utils: Successfully started service 'org.apache.spark.network.netty.NettyBlockTransferService' on port 33649.
+26/12/14 21:11:31 INFO NettyBlockTransferService: Server created on ad13d7760317:33649
+26/12/14 21:11:31 INFO BlockManager: Using org.apache.spark.storage.RandomBlockReplicationPolicy for block replication policy
+26/12/14 21:11:31 INFO BlockManagerMaster: Registering BlockManager BlockManagerId(driver, ad13d7760317, 33649, None)
+26/12/14 21:11:31 INFO BlockManagerMasterEndpoint: Registering block manager ad13d7760317:33649 with 265.5 MiB RAM, BlockManagerId(driver, ad13d7760317, 33649, None)
+26/12/14 21:11:31 INFO BlockManagerMaster: Registered BlockManager BlockManagerId(driver, ad13d7760317, 33649, None)
+26/12/14 21:11:31 INFO BlockManager: Initialized BlockManager: BlockManagerId(driver, ad13d7760317, 33649, None)
+26/12/14 21:11:33 INFO SharedState: Setting hive.metastore.warehouse.dir ('null') to the value of spark.sql.warehouse.dir.
+26/12/14 21:11:33 INFO SharedState: Warehouse path is 'file:/opt/spark/work-dir/spark-warehouse'.
+spark 4.3.0 tz UTC ansi true files 53
+26/12/14 21:11:34 INFO HadoopFSUtils: Listing leaf files and directories in parallel under53 paths. The first several paths are: file:/data/lake/spans/source=traffic/event_date=2024-02-17/hour=00/otlp_spans-000000000000000-000000000000067.parquet, file:/data/lake/spans/source=traffic/event_date=2024-02-17/hour=01/otlp_spans-000000000000000-000000000000067.parquet, file:/data/lake/spans/source=traffic/event_date=2024-02-17/hour=02/otlp_spans-000000000000000-000000000000067.parquet, file:/data/lake/spans/source=traffic/event_date=2024-02-17/hour=03/otlp_spans-000000000000000-000000000000067.parquet, file:/data/lake/spans/source=traffic/event_date=2024-02-17/hour=04/otlp_spans-000000000000000-000000000000067.parquet, file:/data/lake/spans/source=traffic/event_date=2024-02-17/hour=05/otlp_spans-000000000000000-000000000000067.parquet, file:/data/lake/spans/source=traffic/event_date=2024-02-17/hour=06/otlp_spans-000000000000000-000000000000067.parquet, file:/data/lake/spans/source=traffic/event_date=2024-02-17/hour=07/otlp_spans-000000000000000-000000000000067.parquet, file:/data/lake/spans/source=traffic/event_date=2024-02-17/hour=08/otlp_spans-000000000000000-000000000000067.parquet, file:/data/lake/spans/source=traffic/event_date=2024-02-17/hour=09/otlp_spans-000000000000000-000000000000067.parquet.
+26/12/14 21:11:34 INFO SparkContext: Starting job: parquet at DirectMethodHandleAccessor.java:103
+26/12/14 21:11:34 INFO DAGScheduler: Got job 0 (parquet at DirectMethodHandleAccessor.java:103) with 53 output partitions
+26/12/14 21:11:34 INFO DAGScheduler: Final stage: ResultStage 0 (parquet at DirectMethodHandleAccessor.java:103)
+26/12/14 21:11:34 INFO DAGScheduler: Parents of final stage: List()
+26/12/14 21:11:34 INFO DAGScheduler: Missing parents: List()
+26/12/14 21:11:34 INFO DAGScheduler: Missing parents found for ResultStage 0: List()
+26/12/14 21:11:34 INFO DAGScheduler: Submitting ResultStage 0 (MapPartitionsRDD[6] at parquet at DirectMethodHandleAccessor.java:103), which has no missing parents
+26/12/14 21:11:34 INFO MemoryStore: MemoryStore started with capacity 265.5 MiB
+26/12/14 21:11:34 INFO MemoryStore: Block broadcast_0 stored as values in memory (estimated size 116.6 KiB, free 265.3 MiB)
+26/12/14 21:11:34 INFO MemoryStore: Block broadcast_0_piece0 stored as bytes in memory (estimated size 41.8 KiB, free 265.3 MiB)
+26/12/14 21:11:34 INFO SparkContext: Created broadcast 0 from broadcast at DAGScheduler.scala:2796
+26/12/14 21:11:34 INFO DAGScheduler: Submitting 53 missing tasks from ResultStage 0 (MapPartitionsRDD[6] at parquet at DirectMethodHandleAccessor.java:103) (first 15 tasks are for partitions Vector(0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14))
+26/12/14 21:11:34 INFO TaskSchedulerImpl: Adding task set 0.0 with 53 tasks resource profile 0
+26/12/14 21:11:34 INFO TaskSetManager: Starting task 0.0 in stage 0.0 (TID 0) (ad13d7760317,executor driver, partition 0, PROCESS_LOCAL, 9931 bytes) 
+26/12/14 21:11:34 INFO TaskSetManager: Starting task 1.0 in stage 0.0 (TID 1) (ad13d7760317,executor driver, partition 1, PROCESS_LOCAL, 9931 bytes) 
+26/12/14 21:11:34 INFO Executor: Running task 0.0 in stage 0.0 (TID 0)
+26/12/14 21:11:34 INFO Executor: Running task 1.0 in stage 0.0 (TID 1)
+26/12/14 21:11:34 INFO Executor: Finished task 0.0 in stage 0.0 (TID 0). 2954 bytes result sent to driver
+26/12/14 21:11:34 INFO Executor: Finished task 1.0 in stage 0.0 (TID 1). 2954 bytes result sent to driver
+26/12/14 21:11:34 INFO TaskSetManager: Starting task 2.0 in stage 0.0 (TID 2) (ad13d7760317,executor driver, partition 2, PROCESS_LOCAL, 9931 bytes) 
+26/12/14 21:11:34 INFO Executor: Running task 2.0 in stage 0.0 (TID 2)
+26/12/14 21:11:34 INFO TaskSetManager: Starting task 3.0 in stage 0.0 (TID 3) (ad13d7760317,executor driver, partition 3, PROCESS_LOCAL, 9931 bytes) 
+26/12/14 21:11:34 INFO Executor: Running task 3.0 in stage 0.0 (TID 3)
+26/12/14 21:11:34 INFO TaskSetManager: Finished task 0.0 in stage 0.0 (TID 0) in 182 ms on ad13d7760317 (executor driver) (1/53)
+26/12/14 21:11:34 INFO TaskSetManager: Finished task 1.0 in stage 0.0 (TID 1) in 155 ms on ad13d7760317 (executor driver) (2/53)
+26/12/14 21:11:34 INFO Executor: Finished task 2.0 in stage 0.0 (TID 2). 2997 bytes result sent to driver
+26/12/14 21:11:34 INFO TaskSetManager: Starting task 4.0 in stage 0.0 (TID 4) (ad13d7760317,executor driver, partition 4, PROCESS_LOCAL, 9931 bytes) 
+26/12/14 21:11:34 INFO Executor: Running task 4.0 in stage 0.0 (TID 4)
+26/12/14 21:11:34 INFO TaskSetManager: Finished task 2.0 in stage 0.0 (TID 2) in 43 ms on ad13d7760317 (executor driver) (3/53)
+26/12/14 21:11:34 INFO Executor: Finished task 3.0 in stage 0.0 (TID 3). 2954 bytes result sent to driver
+26/12/14 21:11:34 INFO TaskSetManager: Starting task 5.0 in stage 0.0 (TID 5) (ad13d7760317,executor driver, partition 5, PROCESS_LOCAL, 9931 bytes) 
+26/12/14 21:11:34 INFO TaskSetManager: Finished task 3.0 in stage 0.0 (TID 3) in 49 ms on ad13d7760317 (executor driver) (4/53)
+26/12/14 21:11:35 INFO Executor: Finished task 4.0 in stage 0.0 (TID 4). 2911 bytes result sent to driver
+26/12/14 21:11:35 INFO Executor: Running task 5.0 in stage 0.0 (TID 5)
+26/12/14 21:11:35 INFO TaskSetManager: Starting task 6.0 in stage 0.0 (TID 6) (ad13d7760317,executor driver, partition 6, PROCESS_LOCAL, 9931 bytes) 
+26/12/14 21:11:35 INFO Executor: Running task 6.0 in stage 0.0 (TID 6)
+26/12/14 21:11:35 INFO TaskSetManager: Finished task 4.0 in stage 0.0 (TID 4) in 18 ms on ad13d7760317 (executor driver) (5/53)
+26/12/14 21:11:35 INFO Executor: Finished task 5.0 in stage 0.0 (TID 5). 2911 bytes result sent to driver
+26/12/14 21:11:35 INFO Executor: Finished task 6.0 in stage 0.0 (TID 6). 2911 bytes result sent to driver
+26/12/14 21:11:35 INFO TaskSetManager: Starting task 7.0 in stage 0.0 (TID 7) (ad13d7760317,executor driver, partition 7, PROCESS_LOCAL, 9931 bytes) 
+26/12/14 21:11:35 INFO Executor: Running task 7.0 in stage 0.0 (TID 7)
+26/12/14 21:11:35 INFO TaskSetManager: Finished task 5.0 in stage 0.0 (TID 5) in 29 ms on ad13d7760317 (executor driver) (6/53)
+26/12/14 21:11:35 INFO TaskSetManager: Starting task 8.0 in stage 0.0 (TID 8) (ad13d7760317,executor driver, partition 8, PROCESS_LOCAL, 9931 bytes) 
+26/12/14 21:11:35 INFO Executor: Running task 8.0 in stage 0.0 (TID 8)
+26/12/14 21:11:35 INFO TaskSetManager: Finished task 6.0 in stage 0.0 (TID 6) in 27 ms on ad13d7760317 (executor driver) (7/53)
+26/12/14 21:11:35 INFO Executor: Finished task 7.0 in stage 0.0 (TID 7). 2911 bytes result sent to driver
+26/12/14 21:11:35 INFO TaskSetManager: Starting task 9.0 in stage 0.0 (TID 9) (ad13d7760317,executor driver, partition 9, PROCESS_LOCAL, 9931 bytes) 
+26/12/14 21:11:35 INFO Executor: Running task 9.0 in stage 0.0 (TID 9)
+26/12/14 21:11:35 INFO TaskSetManager: Finished task 7.0 in stage 0.0 (TID 7) in 24 ms on ad13d7760317 (executor driver) (8/53)
+26/12/14 21:11:35 INFO Executor: Finished task 8.0 in stage 0.0 (TID 8). 2911 bytes result sent to driver
+26/12/14 21:11:35 INFO TaskSetManager: Starting task 10.0 in stage 0.0 (TID 10) (ad13d7760317,executor driver, partition 10, PROCESS_LOCAL, 9931 bytes) 
+26/12/14 21:11:35 INFO Executor: Running task 10.0 in stage 0.0 (TID 10)
+26/12/14 21:11:35 INFO TaskSetManager: Finished task 8.0 in stage 0.0 (TID 8) in 17 ms on ad13d7760317 (executor driver) (9/53)
+26/12/14 21:11:35 INFO Executor: Finished task 9.0 in stage 0.0 (TID 9). 2954 bytes result sent to driver
+26/12/14 21:11:35 INFO TaskSetManager: Starting task 11.0 in stage 0.0 (TID 11) (ad13d7760317,executor driver, partition 11, PROCESS_LOCAL, 9931 bytes) 
+26/12/14 21:11:35 INFO Executor: Running task 11.0 in stage 0.0 (TID 11)
+26/12/14 21:11:35 INFO Executor: Finished task 10.0 in stage 0.0 (TID 10). 2954 bytes result sent to driver
+26/12/14 21:11:35 INFO TaskSetManager: Finished task 9.0 in stage 0.0 (TID 9) in 25 ms on ad13d7760317 (executor driver) (10/53)
+26/12/14 21:11:35 INFO TaskSetManager: Starting task 12.0 in stage 0.0 (TID 12) (ad13d7760317,executor driver, partition 12, PROCESS_LOCAL, 9931 bytes) 
+26/12/14 21:11:35 INFO Executor: Running task 12.0 in stage 0.0 (TID 12)
+26/12/14 21:11:35 INFO TaskSetManager: Finished task 10.0 in stage 0.0 (TID 10) in 24 ms on ad13d7760317 (executor driver) (11/53)
+26/12/14 21:11:35 INFO Executor: Finished task 11.0 in stage 0.0 (TID 11). 2911 bytes result sent to driver
+26/12/14 21:11:35 INFO Executor: Finished task 12.0 in stage 0.0 (TID 12). 2911 bytes result sent to driver
+26/12/14 21:11:35 INFO TaskSetManager: Starting task 13.0 in stage 0.0 (TID 13) (ad13d7760317,executor driver, partition 13, PROCESS_LOCAL, 9931 bytes) 
+26/12/14 21:11:35 INFO TaskSetManager: Starting task 14.0 in stage 0.0 (TID 14) (ad13d7760317,executor driver, partition 14, PROCESS_LOCAL, 9931 bytes) 
+26/12/14 21:11:35 INFO Executor: Running task 14.0 in stage 0.0 (TID 14)
+26/12/14 21:11:35 INFO TaskSetManager: Finished task 12.0 in stage 0.0 (TID 12) in 14 ms on ad13d7760317 (executor driver) (12/53)
+26/12/14 21:11:35 INFO Executor: Running task 13.0 in stage 0.0 (TID 13)
+26/12/14 21:11:35 INFO TaskSetManager: Finished task 11.0 in stage 0.0 (TID 11) in 17 ms on ad13d7760317 (executor driver) (13/53)
+26/12/14 21:11:35 INFO Executor: Finished task 13.0 in stage 0.0 (TID 13). 2868 bytes result sent to driver
+26/12/14 21:11:35 INFO TaskSetManager: Starting task 15.0 in stage 0.0 (TID 15) (ad13d7760317,executor driver, partition 15, PROCESS_LOCAL, 9931 bytes) 
+26/12/14 21:11:35 INFO Executor: Running task 15.0 in stage 0.0 (TID 15)
+26/12/14 21:11:35 INFO Executor: Finished task 14.0 in stage 0.0 (TID 14). 2911 bytes result sent to driver
+26/12/14 21:11:35 INFO TaskSetManager: Finished task 13.0 in stage 0.0 (TID 13) in 14 ms on ad13d7760317 (executor driver) (14/53)
+26/12/14 21:11:35 INFO TaskSetManager: Starting task 16.0 in stage 0.0 (TID 16) (ad13d7760317,executor driver, partition 16, PROCESS_LOCAL, 9931 bytes) 
+26/12/14 21:11:35 INFO Executor: Running task 16.0 in stage 0.0 (TID 16)
+26/12/14 21:11:35 INFO TaskSetManager: Finished task 14.0 in stage 0.0 (TID 14) in 15 ms on ad13d7760317 (executor driver) (15/53)
+26/12/14 21:11:35 INFO Executor: Finished task 15.0 in stage 0.0 (TID 15). 2911 bytes result sent to driver
+26/12/14 21:11:35 INFO TaskSetManager: Starting task 17.0 in stage 0.0 (TID 17) (ad13d7760317,executor driver, partition 17, PROCESS_LOCAL, 9931 bytes) 
+26/12/14 21:11:35 INFO Executor: Running task 17.0 in stage 0.0 (TID 17)
+26/12/14 21:11:35 INFO TaskSetManager: Finished task 15.0 in stage 0.0 (TID 15) in 19 ms on ad13d7760317 (executor driver) (16/53)
+26/12/14 21:11:35 INFO Executor: Finished task 16.0 in stage 0.0 (TID 16). 2954 bytes result sent to driver
+26/12/14 21:11:35 INFO TaskSetManager: Starting task 18.0 in stage 0.0 (TID 18) (ad13d7760317,executor driver, partition 18, PROCESS_LOCAL, 9931 bytes) 
+26/12/14 21:11:35 INFO Executor: Running task 18.0 in stage 0.0 (TID 18)
+26/12/14 21:11:35 INFO TaskSetManager: Finished task 16.0 in stage 0.0 (TID 16) in 20 ms on ad13d7760317 (executor driver) (17/53)
+26/12/14 21:11:35 INFO Executor: Finished task 17.0 in stage 0.0 (TID 17). 2911 bytes result sent to driver
+26/12/14 21:11:35 INFO TaskSetManager: Starting task 19.0 in stage 0.0 (TID 19) (ad13d7760317,executor driver, partition 19, PROCESS_LOCAL, 9931 bytes) 
+26/12/14 21:11:35 INFO TaskSetManager: Finished task 17.0 in stage 0.0 (TID 17) in 12 ms on ad13d7760317 (executor driver) (18/53)
+26/12/14 21:11:35 INFO Executor: Running task 19.0 in stage 0.0 (TID 19)
+26/12/14 21:11:35 INFO Executor: Finished task 18.0 in stage 0.0 (TID 18). 2911 bytes result sent to driver
+26/12/14 21:11:35 INFO TaskSetManager: Starting task 20.0 in stage 0.0 (TID 20) (ad13d7760317,executor driver, partition 20, PROCESS_LOCAL, 9931 bytes) 
+26/12/14 21:11:35 INFO TaskSetManager: Finished task 18.0 in stage 0.0 (TID 18) in 12 ms on ad13d7760317 (executor driver) (19/53)
+26/12/14 21:11:35 INFO Executor: Running task 20.0 in stage 0.0 (TID 20)
+26/12/14 21:11:35 INFO Executor: Finished task 19.0 in stage 0.0 (TID 19). 2911 bytes result sent to driver
+26/12/14 21:11:35 INFO TaskSetManager: Starting task 21.0 in stage 0.0 (TID 21) (ad13d7760317,executor driver, partition 21, PROCESS_LOCAL, 9931 bytes) 
+26/12/14 21:11:35 INFO Executor: Running task 21.0 in stage 0.0 (TID 21)
+26/12/14 21:11:35 INFO TaskSetManager: Finished task 19.0 in stage 0.0 (TID 19) in 12 ms on ad13d7760317 (executor driver) (20/53)
+26/12/14 21:11:35 INFO Executor: Finished task 21.0 in stage 0.0 (TID 21). 2868 bytes result sent to driver
+26/12/14 21:11:35 INFO TaskSetManager: Starting task 22.0 in stage 0.0 (TID 22) (ad13d7760317,executor driver, partition 22, PROCESS_LOCAL, 9931 bytes) 
+26/12/14 21:11:35 INFO Executor: Finished task 20.0 in stage 0.0 (TID 20). 2911 bytes result sent to driver
+26/12/14 21:11:35 INFO Executor: Running task 22.0 in stage 0.0 (TID 22)
+26/12/14 21:11:35 INFO TaskSetManager: Finished task 21.0 in stage 0.0 (TID 21) in 12 ms on ad13d7760317 (executor driver) (21/53)
+26/12/14 21:11:35 INFO TaskSetManager: Finished task 20.0 in stage 0.0 (TID 20) in 19 ms on ad13d7760317 (executor driver) (22/53)
+26/12/14 21:11:35 INFO TaskSetManager: Starting task 23.0 in stage 0.0 (TID 23) (ad13d7760317,executor driver, partition 23, PROCESS_LOCAL, 9931 bytes) 
+26/12/14 21:11:35 INFO Executor: Running task 23.0 in stage 0.0 (TID 23)
+26/12/14 21:11:35 INFO Executor: Finished task 22.0 in stage 0.0 (TID 22). 2954 bytes result sent to driver
+26/12/14 21:11:35 INFO TaskSetManager: Starting task 24.0 in stage 0.0 (TID 24) (ad13d7760317,executor driver, partition 24, PROCESS_LOCAL, 9931 bytes) 
+26/12/14 21:11:35 INFO Executor: Running task 24.0 in stage 0.0 (TID 24)
+26/12/14 21:11:35 INFO TaskSetManager: Finished task 22.0 in stage 0.0 (TID 22) in 20 ms on ad13d7760317 (executor driver) (23/53)
+26/12/14 21:11:35 INFO Executor: Finished task 23.0 in stage 0.0 (TID 23). 2954 bytes result sent to driver
+26/12/14 21:11:35 INFO TaskSetManager: Starting task 25.0 in stage 0.0 (TID 25) (ad13d7760317,executor driver, partition 25, PROCESS_LOCAL, 9931 bytes) 
+26/12/14 21:11:35 INFO TaskSetManager: Finished task 23.0 in stage 0.0 (TID 23) in 21 ms on ad13d7760317 (executor driver) (24/53)
+26/12/14 21:11:35 INFO Executor: Running task 25.0 in stage 0.0 (TID 25)
+26/12/14 21:11:35 INFO Executor: Finished task 24.0 in stage 0.0 (TID 24). 2911 bytes result sent to driver
+26/12/14 21:11:35 INFO TaskSetManager: Starting task 26.0 in stage 0.0 (TID 26) (ad13d7760317,executor driver, partition 26, PROCESS_LOCAL, 9931 bytes) 
+26/12/14 21:11:35 INFO TaskSetManager: Finished task 24.0 in stage 0.0 (TID 24) in 11 ms on ad13d7760317 (executor driver) (25/53)
+26/12/14 21:11:35 INFO Executor: Running task 26.0 in stage 0.0 (TID 26)
+26/12/14 21:11:35 INFO Executor: Finished task 25.0 in stage 0.0 (TID 25). 2911 bytes result sent to driver
+26/12/14 21:11:35 INFO TaskSetManager: Starting task 27.0 in stage 0.0 (TID 27) (ad13d7760317,executor driver, partition 27, PROCESS_LOCAL, 9931 bytes) 
+26/12/14 21:11:35 INFO Executor: Running task 27.0 in stage 0.0 (TID 27)
+26/12/14 21:11:35 INFO TaskSetManager: Finished task 25.0 in stage 0.0 (TID 25) in 14 ms on ad13d7760317 (executor driver) (26/53)
+26/12/14 21:11:35 INFO Executor: Finished task 26.0 in stage 0.0 (TID 26). 2911 bytes result sent to driver
+26/12/14 21:11:35 INFO TaskSetManager: Starting task 28.0 in stage 0.0 (TID 28) (ad13d7760317,executor driver, partition 28, PROCESS_LOCAL, 9931 bytes) 
+26/12/14 21:11:35 INFO TaskSetManager: Finished task 26.0 in stage 0.0 (TID 26) in 11 ms on ad13d7760317 (executor driver) (27/53)
+26/12/14 21:11:35 INFO Executor: Running task 28.0 in stage 0.0 (TID 28)
+26/12/14 21:11:35 INFO Executor: Finished task 27.0 in stage 0.0 (TID 27). 2911 bytes result sent to driver
+26/12/14 21:11:35 INFO TaskSetManager: Starting task 29.0 in stage 0.0 (TID 29) (ad13d7760317,executor driver, partition 29, PROCESS_LOCAL, 9931 bytes) 
+26/12/14 21:11:35 INFO Executor: Finished task 28.0 in stage 0.0 (TID 28). 2911 bytes result sent to driver
+26/12/14 21:11:35 INFO Executor: Running task 29.0 in stage 0.0 (TID 29)
+26/12/14 21:11:35 INFO TaskSetManager: Starting task 30.0 in stage 0.0 (TID 30) (ad13d7760317,executor driver, partition 30, PROCESS_LOCAL, 9931 bytes) 
+26/12/14 21:11:35 INFO Executor: Running task 30.0 in stage 0.0 (TID 30)
+26/12/14 21:11:35 INFO TaskSetManager: Finished task 28.0 in stage 0.0 (TID 28) in 14 ms on ad13d7760317 (executor driver) (28/53)
+26/12/14 21:11:35 INFO TaskSetManager: Finished task 27.0 in stage 0.0 (TID 27) in 20 ms on ad13d7760317 (executor driver) (29/53)
+26/12/14 21:11:35 INFO Executor: Finished task 30.0 in stage 0.0 (TID 30). 2954 bytes result sent to driver
+26/12/14 21:11:35 INFO Executor: Finished task 29.0 in stage 0.0 (TID 29). 2954 bytes result sent to driver
+26/12/14 21:11:35 INFO TaskSetManager: Starting task 31.0 in stage 0.0 (TID 31) (ad13d7760317,executor driver, partition 31, PROCESS_LOCAL, 9931 bytes) 
+26/12/14 21:11:35 INFO TaskSetManager: Finished task 30.0 in stage 0.0 (TID 30) in 22 ms on ad13d7760317 (executor driver) (30/53)
+26/12/14 21:11:35 INFO Executor: Running task 31.0 in stage 0.0 (TID 31)
+26/12/14 21:11:35 INFO TaskSetManager: Starting task 32.0 in stage 0.0 (TID 32) (ad13d7760317,executor driver, partition 32, PROCESS_LOCAL, 9931 bytes) 
+26/12/14 21:11:35 INFO Executor: Running task 32.0 in stage 0.0 (TID 32)
+26/12/14 21:11:35 INFO TaskSetManager: Finished task 29.0 in stage 0.0 (TID 29) in 27 ms on ad13d7760317 (executor driver) (31/53)
+26/12/14 21:11:35 INFO Executor: Finished task 31.0 in stage 0.0 (TID 31). 2911 bytes result sent to driver
+26/12/14 21:11:35 INFO Executor: Finished task 32.0 in stage 0.0 (TID 32). 2911 bytes result sent to driver
+26/12/14 21:11:35 INFO TaskSetManager: Starting task 33.0 in stage 0.0 (TID 33) (ad13d7760317,executor driver, partition 33, PROCESS_LOCAL, 9931 bytes) 
+26/12/14 21:11:35 INFO TaskSetManager: Finished task 31.0 in stage 0.0 (TID 31) in 19 ms on ad13d7760317 (executor driver) (32/53)
+26/12/14 21:11:35 INFO Executor: Running task 33.0 in stage 0.0 (TID 33)
+26/12/14 21:11:35 INFO TaskSetManager: Starting task 34.0 in stage 0.0 (TID 34) (ad13d7760317,executor driver, partition 34, PROCESS_LOCAL, 9931 bytes) 
+26/12/14 21:11:35 INFO Executor: Running task 34.0 in stage 0.0 (TID 34)
+26/12/14 21:11:35 INFO TaskSetManager: Finished task 32.0 in stage 0.0 (TID 32) in 18 ms on ad13d7760317 (executor driver) (33/53)
+26/12/14 21:11:35 INFO Executor: Finished task 34.0 in stage 0.0 (TID 34). 2911 bytes result sent to driver
+26/12/14 21:11:35 INFO Executor: Finished task 33.0 in stage 0.0 (TID 33). 2911 bytes result sent to driver
+26/12/14 21:11:35 INFO TaskSetManager: Starting task 35.0 in stage 0.0 (TID 35) (ad13d7760317,executor driver, partition 35, PROCESS_LOCAL, 9931 bytes) 
+26/12/14 21:11:35 INFO TaskSetManager: Finished task 34.0 in stage 0.0 (TID 34) in 15 ms on ad13d7760317 (executor driver) (34/53)
+26/12/14 21:11:35 INFO Executor: Running task 35.0 in stage 0.0 (TID 35)
+26/12/14 21:11:35 INFO TaskSetManager: Starting task 36.0 in stage 0.0 (TID 36) (ad13d7760317,executor driver, partition 36, PROCESS_LOCAL, 9931 bytes) 
+26/12/14 21:11:35 INFO TaskSetManager: Finished task 33.0 in stage 0.0 (TID 33) in 19 ms on ad13d7760317 (executor driver) (35/53)
+26/12/14 21:11:35 INFO Executor: Running task 36.0 in stage 0.0 (TID 36)
+26/12/14 21:11:35 INFO Executor: Finished task 36.0 in stage 0.0 (TID 36). 2954 bytes result sent to driver
+26/12/14 21:11:35 INFO TaskSetManager: Starting task 37.0 in stage 0.0 (TID 37) (ad13d7760317,executor driver, partition 37, PROCESS_LOCAL, 9931 bytes) 
+26/12/14 21:11:35 INFO Executor: Finished task 35.0 in stage 0.0 (TID 35). 2954 bytes result sent to driver
+26/12/14 21:11:35 INFO TaskSetManager: Starting task 38.0 in stage 0.0 (TID 38) (ad13d7760317,executor driver, partition 38, PROCESS_LOCAL, 9931 bytes) 
+26/12/14 21:11:35 INFO Executor: Running task 37.0 in stage 0.0 (TID 37)
+26/12/14 21:11:35 INFO Executor: Running task 38.0 in stage 0.0 (TID 38)
+26/12/14 21:11:35 INFO TaskSetManager: Finished task 35.0 in stage 0.0 (TID 35) in 25 ms on ad13d7760317 (executor driver) (36/53)
+26/12/14 21:11:35 INFO TaskSetManager: Finished task 36.0 in stage 0.0 (TID 36) in 24 ms on ad13d7760317 (executor driver) (37/53)
+26/12/14 21:11:35 INFO Executor: Finished task 38.0 in stage 0.0 (TID 38). 2911 bytes result sent to driver
+26/12/14 21:11:35 INFO Executor: Finished task 37.0 in stage 0.0 (TID 37). 2911 bytes result sent to driver
+26/12/14 21:11:35 INFO TaskSetManager: Starting task 39.0 in stage 0.0 (TID 39) (ad13d7760317,executor driver, partition 39, PROCESS_LOCAL, 9931 bytes) 
+26/12/14 21:11:35 INFO Executor: Running task 39.0 in stage 0.0 (TID 39)
+26/12/14 21:11:35 INFO TaskSetManager: Starting task 40.0 in stage 0.0 (TID 40) (ad13d7760317,executor driver, partition 40, PROCESS_LOCAL, 9931 bytes) 
+26/12/14 21:11:35 INFO TaskSetManager: Finished task 37.0 in stage 0.0 (TID 37) in 15 ms on ad13d7760317 (executor driver) (38/53)
+26/12/14 21:11:35 INFO TaskSetManager: Finished task 38.0 in stage 0.0 (TID 38) in 14 ms on ad13d7760317 (executor driver) (39/53)
+26/12/14 21:11:35 INFO Executor: Running task 40.0 in stage 0.0 (TID 40)
+26/12/14 21:11:35 INFO Executor: Finished task 39.0 in stage 0.0 (TID 39). 2911 bytes result sent to driver
+26/12/14 21:11:35 INFO Executor: Finished task 40.0 in stage 0.0 (TID 40). 2868 bytes result sent to driver
+26/12/14 21:11:35 INFO TaskSetManager: Starting task 41.0 in stage 0.0 (TID 41) (ad13d7760317,executor driver, partition 41, PROCESS_LOCAL, 9931 bytes) 
+26/12/14 21:11:35 INFO Executor: Running task 41.0 in stage 0.0 (TID 41)
+26/12/14 21:11:35 INFO TaskSetManager: Starting task 42.0 in stage 0.0 (TID 42) (ad13d7760317,executor driver, partition 42, PROCESS_LOCAL, 9931 bytes) 
+26/12/14 21:11:35 INFO Executor: Running task 42.0 in stage 0.0 (TID 42)
+26/12/14 21:11:35 INFO TaskSetManager: Finished task 39.0 in stage 0.0 (TID 39) in 15 ms on ad13d7760317 (executor driver) (40/53)
+26/12/14 21:11:35 INFO TaskSetManager: Finished task 40.0 in stage 0.0 (TID 40) in 14 ms on ad13d7760317 (executor driver) (41/53)
+26/12/14 21:11:35 INFO Executor: Finished task 42.0 in stage 0.0 (TID 42). 2954 bytes result sent to driver
+26/12/14 21:11:35 INFO TaskSetManager: Starting task 43.0 in stage 0.0 (TID 43) (ad13d7760317,executor driver, partition 43, PROCESS_LOCAL, 9931 bytes) 
+26/12/14 21:11:35 INFO Executor: Finished task 41.0 in stage 0.0 (TID 41). 2954 bytes result sent to driver
+26/12/14 21:11:35 INFO Executor: Running task 43.0 in stage 0.0 (TID 43)
+26/12/14 21:11:35 INFO TaskSetManager: Starting task 44.0 in stage 0.0 (TID 44) (ad13d7760317,executor driver, partition 44, PROCESS_LOCAL, 9931 bytes) 
+26/12/14 21:11:35 INFO TaskSetManager: Finished task 42.0 in stage 0.0 (TID 42) in 21 ms on ad13d7760317 (executor driver) (42/53)
+26/12/14 21:11:35 INFO Executor: Running task 44.0 in stage 0.0 (TID 44)
+26/12/14 21:11:35 INFO TaskSetManager: Finished task 41.0 in stage 0.0 (TID 41) in 26 ms on ad13d7760317 (executor driver) (43/53)
+26/12/14 21:11:35 INFO Executor: Finished task 43.0 in stage 0.0 (TID 43). 2911 bytes result sent to driver
+26/12/14 21:11:35 INFO TaskSetManager: Starting task 45.0 in stage 0.0 (TID 45) (ad13d7760317,executor driver, partition 45, PROCESS_LOCAL, 9931 bytes) 
+26/12/14 21:11:35 INFO Executor: Running task 45.0 in stage 0.0 (TID 45)
+26/12/14 21:11:35 INFO Executor: Finished task 44.0 in stage 0.0 (TID 44). 2911 bytes result sent to driver
+26/12/14 21:11:35 INFO TaskSetManager: Starting task 46.0 in stage 0.0 (TID 46) (ad13d7760317,executor driver, partition 46, PROCESS_LOCAL, 9931 bytes) 
+26/12/14 21:11:35 INFO TaskSetManager: Finished task 44.0 in stage 0.0 (TID 44) in 14 ms on ad13d7760317 (executor driver) (44/53)
+26/12/14 21:11:35 INFO Executor: Running task 46.0 in stage 0.0 (TID 46)
+26/12/14 21:11:35 INFO TaskSetManager: Finished task 43.0 in stage 0.0 (TID 43) in 17 ms on ad13d7760317 (executor driver) (45/53)
+26/12/14 21:11:35 INFO Executor: Finished task 45.0 in stage 0.0 (TID 45). 2868 bytes result sent to driver
+26/12/14 21:11:35 INFO TaskSetManager: Starting task 47.0 in stage 0.0 (TID 47) (ad13d7760317,executor driver, partition 47, PROCESS_LOCAL, 9931 bytes) 
+26/12/14 21:11:35 INFO Executor: Running task 47.0 in stage 0.0 (TID 47)
+26/12/14 21:11:35 INFO TaskSetManager: Finished task 45.0 in stage 0.0 (TID 45) in 11 ms on ad13d7760317 (executor driver) (46/53)
+26/12/14 21:11:35 INFO Executor: Finished task 46.0 in stage 0.0 (TID 46). 2868 bytes result sent to driver
+26/12/14 21:11:35 INFO TaskSetManager: Starting task 48.0 in stage 0.0 (TID 48) (ad13d7760317,executor driver, partition 48, PROCESS_LOCAL, 9931 bytes) 
+26/12/14 21:11:35 INFO Executor: Running task 48.0 in stage 0.0 (TID 48)
+26/12/14 21:11:35 INFO TaskSetManager: Finished task 46.0 in stage 0.0 (TID 46) in 12 ms on ad13d7760317 (executor driver) (47/53)
+26/12/14 21:11:35 INFO Executor: Finished task 47.0 in stage 0.0 (TID 47). 2911 bytes result sent to driver
+26/12/14 21:11:35 INFO TaskSetManager: Starting task 49.0 in stage 0.0 (TID 49) (ad13d7760317,executor driver, partition 49, PROCESS_LOCAL, 9931 bytes) 
+26/12/14 21:11:35 INFO Executor: Running task 49.0 in stage 0.0 (TID 49)
+26/12/14 21:11:35 INFO TaskSetManager: Finished task 47.0 in stage 0.0 (TID 47) in 12 ms on ad13d7760317 (executor driver) (48/53)
+26/12/14 21:11:35 INFO Executor: Finished task 48.0 in stage 0.0 (TID 48). 2868 bytes result sent to driver
+26/12/14 21:11:35 INFO TaskSetManager: Starting task 50.0 in stage 0.0 (TID 50) (ad13d7760317,executor driver, partition 50, PROCESS_LOCAL, 9931 bytes) 
+26/12/14 21:11:35 INFO Executor: Running task 50.0 in stage 0.0 (TID 50)
+26/12/14 21:11:35 INFO TaskSetManager: Finished task 48.0 in stage 0.0 (TID 48) in 10 ms on ad13d7760317 (executor driver) (49/53)
+26/12/14 21:11:35 INFO Executor: Finished task 50.0 in stage 0.0 (TID 50). 2911 bytes result sent to driver
+26/12/14 21:11:35 INFO Executor: Finished task 49.0 in stage 0.0 (TID 49). 2954 bytes result sent to driver
+26/12/14 21:11:35 INFO TaskSetManager: Starting task 51.0 in stage 0.0 (TID 51) (ad13d7760317,executor driver, partition 51, PROCESS_LOCAL, 9931 bytes) 
+26/12/14 21:11:35 INFO Executor: Running task 51.0 in stage 0.0 (TID 51)
+26/12/14 21:11:35 INFO TaskSetManager: Starting task 52.0 in stage 0.0 (TID 52) (ad13d7760317,executor driver, partition 52, PROCESS_LOCAL, 9931 bytes) 
+26/12/14 21:11:35 INFO Executor: Running task 52.0 in stage 0.0 (TID 52)
+26/12/14 21:11:35 INFO TaskSetManager: Finished task 50.0 in stage 0.0 (TID 50) in 19 ms on ad13d7760317 (executor driver) (50/53)
+26/12/14 21:11:35 INFO TaskSetManager: Finished task 49.0 in stage 0.0 (TID 49) in 21 ms on ad13d7760317 (executor driver) (51/53)
+26/12/14 21:11:35 INFO Executor: Finished task 51.0 in stage 0.0 (TID 51). 2911 bytes result sent to driver
+26/12/14 21:11:35 INFO Executor: Finished task 52.0 in stage 0.0 (TID 52). 2911 bytes result sent to driver
+26/12/14 21:11:35 INFO TaskSetManager: Finished task 51.0 in stage 0.0 (TID 51) in 14 ms on ad13d7760317 (executor driver) (52/53)
+26/12/14 21:11:35 INFO TaskSetManager: Finished task 52.0 in stage 0.0 (TID 52) in 14 ms on ad13d7760317 (executor driver) (53/53)
+26/12/14 21:11:35 INFO TaskSchedulerImpl: Removed TaskSet 0.0 whose tasks have all completed, from pool 
+26/12/14 21:11:35 INFO DAGScheduler: ResultStage 0 (parquet at DirectMethodHandleAccessor.java:103) finished in 788 ms
+26/12/14 21:11:35 INFO DAGScheduler: Job 0 is finished. Cancelling potential speculative or zombie tasks for this job
+26/12/14 21:11:35 INFO TaskSchedulerImpl: Canceling stage 0
+26/12/14 21:11:35 INFO TaskSchedulerImpl: Killing all running tasks in stage 0: Stage finished
+26/12/14 21:11:35 INFO DAGScheduler: Job 0 finished: parquet at DirectMethodHandleAccessor.java:103, took 844.295584 ms
+26/12/14 21:11:35 INFO InMemoryFileIndex: It took 933 ms to list leaf files for 53 paths.
+26/12/14 21:11:35 INFO SparkContext: Starting job: parquet at DirectMethodHandleAccessor.java:103
+26/12/14 21:11:35 INFO DAGScheduler: Got job 1 (parquet at DirectMethodHandleAccessor.java:103) with 1 output partitions
+26/12/14 21:11:35 INFO DAGScheduler: Final stage: ResultStage 1 (parquet at DirectMethodHandleAccessor.java:103)
+26/12/14 21:11:35 INFO DAGScheduler: Parents of final stage: List()
+26/12/14 21:11:35 INFO DAGScheduler: Missing parents: List()
+26/12/14 21:11:35 INFO DAGScheduler: Missing parents found for ResultStage 1: List()
+26/12/14 21:11:35 INFO DAGScheduler: Submitting ResultStage 1 (MapPartitionsRDD[8] at parquet at DirectMethodHandleAccessor.java:103), which has no missing parents
+26/12/14 21:11:35 INFO MemoryStore: Block broadcast_1 stored as values in memory (estimated size 117.5 KiB, free 265.2 MiB)
+26/12/14 21:11:35 INFO MemoryStore: Block broadcast_1_piece0 stored as bytes in memory (estimated size 42.2 KiB, free 265.2 MiB)
+26/12/14 21:11:35 INFO SparkContext: Created broadcast 1 from broadcast at DAGScheduler.scala:2796
+26/12/14 21:11:35 INFO DAGScheduler: Submitting 1 missing tasks from ResultStage 1 (MapPartitionsRDD[8] at parquet at DirectMethodHandleAccessor.java:103) (first 15 tasks are for partitions Vector(0))
+26/12/14 21:11:35 INFO TaskSchedulerImpl: Adding task set 1.0 with 1 tasks resource profile 0
+26/12/14 21:11:35 INFO TaskSetManager: Starting task 0.0 in stage 1.0 (TID 53) (ad13d7760317,executor driver, partition 0, PROCESS_LOCAL, 9907 bytes) 
+26/12/14 21:11:35 INFO Executor: Running task 0.0 in stage 1.0 (TID 53)
+26/12/14 21:11:35 INFO Executor: Finished task 0.0 in stage 1.0 (TID 53). 3548 bytes result sent to driver
+26/12/14 21:11:35 INFO TaskSetManager: Finished task 0.0 in stage 1.0 (TID 53) in 199 ms on ad13d7760317 (executor driver) (1/1)
+26/12/14 21:11:35 INFO TaskSchedulerImpl: Removed TaskSet 1.0 whose tasks have all completed, from pool 
+26/12/14 21:11:35 INFO DAGScheduler: ResultStage 1 (parquet at DirectMethodHandleAccessor.java:103) finished in 212 ms
+26/12/14 21:11:35 INFO DAGScheduler: Job 1 is finished. Cancelling potential speculative or zombie tasks for this job
+26/12/14 21:11:35 INFO TaskSchedulerImpl: Canceling stage 1
+26/12/14 21:11:35 INFO TaskSchedulerImpl: Killing all running tasks in stage 1: Stage finished
+26/12/14 21:11:35 INFO DAGScheduler: Job 1 finished: parquet at DirectMethodHandleAccessor.java:103, took 215.091667 ms
+26/12/14 21:11:36 INFO FileSourceStrategy: Pushed Filters: 
+26/12/14 21:11:36 INFO FileSourceStrategy: Post-Scan Filters: Set()
+26/12/14 21:11:36 WARN SparkStringUtils: Truncated the string representation of a plan since it was too large. This behavior can be adjusted by setting 'spark.sql.debug.maxToStringFields'.
+26/12/14 21:11:36 INFO CodeGenerator: Code generated in 155.451426 ms
+26/12/14 21:11:36 INFO SparkContext: Starting job: $anonfun$withThreadLocalCaptured$1 at CompletableFuture.java:1768
+26/12/14 21:11:36 INFO DAGScheduler: Got job 2 ($anonfun$withThreadLocalCaptured$1 at CompletableFuture.java:1768) with 2 output partitions
+26/12/14 21:11:36 INFO DAGScheduler: Final stage: ResultStage 2 ($anonfun$withThreadLocalCaptured$1 at CompletableFuture.java:1768)
+26/12/14 21:11:36 INFO DAGScheduler: Parents of final stage: List()
+26/12/14 21:11:36 INFO DAGScheduler: Missing parents: List()
+26/12/14 21:11:36 INFO DAGScheduler: Missing parents found for ResultStage 2: List()
+26/12/14 21:11:36 INFO DAGScheduler: Submitting ResultStage 2 (MapPartitionsRDD[10] at $anonfun$withThreadLocalCaptured$1 at CompletableFuture.java:1768), which has no missing parents
+26/12/14 21:11:36 INFO MemoryStore: Block broadcast_2 stored as values in memory (estimated size 13.8 KiB, free 265.3 MiB)
+26/12/14 21:11:36 INFO MemoryStore: Block broadcast_2_piece0 stored as bytes in memory (estimated size 7.2 KiB, free 265.3 MiB)
+26/12/14 21:11:36 INFO SparkContext: Created broadcast 2 from broadcast at DAGScheduler.scala:2796
+26/12/14 21:11:36 INFO DAGScheduler: Submitting 2 missing tasks from ResultStage 2 (MapPartitionsRDD[10] at $anonfun$withThreadLocalCaptured$1 at CompletableFuture.java:1768) (first 15 tasks are for partitions Vector(0, 1))
+26/12/14 21:11:36 INFO TaskSchedulerImpl: Adding task set 2.0 with 2 tasks resource profile 0
+26/12/14 21:11:36 INFO TaskSetManager: Starting task 0.0 in stage 2.0 (TID 54) (ad13d7760317,executor driver, partition 0, PROCESS_LOCAL, 12795 bytes) 
+26/12/14 21:11:36 INFO TaskSetManager: Starting task 1.0 in stage 2.0 (TID 55) (ad13d7760317,executor driver, partition 1, PROCESS_LOCAL, 12939 bytes) 
+26/12/14 21:11:36 INFO Executor: Running task 1.0 in stage 2.0 (TID 55)
+26/12/14 21:11:36 INFO Executor: Running task 0.0 in stage 2.0 (TID 54)
+26/12/14 21:11:36 INFO PythonRunner: Starting Python task execution - task 1.0 in stage 2 (TID 55)
+26/12/14 21:11:36 INFO PythonRunner: Starting Python task execution - task 0.0 in stage 2 (TID 54)
+26/12/14 21:11:37 INFO CodeGenerator: Code generated in 7.613942 ms
+26/12/14 21:11:37 INFO PythonRunner: Times: total = 1116, boot = 1019, init = 97, finish = 0 - Batches: 5, Data: 3.21 KB - task 1.0 in stage 2 (TID 55)
+26/12/14 21:11:37 INFO Executor: Finished task 1.0 in stage 2.0 (TID 55). 2627 bytes result sent to driver
+26/12/14 21:11:37 INFO TaskSetManager: Finished task 1.0 in stage 2.0 (TID 55) in 1152 ms on ad13d7760317 (executor driver) (1/2)
+26/12/14 21:11:37 INFO PythonAccumulatorV2: Connected to AccumulatorServer at host: 127.0.0.1 port: 55497
+26/12/14 21:11:38 INFO PythonRunner: Times: total = 1190, boot = 1054, init = 135, finish = 1 - Batches: 5, Data: 3.10 KB - task 0.0 in stage 2 (TID 54)
+26/12/14 21:11:38 INFO Executor: Finished task 0.0 in stage 2.0 (TID 54). 2539 bytes result sent to driver
+26/12/14 21:11:38 INFO TaskSetManager: Finished task 0.0 in stage 2.0 (TID 54) in 1220 ms on ad13d7760317 (executor driver) (2/2)
+26/12/14 21:11:38 INFO TaskSchedulerImpl: Removed TaskSet 2.0 whose tasks have all completed, from pool 
+26/12/14 21:11:38 INFO DAGScheduler: ResultStage 2 ($anonfun$withThreadLocalCaptured$1 at CompletableFuture.java:1768) finished in 1227 ms
+26/12/14 21:11:38 INFO DAGScheduler: Job 2 is finished. Cancelling potential speculative or zombie tasks for this job
+26/12/14 21:11:38 INFO TaskSchedulerImpl: Canceling stage 2
+26/12/14 21:11:38 INFO TaskSchedulerImpl: Killing all running tasks in stage 2: Stage finished
+26/12/14 21:11:38 INFO DAGScheduler: Job 2 finished: $anonfun$withThreadLocalCaptured$1 at CompletableFuture.java:1768, took 1232.909976 ms
+26/12/14 21:11:38 INFO CodeGenerator: Code generated in 8.729992 ms
+26/12/14 21:11:38 INFO MemoryStore: Block broadcast_3 stored as values in memory (estimated size 8.0 MiB, free 257.3 MiB)
+26/12/14 21:11:38 INFO MemoryStore: Block broadcast_3_piece0 stored as bytes in memory (estimated size 1769.0 B, free 257.3 MiB)
+26/12/14 21:11:38 INFO SparkContext: Created broadcast 3 from $anonfun$withThreadLocalCaptured$1 at CompletableFuture.java:1768
+26/12/14 21:11:38 INFO FileSourceStrategy: Pushed Filters: 
+26/12/14 21:11:38 INFO FileSourceStrategy: Post-Scan Filters: Set()
+26/12/14 21:11:38 INFO CodeGenerator: Code generated in 23.431487 ms
+26/12/14 21:11:38 INFO CodeGenerator: Code generated in 53.013588 ms
+26/12/14 21:11:38 INFO MemoryStore: Block broadcast_4 stored as values in memory (estimated size 226.8 KiB, free 257.1 MiB)
+26/12/14 21:11:38 INFO MemoryStore: Block broadcast_4_piece0 stored as bytes in memory (estimated size 40.3 KiB, free 257.0 MiB)
+26/12/14 21:11:38 INFO SparkContext: Created broadcast 4 from $anonfun$withThreadLocalCaptured$1 at CompletableFuture.java:1768
+26/12/14 21:11:38 INFO FileSourceScanExec: Planning scan with bin packing, max size: 111641870 bytes, open cost is considered as scanning 4194304 bytes.
+26/12/14 21:11:38 INFO DAGScheduler: Registering RDD 16 ($anonfun$withThreadLocalCaptured$1 at CompletableFuture.java:1768) as input to shuffle 0
+26/12/14 21:11:38 INFO DAGScheduler: Got map stage job 3 ($anonfun$withThreadLocalCaptured$1 at CompletableFuture.java:1768) with 2 output partitions
+26/12/14 21:11:38 INFO DAGScheduler: Final stage: ShuffleMapStage 3 ($anonfun$withThreadLocalCaptured$1 at CompletableFuture.java:1768)
+26/12/14 21:11:38 INFO DAGScheduler: Parents of final stage: List()
+26/12/14 21:11:38 INFO DAGScheduler: Missing parents: List()
+26/12/14 21:11:38 INFO DAGScheduler: Missing parents found for ShuffleMapStage 3: List()
+26/12/14 21:11:38 INFO DAGScheduler: Submitting ShuffleMapStage 3 (MapPartitionsRDD[16] at $anonfun$withThreadLocalCaptured$1 at CompletableFuture.java:1768), which has no missing parents
+26/12/14 21:11:38 INFO MemoryStore: Block broadcast_5 stored as values in memory (estimated size 53.7 KiB, free 257.0 MiB)
+26/12/14 21:11:38 INFO MemoryStore: Block broadcast_5_piece0 stored as bytes in memory (estimated size 18.1 KiB, free 257.0 MiB)
+26/12/14 21:11:38 INFO SparkContext: Created broadcast 5 from broadcast at DAGScheduler.scala:2796
+26/12/14 21:11:38 INFO DAGScheduler: Submitting 2 missing tasks from ShuffleMapStage 3 (MapPartitionsRDD[16] at $anonfun$withThreadLocalCaptured$1 at CompletableFuture.java:1768) (first 15 tasks are for partitions Vector(0, 1))
+26/12/14 21:11:38 INFO TaskSchedulerImpl: Adding task set 3.0 with 2 tasks resource profile 0
+26/12/14 21:11:38 INFO TaskSetManager: Starting task 0.0 in stage 3.0 (TID 56) (ad13d7760317,executor driver, partition 0, PROCESS_LOCAL, 14878 bytes) 
+26/12/14 21:11:38 INFO TaskSetManager: Starting task 1.0 in stage 3.0 (TID 57) (ad13d7760317,executor driver, partition 1, PROCESS_LOCAL, 14702 bytes) 
+26/12/14 21:11:38 INFO Executor: Running task 1.0 in stage 3.0 (TID 57)
+26/12/14 21:11:38 INFO Executor: Running task 0.0 in stage 3.0 (TID 56)
+26/12/14 21:11:38 INFO CodeGenerator: Code generated in 27.884632 ms
+26/12/14 21:11:38 INFO CodeGenerator: Code generated in 12.935797 ms
+26/12/14 21:11:38 INFO CodeGenerator: Code generated in 26.046304 ms
+26/12/14 21:11:38 INFO SecurityManager: Changing view acls to: ltw,spark
+26/12/14 21:11:38 INFO SecurityManager: Changing modify acls to: ltw,spark
+26/12/14 21:11:38 INFO SecurityManager: Changing view acls groups to: ltw,spark
+26/12/14 21:11:38 INFO SecurityManager: Changing modify acls groups to: ltw,spark
+26/12/14 21:11:38 INFO SecurityManager: SecurityManager: authentication disabled; ui acls disabled; users with view permissions: ltw, spark groups with view permissions: EMPTY; users with modify permissions: ltw, spark; groups with modify permissions: EMPTY; RPC SSL disabled
+26/12/14 21:11:38 INFO FileScanRDD: Reading File path: file:///data/lake/spans/source=traffic/event_date=2024-02-17/hour=12/otlp_spans-000000000000000-000000000000067.parquet, range: 0-25548, partition values: [empty row]
+26/12/14 21:11:38 INFO FileScanRDD: Reading File path: file:///data/lake/spans/source=traffic/event_date=2024-02-17/hour=00/otlp_spans-000000000000068-000000000000080.parquet, range: 0-19146, partition values: [empty row]
+26/12/14 21:11:38 INFO CodecPool: Got brand-new decompressor [.zstd]
+26/12/14 21:11:38 INFO CodecPool: Got brand-new decompressor [.zstd]
+26/12/14 21:11:38 INFO CodeGenerator: Code generated in 5.972364 ms
+26/12/14 21:11:38 INFO FileScanRDD: Reading File path: file:///data/lake/spans/source=traffic/event_date=2024-02-17/hour=10/otlp_spans-000000000000000-000000000000067.parquet, range: 0-18626, partition values: [empty row]
+26/12/14 21:11:38 INFO FileScanRDD: Reading File path: file:///data/lake/spans/source=traffic/event_date=2024-02-17/hour=12/otlp_spans-000000000000081-000000000000103.parquet, range: 0-25516, partition values: [empty row]
+26/12/14 21:11:38 INFO CodecPool: Got brand-new decompressor [.zstd]
+26/12/14 21:11:38 INFO CodecPool: Got brand-new decompressor [.zstd]
+26/12/14 21:11:38 INFO FileScanRDD: Reading File path: file:///data/lake/spans/source=traffic/event_date=2024-02-17/hour=10/otlp_spans-000000000000081-000000000000103.parquet, range: 0-18596, partition values: [empty row]
+26/12/14 21:11:38 INFO FileScanRDD: Reading File path: file:///data/lake/spans/source=traffic/event_date=2024-02-17/hour=14/otlp_spans-000000000000000-000000000000067.parquet, range: 0-24274, partition values: [empty row]
+26/12/14 21:11:38 INFO CodecPool: Got brand-new decompressor [.zstd]
+26/12/14 21:11:38 INFO CodecPool: Got brand-new decompressor [.zstd]
+26/12/14 21:11:38 INFO FileScanRDD: Reading File path: file:///data/lake/spans/source=traffic/event_date=2024-02-17/hour=14/otlp_spans-000000000000081-000000000000103.parquet, range: 0-24246, partition values: [empty row]
+26/12/14 21:11:38 INFO FileScanRDD: Reading File path: file:///data/lake/spans/source=traffic/event_date=2024-02-17/hour=19/otlp_spans-000000000000000-000000000000067.parquet, range: 0-18059, partition values: [empty row]
+26/12/14 21:11:38 INFO CodecPool: Got brand-new decompressor [.zstd]
+26/12/14 21:11:38 INFO CodecPool: Got brand-new decompressor [.zstd]
+26/12/14 21:11:38 INFO FileScanRDD: Reading File path: file:///data/lake/spans/source=traffic/event_date=2024-02-17/hour=16/otlp_spans-000000000000000-000000000000067.parquet, range: 0-23374, partition values: [empty row]
+26/12/14 21:11:38 INFO FileScanRDD: Reading File path: file:///data/lake/spans/source=traffic/event_date=2024-02-17/hour=19/otlp_spans-000000000000104-000000000000116.parquet, range: 0-18025, partition values: [empty row]
+26/12/14 21:11:38 INFO CodecPool: Got brand-new decompressor [.zstd]
+26/12/14 21:11:38 INFO CodecPool: Got brand-new decompressor [.zstd]
+26/12/14 21:11:38 INFO FileScanRDD: Reading File path: file:///data/lake/spans/source=traffic/event_date=2024-02-17/hour=16/otlp_spans-000000000000081-000000000000103.parquet, range: 0-23344, partition values: [empty row]
+26/12/14 21:11:38 INFO FileScanRDD: Reading File path: file:///data/lake/spans/source=traffic/event_date=2024-02-17/hour=06/otlp_spans-000000000000000-000000000000067.parquet, range: 0-18019, partition values: [empty row]
+26/12/14 21:11:38 INFO CodecPool: Got brand-new decompressor [.zstd]
+26/12/14 21:11:38 INFO CodecPool: Got brand-new decompressor [.zstd]
+26/12/14 21:11:38 INFO FileScanRDD: Reading File path: file:///data/lake/spans/source=traffic/event_date=2024-02-17/hour=06/otlp_spans-000000000000068-000000000000080.parquet, range: 0-17989, partition values: [empty row]
+26/12/14 21:11:38 INFO FileScanRDD: Reading File path: file:///data/lake/spans/source=traffic/event_date=2024-02-17/hour=09/otlp_spans-000000000000000-000000000000067.parquet, range: 0-23185, partition values: [empty row]
+26/12/14 21:11:38 INFO CodecPool: Got brand-new decompressor [.zstd]
+26/12/14 21:11:38 INFO CodecPool: Got brand-new decompressor [.zstd]
+26/12/14 21:11:38 INFO FileScanRDD: Reading File path: file:///data/lake/spans/source=traffic/event_date=2024-02-17/hour=08/otlp_spans-000000000000081-000000000000103.parquet, range: 0-17737, partition values: [empty row]
+26/12/14 21:11:38 INFO FileScanRDD: Reading File path: file:///data/lake/spans/source=traffic/event_date=2024-02-17/hour=09/otlp_spans-000000000000081-000000000000103.parquet, range: 0-23155, partition values: [empty row]
+26/12/14 21:11:38 INFO CodecPool: Got brand-new decompressor [.zstd]
+26/12/14 21:11:38 INFO CodecPool: Got brand-new decompressor [.zstd]
+26/12/14 21:11:38 INFO FileScanRDD: Reading File path: file:///data/lake/spans/source=traffic/event_date=2024-02-17/hour=03/otlp_spans-000000000000000-000000000000067.parquet, range: 0-17553, partition values: [empty row]
+26/12/14 21:11:38 INFO FileScanRDD: Reading File path: file:///data/lake/spans/source=traffic/event_date=2024-02-17/hour=23/otlp_spans-000000000000104-000000000000116.parquet, range: 0-22455, partition values: [empty row]
+26/12/14 21:11:38 INFO CodecPool: Got brand-new decompressor [.zstd]
+26/12/14 21:11:38 INFO CodecPool: Got brand-new decompressor [.zstd]
+26/12/14 21:11:38 INFO FileScanRDD: Reading File path: file:///data/lake/spans/source=traffic/event_date=2024-02-17/hour=17/otlp_spans-000000000000081-000000000000103.parquet, range: 0-17548, partition values: [empty row]
+26/12/14 21:11:38 INFO FileScanRDD: Reading File path: file:///data/lake/spans/source=traffic/event_date=2024-02-17/hour=07/otlp_spans-000000000000000-000000000000067.parquet, range: 0-22361, partition values: [empty row]
+26/12/14 21:11:38 INFO CodecPool: Got brand-new decompressor [.zstd]
+26/12/14 21:11:38 INFO CodecPool: Got brand-new decompressor [.zstd]
+26/12/14 21:11:38 INFO FileScanRDD: Reading File path: file:///data/lake/spans/source=traffic/event_date=2024-02-17/hour=03/otlp_spans-000000000000068-000000000000080.parquet, range: 0-17523, partition values: [empty row]
+26/12/14 21:11:38 INFO FileScanRDD: Reading File path: file:///data/lake/spans/source=traffic/event_date=2024-02-17/hour=07/otlp_spans-000000000000068-000000000000080.parquet, range: 0-22331, partition values: [empty row]
+26/12/14 21:11:38 INFO CodecPool: Got brand-new decompressor [.zstd]
+26/12/14 21:11:38 INFO CodecPool: Got brand-new decompressor [.zstd]
+26/12/14 21:11:38 INFO FileScanRDD: Reading File path: file:///data/lake/spans/source=traffic/event_date=2024-02-17/hour=21/otlp_spans-000000000000104-000000000000116.parquet, range: 0-17109, partition values: [empty row]
+26/12/14 21:11:38 INFO FileScanRDD: Reading File path: file:///data/lake/spans/source=traffic/event_date=2024-02-17/hour=11/otlp_spans-000000000000000-000000000000067.parquet, range: 0-21503, partition values: [empty row]
+26/12/14 21:11:38 INFO CodecPool: Got brand-new decompressor [.zstd]
+26/12/14 21:11:38 INFO CodecPool: Got brand-new decompressor [.zstd]
+26/12/14 21:11:38 INFO FileScanRDD: Reading File path: file:///data/lake/spans/source=traffic/event_date=2024-02-17/hour=11/otlp_spans-000000000000081-000000000000103.parquet, range: 0-21477, partition values: [empty row]
+26/12/14 21:11:38 INFO FileScanRDD: Reading File path: file:///data/lake/spans/source=traffic/event_date=2024-02-17/hour=22/otlp_spans-000000000000104-000000000000116.parquet, range: 0-16850, partition values: [empty row]
+26/12/14 21:11:38 INFO CodecPool: Got brand-new decompressor [.zstd]
+26/12/14 21:11:38 INFO CodecPool: Got brand-new decompressor [.zstd]
+26/12/14 21:11:38 INFO FileScanRDD: Reading File path: file:///data/lake/spans/source=traffic/event_date=2024-02-17/hour=01/otlp_spans-000000000000000-000000000000067.parquet, range: 0-16754, partition values: [empty row]
+26/12/14 21:11:38 INFO FileScanRDD: Reading File path: file:///data/lake/spans/source=traffic/event_date=2024-02-17/hour=20/otlp_spans-000000000000000-000000000000067.parquet, range: 0-21146, partition values: [empty row]
+26/12/14 21:11:38 INFO CodecPool: Got brand-new decompressor [.zstd]
+26/12/14 21:11:38 INFO FileScanRDD: Reading File path: file:///data/lake/spans/source=traffic/event_date=2024-02-17/hour=01/otlp_spans-000000000000068-000000000000080.parquet, range: 0-16723, partition values: [empty row]
+26/12/14 21:11:38 INFO CodecPool: Got brand-new decompressor [.zstd]
+26/12/14 21:11:38 INFO FileScanRDD: Reading File path: file:///data/lake/spans/source=traffic/event_date=2024-02-17/hour=20/otlp_spans-000000000000104-000000000000116.parquet, range: 0-21110, partition values: [empty row]
+26/12/14 21:11:38 INFO CodecPool: Got brand-new decompressor [.zstd]
+26/12/14 21:11:38 INFO CodecPool: Got brand-new decompressor [.zstd]
+26/12/14 21:11:38 INFO FileScanRDD: Reading File path: file:///data/lake/spans/source=traffic/event_date=2024-02-17/hour=04/otlp_spans-000000000000000-000000000000067.parquet, range: 0-15920, partition values: [empty row]
+26/12/14 21:11:38 INFO FileScanRDD: Reading File path: file:///data/lake/spans/source=traffic/event_date=2024-02-17/hour=13/otlp_spans-000000000000000-000000000000067.parquet, range: 0-21094, partition values: [empty row]
+26/12/14 21:11:38 INFO CodecPool: Got brand-new decompressor [.zstd]
+26/12/14 21:11:38 INFO CodecPool: Got brand-new decompressor [.zstd]
+26/12/14 21:11:38 INFO FileScanRDD: Reading File path: file:///data/lake/spans/source=traffic/event_date=2024-02-17/hour=04/otlp_spans-000000000000068-000000000000080.parquet, range: 0-15880, partition values: [empty row]
+26/12/14 21:11:38 INFO FileScanRDD: Reading File path: file:///data/lake/spans/source=traffic/event_date=2024-02-17/hour=13/otlp_spans-000000000000081-000000000000103.parquet, range: 0-21064, partition values: [empty row]
+26/12/14 21:11:38 INFO CodecPool: Got brand-new decompressor [.zstd]
+26/12/14 21:11:38 INFO FileScanRDD: Reading File path: file:///data/lake/spans/source=traffic/event_date=2024-02-17/hour=21/otlp_spans-000000000000000-000000000000067.parquet, range: 0-14159, partition values: [empty row]
+26/12/14 21:11:38 INFO CodecPool: Got brand-new decompressor [.zstd]
+26/12/14 21:11:38 INFO FileScanRDD: Reading File path: file:///data/lake/spans/source=traffic/event_date=2024-02-17/hour=23/otlp_spans-000000000000000-000000000000067.parquet, range: 0-20105, partition values: [empty row]
+26/12/14 21:11:38 INFO CodecPool: Got brand-new decompressor [.zstd]
+26/12/14 21:11:38 INFO FileScanRDD: Reading File path: file:///data/lake/spans/source=traffic/event_date=2024-02-17/hour=02/otlp_spans-000000000000000-000000000000067.parquet, range: 0-14027, partition values: [empty row]
+26/12/14 21:11:38 INFO CodecPool: Got brand-new decompressor [.zstd]
+26/12/14 21:11:38 INFO FileScanRDD: Reading File path: file:///data/lake/spans/source=traffic/event_date=2024-02-17/hour=05/otlp_spans-000000000000000-000000000000067.parquet, range: 0-19685, partition values: [empty row]
+26/12/14 21:11:38 INFO CodecPool: Got brand-new decompressor [.zstd]
+26/12/14 21:11:39 INFO FileScanRDD: Reading File path: file:///data/lake/spans/source=traffic/event_date=2024-02-17/hour=02/otlp_spans-000000000000068-000000000000080.parquet, range: 0-13996, partition values: [empty row]
+26/12/14 21:11:39 INFO CodecPool: Got brand-new decompressor [.zstd]
+26/12/14 21:11:39 INFO FileScanRDD: Reading File path: file:///data/lake/spans/source=traffic/event_date=2024-02-17/hour=17/otlp_spans-000000000000000-000000000000067.parquet, range: 0-19653, partition values: [empty row]
+26/12/14 21:11:39 INFO CodecPool: Got brand-new decompressor [.zstd]
+26/12/14 21:11:39 INFO FileScanRDD: Reading File path: file:///data/lake/spans/source=traffic/event_date=2024-02-17/hour=17/otlp_spans-000000000000104-000000000000116.parquet, range: 0-12686, partition values: [empty row]
+26/12/14 21:11:39 INFO CodecPool: Got brand-new decompressor [.zstd]
+26/12/14 21:11:39 INFO FileScanRDD: Reading File path: file:///data/lake/spans/source=traffic/event_date=2024-02-17/hour=15/otlp_spans-000000000000000-000000000000067.parquet, range: 0-19618, partition values: [empty row]
+26/12/14 21:11:39 INFO CodecPool: Got brand-new decompressor [.zstd]
+26/12/14 21:11:39 INFO CodecPool: Got brand-new decompressor [.zstd]
+26/12/14 21:11:39 INFO FileScanRDD: Reading File path: file:///data/lake/spans/source=traffic/event_date=2024-02-17/hour=08/otlp_spans-000000000000068-000000000000080.parquet, range: 0-12583, partition values: [empty row]
+26/12/14 21:11:39 INFO FileScanRDD: Reading File path: file:///data/lake/spans/source=traffic/event_date=2024-02-17/hour=15/otlp_spans-000000000000081-000000000000103.parquet, range: 0-19589, partition values: [empty row]
+26/12/14 21:11:39 INFO CodecPool: Got brand-new decompressor [.zstd]
+26/12/14 21:11:39 INFO FileScanRDD: Reading File path: file:///data/lake/spans/source=traffic/event_date=2024-02-17/hour=05/otlp_spans-000000000000068-000000000000080.parquet, range: 0-19586, partition values: [empty row]
+26/12/14 21:11:39 INFO CodecPool: Got brand-new decompressor [.zstd]
+26/12/14 21:11:39 INFO CodecPool: Got brand-new decompressor [.zstd]
+26/12/14 21:11:39 INFO FileScanRDD: Reading File path: file:///data/lake/spans/source=traffic/event_date=2024-02-17/hour=05/otlp_spans-000000000000117-000000000000118.parquet, range: 0-9334, partition values: [empty row]
+26/12/14 21:11:39 INFO FileScanRDD: Reading File path: file:///data/lake/spans/source=traffic/event_date=2024-02-17/hour=18/otlp_spans-000000000000000-000000000000067.parquet, range: 0-19417, partition values: [empty row]
+26/12/14 21:11:39 INFO CodecPool: Got brand-new decompressor [.zstd]
+26/12/14 21:11:39 INFO FileScanRDD: Reading File path: file:///data/lake/spans/source=traffic/event_date=2024-02-17/hour=05/otlp_spans-000000000000119-000000000000122.parquet, range: 0-9334, partition values: [empty row]
+26/12/14 21:11:39 INFO CodecPool: Got brand-new decompressor [.zstd]
+26/12/14 21:11:39 INFO FileScanRDD: Reading File path: file:///data/lake/spans/source=traffic/event_date=2024-02-17/hour=18/otlp_spans-000000000000104-000000000000116.parquet, range: 0-19387, partition values: [empty row]
+26/12/14 21:11:39 INFO CodecPool: Got brand-new decompressor [.zstd]
+26/12/14 21:11:39 INFO FileScanRDD: Reading File path: file:///data/lake/spans/source=traffic/event_date=2024-02-17/hour=05/otlp_spans-000000000000123-000000000000124.parquet, range: 0-9334, partition values: [empty row]
+26/12/14 21:11:39 INFO CodecPool: Got brand-new decompressor [.zstd]
+26/12/14 21:11:39 INFO CodecPool: Got brand-new decompressor [.zstd]
+26/12/14 21:11:39 INFO FileScanRDD: Reading File path: file:///data/lake/spans/source=traffic/event_date=2024-02-17/hour=08/otlp_spans-000000000000000-000000000000067.parquet, range: 0-19384, partition values: [empty row]
+26/12/14 21:11:39 INFO FileScanRDD: Reading File path: file:///data/lake/spans/source=traffic/event_date=2024-02-17/hour=05/otlp_spans-000000000000125-000000000000126.parquet, range: 0-9334, partition values: [empty row]
+26/12/14 21:11:39 INFO CodecPool: Got brand-new decompressor [.zstd]
+26/12/14 21:11:39 INFO CodecPool: Got brand-new decompressor [.zstd]
+26/12/14 21:11:39 INFO FileScanRDD: Reading File path: file:///data/lake/spans/source=traffic/event_date=2024-02-17/hour=00/otlp_spans-000000000000000-000000000000067.parquet, range: 0-19177, partition values: [empty row]
+26/12/14 21:11:39 INFO CodecPool: Got brand-new decompressor [.zstd]
+26/12/14 21:11:39 INFO Executor: Finished task 1.0 in stage 3.0 (TID 57). 10111 bytes result sent to driver
+26/12/14 21:11:39 INFO Executor: Finished task 0.0 in stage 3.0 (TID 56). 10111 bytes result sent to driver
+26/12/14 21:11:39 INFO TaskSetManager: Finished task 1.0 in stage 3.0 (TID 57) in 634 ms on ad13d7760317 (executor driver) (1/2)
+26/12/14 21:11:39 INFO TaskSetManager: Finished task 0.0 in stage 3.0 (TID 56) in 639 ms on ad13d7760317 (executor driver) (2/2)
+26/12/14 21:11:39 INFO TaskSchedulerImpl: Removed TaskSet 3.0 whose tasks have all completed, from pool 
+26/12/14 21:11:39 INFO DAGScheduler: ShuffleMapStage 3 ($anonfun$withThreadLocalCaptured$1 at CompletableFuture.java:1768) finished in 674 ms
+26/12/14 21:11:39 INFO DAGScheduler: looking for newly runnable stages
+26/12/14 21:11:39 INFO DAGScheduler: running: HashSet()
+26/12/14 21:11:39 INFO DAGScheduler: waiting: HashSet()
+26/12/14 21:11:39 INFO DAGScheduler: failed: HashSet()
+26/12/14 21:11:39 INFO ShufflePartitionsUtil: For shuffle(0, advisory target size: 67108864, actual target size 1048576, minimum partition size: 1048576
+26/12/14 21:11:39 INFO ParquetUtils: Using default output committer for Parquet: org.apache.parquet.hadoop.ParquetOutputCommitter
+26/12/14 21:11:39 INFO FileOutputCommitter: File Output Committer Algorithm version is 1
+26/12/14 21:11:39 INFO FileOutputCommitter: FileOutputCommitter skip cleanup _temporary folders under output directory:false, ignore cleanup failures: false
+26/12/14 21:11:39 INFO SQLHadoopMapReduceCommitProtocol: Using user defined output committer class org.apache.parquet.hadoop.ParquetOutputCommitter
+26/12/14 21:11:39 INFO FileOutputCommitter: File Output Committer Algorithm version is 1
+26/12/14 21:11:39 INFO FileOutputCommitter: FileOutputCommitter skip cleanup _temporary folders under output directory:false, ignore cleanup failures: false
+26/12/14 21:11:39 INFO SQLHadoopMapReduceCommitProtocol: Using output committer class org.apache.parquet.hadoop.ParquetOutputCommitter
+26/12/14 21:11:39 INFO CodeGenerator: Code generated in 9.376751 ms
+26/12/14 21:11:39 INFO SparkContext: Starting job: $anonfun$withThreadLocalCaptured$1 at CompletableFuture.java:1768
+26/12/14 21:11:39 INFO DAGScheduler: Got job 4 ($anonfun$withThreadLocalCaptured$1 at CompletableFuture.java:1768) with 1 output partitions
+26/12/14 21:11:39 INFO DAGScheduler: Final stage: ResultStage 5 ($anonfun$withThreadLocalCaptured$1 at CompletableFuture.java:1768)
+26/12/14 21:11:39 INFO DAGScheduler: Parents of final stage: List(ShuffleMapStage 4)
+26/12/14 21:11:39 INFO DAGScheduler: Missing parents: List()
+26/12/14 21:11:39 INFO DAGScheduler: Missing parents found for ResultStage 5: List()
+26/12/14 21:11:39 INFO DAGScheduler: Submitting ResultStage 5 (MapPartitionsRDD[20] at $anonfun$withThreadLocalCaptured$1 at CompletableFuture.java:1768), which has no missing parents
+26/12/14 21:11:39 INFO MemoryStore: Block broadcast_6 stored as values in memory (estimated size 307.6 KiB, free 256.7 MiB)
+26/12/14 21:11:39 INFO MemoryStore: Block broadcast_6_piece0 stored as bytes in memory (estimated size 113.5 KiB, free 256.6 MiB)
+26/12/14 21:11:39 INFO SparkContext: Created broadcast 6 from broadcast at DAGScheduler.scala:2796
+26/12/14 21:11:39 INFO DAGScheduler: Submitting 1 missing tasks from ResultStage 5 (MapPartitionsRDD[20] at $anonfun$withThreadLocalCaptured$1 at CompletableFuture.java:1768) (first 15 tasks are for partitions Vector(0))
+26/12/14 21:11:39 INFO TaskSchedulerImpl: Adding task set 5.0 with 1 tasks resource profile 0
+26/12/14 21:11:39 INFO TaskSetManager: Starting task 0.0 in stage 5.0 (TID 58) (ad13d7760317,executor driver, partition 0, NODE_LOCAL, 9631 bytes) 
+26/12/14 21:11:39 INFO Executor: Running task 0.0 in stage 5.0 (TID 58)
+26/12/14 21:11:39 INFO ShuffleBlockFetcherIterator: Getting 2 (1066.8 KiB) non-empty blocks including 2 (1066.8 KiB) local and 0 (0.0 B) host-local and 0 (0.0 B) push-merged-local and 0 (0.0 B) remote blocks
+26/12/14 21:11:39 INFO ShuffleBlockFetcherIterator: Started 0 remote fetches in 8 ms
+26/12/14 21:11:39 INFO CodeGenerator: Code generated in 7.348933 ms
+26/12/14 21:11:39 INFO CodeGenerator: Code generated in 19.200751 ms
+26/12/14 21:11:39 INFO CodeGenerator: Code generated in 8.403682 ms
+26/12/14 21:11:39 INFO CodeGenerator: Code generated in 5.231305 ms
+26/12/14 21:11:39 INFO CodeGenerator: Code generated in 9.98288 ms
+26/12/14 21:11:39 INFO BaseAllocator: Debug mode disabled. Enable with the VM option -Darrow.memory.debug.allocator=true.
+26/12/14 21:11:39 INFO DefaultAllocationManagerOption: allocation manager type not specified, using netty as the default type
+26/12/14 21:11:39 INFO CheckAllocator: Using DefaultAllocationManager at memory-netty-19.0.0.jar!/org/apache/arrow/memory/netty/DefaultAllocationManagerFactory.class
+26/12/14 21:11:39 INFO FlatMapGroupsInBatchExec$$anon$1: Starting Python task execution - task 0.0 in stage 5 (TID 58)
+26/12/14 21:11:40 INFO CodeGenerator: Code generated in 9.685651 ms
+26/12/14 21:11:40 INFO FileOutputCommitter: File Output Committer Algorithm version is 1
+26/12/14 21:11:40 INFO FileOutputCommitter: FileOutputCommitter skip cleanup _temporary folders under output directory:false, ignore cleanup failures: false
+26/12/14 21:11:40 INFO SQLHadoopMapReduceCommitProtocol: Using user defined output committer class org.apache.parquet.hadoop.ParquetOutputCommitter
+26/12/14 21:11:40 INFO FileOutputCommitter: File Output Committer Algorithm version is 1
+26/12/14 21:11:40 INFO FileOutputCommitter: FileOutputCommitter skip cleanup _temporary folders under output directory:false, ignore cleanup failures: false
+26/12/14 21:11:40 INFO SQLHadoopMapReduceCommitProtocol: Using output committer class org.apache.parquet.hadoop.ParquetOutputCommitter
+26/12/14 21:11:40 INFO CodecConfig: Compression: SNAPPY
+26/12/14 21:11:40 INFO CodecConfig: Compression: SNAPPY
+26/12/14 21:11:40 INFO ParquetOutputFormat: ParquetRecordWriter [block size: 134217728b, row group padding size: 8388608b, validating: false]
+26/12/14 21:11:40 INFO CodecPool: Got brand-new compressor [.snappy]
+26/12/14 21:11:54 INFO FlatMapGroupsInBatchExec$$anon$1: Times: total = 14612, boot = 955, init = 1286, finish = 12371 - Batches: 2605, Data: 4.52 MB - task 0.0 in stage 5 (TID 58)
+26/12/14 21:11:54 INFO FileOutputCommitter: Saved output of task 'attempt_202612142111396825912490426309563_0005_m_000000_58' to file:/data/lake/gold/llm_calls/source=traffic/day=2024-02-17/run-121-1a1c0b1bc57d/_temporary/0/task_202612142111396825912490426309563_0005_m_000000
+26/12/14 21:11:54 INFO SparkHadoopMapRedUtil: attempt_202612142111396825912490426309563_0005_m_000000_58: Committed. Elapsed time: 0 ms.
+26/12/14 21:11:54 INFO Executor: Finished task 0.0 in stage 5.0 (TID 58). 14826 bytes result sent to driver
+26/12/14 21:11:54 INFO TaskSetManager: Finished task 0.0 in stage 5.0 (TID 58) in 14963 ms on ad13d7760317 (executor driver) (1/1)
+26/12/14 21:11:54 INFO TaskSchedulerImpl: Removed TaskSet 5.0 whose tasks have all completed, from pool 
+26/12/14 21:11:54 INFO DAGScheduler: ResultStage 5 ($anonfun$withThreadLocalCaptured$1 at CompletableFuture.java:1768) finished in 14997 ms
+26/12/14 21:11:54 INFO DAGScheduler: Job 4 is finished. Cancelling potential speculative or zombie tasks for this job
+26/12/14 21:11:54 INFO TaskSchedulerImpl: Canceling stage 5
+26/12/14 21:11:54 INFO TaskSchedulerImpl: Killing all running tasks in stage 5: Stage finished
+26/12/14 21:11:54 INFO DAGScheduler: Job 4 finished: $anonfun$withThreadLocalCaptured$1 at CompletableFuture.java:1768, took 15005.562944 ms
+26/12/14 21:11:54 INFO FileFormatWriter: Start to commit write Job 3677a902-dee4-41fd-b40d-25b5014024f9.
+26/12/14 21:11:54 INFO FileFormatWriter: Write Job 3677a902-dee4-41fd-b40d-25b5014024f9 committed. Elapsed time: 14 ms.
+26/12/14 21:11:54 INFO FileFormatWriter: Finished processing stats for write job 3677a902-dee4-41fd-b40d-25b5014024f9.
+26/12/14 21:11:54 INFO DAGScheduler: Asked to cleanup jobs for query execution 0
+26/12/14 21:11:54 INFO InMemoryFileIndex: It took 3 ms to list leaf files for 1 paths.
+26/12/14 21:11:54 INFO SparkContext: Starting job: parquet at DirectMethodHandleAccessor.java:103
+26/12/14 21:11:54 INFO DAGScheduler: Got job 5 (parquet at DirectMethodHandleAccessor.java:103) with 1 output partitions
+26/12/14 21:11:54 INFO DAGScheduler: Final stage: ResultStage 6 (parquet at DirectMethodHandleAccessor.java:103)
+26/12/14 21:11:54 INFO DAGScheduler: Parents of final stage: List()
+26/12/14 21:11:54 INFO DAGScheduler: Missing parents: List()
+26/12/14 21:11:54 INFO DAGScheduler: Missing parents found for ResultStage 6: List()
+26/12/14 21:11:54 INFO DAGScheduler: Submitting ResultStage 6 (MapPartitionsRDD[22] at parquet at DirectMethodHandleAccessor.java:103), which has no missing parents
+26/12/14 21:11:54 INFO MemoryStore: Block broadcast_7 stored as values in memory (estimated size 117.5 KiB, free 256.7 MiB)
+26/12/14 21:11:54 INFO MemoryStore: Block broadcast_7_piece0 stored as bytes in memory (estimated size 42.2 KiB, free 256.6 MiB)
+26/12/14 21:11:54 INFO SparkContext: Created broadcast 7 from broadcast at DAGScheduler.scala:2796
+26/12/14 21:11:54 INFO DAGScheduler: Submitting 1 missing tasks from ResultStage 6 (MapPartitionsRDD[22] at parquet at DirectMethodHandleAccessor.java:103) (first 15 tasks are for partitions Vector(0))
+26/12/14 21:11:54 INFO TaskSchedulerImpl: Adding task set 6.0 with 1 tasks resource profile 0
+26/12/14 21:11:54 INFO TaskSetManager: Starting task 0.0 in stage 6.0 (TID 59) (ad13d7760317,executor driver, partition 0, PROCESS_LOCAL, 9939 bytes) 
+26/12/14 21:11:54 INFO Executor: Running task 0.0 in stage 6.0 (TID 59)
+26/12/14 21:11:54 INFO Executor: Finished task 0.0 in stage 6.0 (TID 59). 3247 bytes result sent to driver
+26/12/14 21:11:54 INFO TaskSetManager: Finished task 0.0 in stage 6.0 (TID 59) in 18 ms on ad13d7760317 (executor driver) (1/1)
+26/12/14 21:11:54 INFO TaskSchedulerImpl: Removed TaskSet 6.0 whose tasks have all completed, from pool 
+26/12/14 21:11:54 INFO DAGScheduler: ResultStage 6 (parquet at DirectMethodHandleAccessor.java:103) finished in 31 ms
+26/12/14 21:11:54 INFO DAGScheduler: Job 5 is finished. Cancelling potential speculative or zombie tasks for this job
+26/12/14 21:11:54 INFO TaskSchedulerImpl: Canceling stage 6
+26/12/14 21:11:54 INFO TaskSchedulerImpl: Killing all running tasks in stage 6: Stage finished
+26/12/14 21:11:54 INFO DAGScheduler: Job 5 finished: parquet at DirectMethodHandleAccessor.java:103, took 35.286606 ms
+26/12/14 21:11:54 INFO FileSourceStrategy: Pushed Filters: 
+26/12/14 21:11:54 INFO FileSourceStrategy: Post-Scan Filters: Set()
+26/12/14 21:11:54 INFO HashAggregateExec: spark.sql.codegen.aggregate.map.twolevel.enabled is set to true, but current version of codegened fast hashmap does not support this aggregate.
+26/12/14 21:11:54 INFO CodeGenerator: Code generated in 25.030897 ms
+26/12/14 21:11:54 INFO MemoryStore: Block broadcast_8 stored as values in memory (estimated size 223.3 KiB, free 256.4 MiB)
+26/12/14 21:11:54 INFO MemoryStore: Block broadcast_8_piece0 stored as bytes in memory (estimated size 39.9 KiB, free 256.4 MiB)
+26/12/14 21:11:54 INFO SparkContext: Created broadcast 8 from first at /opt/ltw/spark/daily.py:159
+26/12/14 21:11:54 INFO FileSourceScanExec: Planning scan with bin packing, max size: 4194304 bytes, open cost is considered as scanning 4194304 bytes.
+26/12/14 21:11:54 INFO DAGScheduler: Registering RDD 26 (first at /opt/ltw/spark/daily.py:159) as input to shuffle 1
+26/12/14 21:11:54 INFO DAGScheduler: Got map stage job 6 (first at /opt/ltw/spark/daily.py:159) with 1 output partitions
+26/12/14 21:11:54 INFO DAGScheduler: Final stage: ShuffleMapStage 7 (first at /opt/ltw/spark/daily.py:159)
+26/12/14 21:11:54 INFO DAGScheduler: Parents of final stage: List()
+26/12/14 21:11:54 INFO DAGScheduler: Missing parents: List()
+26/12/14 21:11:54 INFO DAGScheduler: Missing parents found for ShuffleMapStage 7: List()
+26/12/14 21:11:54 INFO DAGScheduler: Submitting ShuffleMapStage 7 (MapPartitionsRDD[26] at first at /opt/ltw/spark/daily.py:159), which has no missing parents
+26/12/14 21:11:54 INFO MemoryStore: Block broadcast_9 stored as values in memory (estimated size 31.1 KiB, free 256.3 MiB)
+26/12/14 21:11:54 INFO MemoryStore: Block broadcast_9_piece0 stored as bytes in memory (estimated size 13.6 KiB, free 256.3 MiB)
+26/12/14 21:11:54 INFO SparkContext: Created broadcast 9 from broadcast at DAGScheduler.scala:2796
+26/12/14 21:11:54 INFO DAGScheduler: Submitting 1 missing tasks from ShuffleMapStage 7 (MapPartitionsRDD[26] at first at /opt/ltw/spark/daily.py:159) (first 15 tasks are for partitions Vector(0))
+26/12/14 21:11:54 INFO TaskSchedulerImpl: Adding task set 7.0 with 1 tasks resource profile 0
+26/12/14 21:11:54 INFO TaskSetManager: Starting task 0.0 in stage 7.0 (TID 60) (ad13d7760317,executor driver, partition 0, PROCESS_LOCAL, 10334 bytes) 
+26/12/14 21:11:54 INFO Executor: Running task 0.0 in stage 7.0 (TID 60)
+26/12/14 21:11:54 INFO CodeGenerator: Code generated in 11.797669 ms
+26/12/14 21:11:54 INFO CodeGenerator: Code generated in 4.346475 ms
+26/12/14 21:11:54 INFO CodeGenerator: Code generated in 3.865236 ms
+26/12/14 21:11:54 INFO FileScanRDD: Reading File path: file:///data/lake/gold/llm_calls/source=traffic/day=2024-02-17/run-121-1a1c0b1bc57d/part-00000-df19b92e-7b5a-4c86-8caf-d470eb72dc53-c000.snappy.parquet, range: 0-173437, partition values: [empty row]
+26/12/14 21:11:54 INFO CodecPool: Got brand-new decompressor [.snappy]
+26/12/14 21:11:54 INFO Executor: Finished task 0.0 in stage 7.0 (TID 60). 2730 bytes result sent to driver
+26/12/14 21:11:54 INFO TaskSetManager: Finished task 0.0 in stage 7.0 (TID 60) in 60 ms on ad13d7760317 (executor driver) (1/1)
+26/12/14 21:11:54 INFO TaskSchedulerImpl: Removed TaskSet 7.0 whose tasks have all completed, from pool 
+26/12/14 21:11:54 INFO DAGScheduler: ShuffleMapStage 7 (first at /opt/ltw/spark/daily.py:159) finished in 68 ms
+26/12/14 21:11:54 INFO DAGScheduler: looking for newly runnable stages
+26/12/14 21:11:54 INFO DAGScheduler: running: HashSet()
+26/12/14 21:11:54 INFO DAGScheduler: waiting: HashSet()
+26/12/14 21:11:54 INFO DAGScheduler: failed: HashSet()
+26/12/14 21:11:54 INFO ShufflePartitionsUtil: For shuffle(1, advisory target size: 67108864, actual target size 1048576, minimum partition size: 1048576
+26/12/14 21:11:54 INFO HashAggregateExec: spark.sql.codegen.aggregate.map.twolevel.enabled is set to true, but current version of codegened fast hashmap does not support this aggregate.
+26/12/14 21:11:54 INFO CodeGenerator: Code generated in 12.768698 ms
+26/12/14 21:11:54 INFO DAGScheduler: Registering RDD 29 (first at /opt/ltw/spark/daily.py:159) as input to shuffle 2
+26/12/14 21:11:54 INFO DAGScheduler: Got map stage job 7 (first at /opt/ltw/spark/daily.py:159) with 1 output partitions
+26/12/14 21:11:54 INFO DAGScheduler: Final stage: ShuffleMapStage 9 (first at /opt/ltw/spark/daily.py:159)
+26/12/14 21:11:54 INFO DAGScheduler: Parents of final stage: List(ShuffleMapStage 8)
+26/12/14 21:11:54 INFO DAGScheduler: Missing parents: List()
+26/12/14 21:11:54 INFO DAGScheduler: Missing parents found for ShuffleMapStage 9: List()
+26/12/14 21:11:54 INFO DAGScheduler: Submitting ShuffleMapStage 9 (MapPartitionsRDD[29] at first at /opt/ltw/spark/daily.py:159), which has no missing parents
+26/12/14 21:11:54 INFO MemoryStore: Block broadcast_10 stored as values in memory (estimated size 42.5 KiB, free 256.3 MiB)
+26/12/14 21:11:54 INFO MemoryStore: Block broadcast_10_piece0 stored as bytes in memory (estimated size 18.5 KiB, free 256.3 MiB)
+26/12/14 21:11:54 INFO SparkContext: Created broadcast 10 from broadcast at DAGScheduler.scala:2796
+26/12/14 21:11:54 INFO DAGScheduler: Submitting 1 missing tasks from ShuffleMapStage 9 (MapPartitionsRDD[29] at first at /opt/ltw/spark/daily.py:159) (first 15 tasks are for partitions Vector(0))
+26/12/14 21:11:54 INFO TaskSchedulerImpl: Adding task set 9.0 with 1 tasks resource profile 0
+26/12/14 21:11:54 INFO TaskSetManager: Starting task 0.0 in stage 9.0 (TID 61) (ad13d7760317,executor driver, partition 0, NODE_LOCAL, 9620 bytes) 
+26/12/14 21:11:54 INFO Executor: Running task 0.0 in stage 9.0 (TID 61)
+26/12/14 21:11:54 INFO ShuffleBlockFetcherIterator: Getting 1 (53.8 KiB) non-empty blocks including 1 (53.8 KiB) local and 0 (0.0 B) host-local and 0 (0.0 B) push-merged-local and 0 (0.0 B) remote blocks
+26/12/14 21:11:54 INFO ShuffleBlockFetcherIterator: Started 0 remote fetches in 1 ms
+26/12/14 21:11:54 INFO CodeGenerator: Code generated in 9.753691 ms
+26/12/14 21:11:54 INFO Executor: Finished task 0.0 in stage 9.0 (TID 61). 5522 bytes result sent to driver
+26/12/14 21:11:54 INFO TaskSetManager: Finished task 0.0 in stage 9.0 (TID 61) in 38 ms on ad13d7760317 (executor driver) (1/1)
+26/12/14 21:11:54 INFO TaskSchedulerImpl: Removed TaskSet 9.0 whose tasks have all completed, from pool 
+26/12/14 21:11:54 INFO DAGScheduler: ShuffleMapStage 9 (first at /opt/ltw/spark/daily.py:159) finished in 62 ms
+26/12/14 21:11:54 INFO DAGScheduler: looking for newly runnable stages
+26/12/14 21:11:54 INFO DAGScheduler: running: HashSet()
+26/12/14 21:11:54 INFO DAGScheduler: waiting: HashSet()
+26/12/14 21:11:54 INFO DAGScheduler: failed: HashSet()
+26/12/14 21:11:54 INFO CodeGenerator: Code generated in 9.651241 ms
+26/12/14 21:11:54 INFO SparkContext: Starting job: first at /opt/ltw/spark/daily.py:159
+26/12/14 21:11:54 INFO DAGScheduler: Got job 8 (first at /opt/ltw/spark/daily.py:159) with 1 output partitions
+26/12/14 21:11:54 INFO DAGScheduler: Final stage: ResultStage 12 (first at /opt/ltw/spark/daily.py:159)
+26/12/14 21:11:54 INFO DAGScheduler: Parents of final stage: List(ShuffleMapStage 11)
+26/12/14 21:11:54 INFO DAGScheduler: Missing parents: List()
+26/12/14 21:11:54 INFO DAGScheduler: Missing parents found for ResultStage 12: List()
+26/12/14 21:11:54 INFO DAGScheduler: Submitting ResultStage 12 (MapPartitionsRDD[32] at first at /opt/ltw/spark/daily.py:159), which has no missing parents
+26/12/14 21:11:54 INFO MemoryStore: Block broadcast_11 stored as values in memory (estimated size 14.8 KiB, free 256.5 MiB)
+26/12/14 21:11:54 INFO MemoryStore: Block broadcast_11_piece0 stored as bytes in memory (estimated size 6.9 KiB, free 256.4 MiB)
+26/12/14 21:11:54 INFO SparkContext: Created broadcast 11 from broadcast at DAGScheduler.scala:2796
+26/12/14 21:11:54 INFO DAGScheduler: Submitting 1 missing tasks from ResultStage 12 (MapPartitionsRDD[32] at first at /opt/ltw/spark/daily.py:159) (first 15 tasks are for partitions Vector(0))
+26/12/14 21:11:54 INFO TaskSchedulerImpl: Adding task set 12.0 with 1 tasks resource profile 0
+26/12/14 21:11:54 INFO TaskSetManager: Starting task 0.0 in stage 12.0 (TID 62) (ad13d7760317,executor driver, partition 0, NODE_LOCAL, 9631 bytes) 
+26/12/14 21:11:54 INFO Executor: Running task 0.0 in stage 12.0 (TID 62)
+26/12/14 21:11:54 INFO ShuffleBlockFetcherIterator: Getting 1 (66.0 B) non-empty blocks including 1 (66.0 B) local and 0 (0.0 B) host-local and 0 (0.0 B) push-merged-local and 0 (0.0 B) remote blocks
+26/12/14 21:11:54 INFO ShuffleBlockFetcherIterator: Started 0 remote fetches in 0 ms
+26/12/14 21:11:54 INFO CodeGenerator: Code generated in 5.517315 ms
+26/12/14 21:11:54 INFO Executor: Finished task 0.0 in stage 12.0 (TID 62). 3896 bytes result sent to driver
+26/12/14 21:11:54 INFO TaskSetManager: Finished task 0.0 in stage 12.0 (TID 62) in 14 ms on ad13d7760317 (executor driver) (1/1)
+26/12/14 21:11:54 INFO TaskSchedulerImpl: Removed TaskSet 12.0 whose tasks have all completed, from pool 
+26/12/14 21:11:54 INFO DAGScheduler: ResultStage 12 (first at /opt/ltw/spark/daily.py:159) finished in 19 ms
+26/12/14 21:11:54 INFO DAGScheduler: Job 8 is finished. Cancelling potential speculative or zombie tasks for this job
+26/12/14 21:11:54 INFO TaskSchedulerImpl: Canceling stage 12
+26/12/14 21:11:54 INFO TaskSchedulerImpl: Killing all running tasks in stage 12: Stage finished
+26/12/14 21:11:54 INFO DAGScheduler: Job 8 finished: first at /opt/ltw/spark/daily.py:159, took 21.42248 ms
+26/12/14 21:11:54 INFO DAGScheduler: Asked to cleanup jobs for query execution 1
+gold run-121-1a1c0b1bc57d rows=2604 traces=2604 seconds=24.6
+26/12/14 21:11:54 INFO SparkContext: Invoking stop() from shutdown hook
+26/12/14 21:11:54 INFO SparkContext: SparkContext is stopping with exitCode 0 from run at Executors.java:572.
+26/12/14 21:11:55 INFO SparkUI: Stopped Spark web UI at http://ad13d7760317:4040
+26/12/14 21:11:55 INFO MapOutputTrackerMasterEndpoint: MapOutputTrackerMasterEndpoint stopped!
+26/12/14 21:11:55 INFO StreamingShuffleOutputTrackerMasterEndpoint: StreamingShuffleOutputTrackerMasterEndpoint stopped!
+26/12/14 21:11:55 INFO MemoryStore: MemoryStore cleared
+26/12/14 21:11:55 INFO BlockManager: BlockManager stopped
+26/12/14 21:11:55 INFO BlockManagerMaster: BlockManagerMaster stopped
+26/12/14 21:11:55 INFO OutputCommitCoordinator$OutputCommitCoordinatorEndpoint: OutputCommitCoordinator stopped!
+26/12/14 21:11:55 INFO SparkContext: Successfully stopped SparkContext (Uptime: 24683 ms)
+load-daily day=2024-02-17 source=traffic upserted=0 deleted=0
+
+real	0m29.360s
+user	0m0.601s
+sys	0m0.181s

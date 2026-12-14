@@ -1,0 +1,17 @@
+KILLED | day_complete last hour 25h->24h | src/telemetry/daily.py | test_day_is_complete_when_its_last_hour_is_two_hours_and_three_minutes_old
+KILLED | idle uses > not >= | src/telemetry/daily.py | test_an_idle_source_completes_the_day_at_once
+KILLED | price_hash unsorted keys | src/telemetry/daily.py | test_price_hash_is_twelve_hex_of_sorted_compact_json
+KILLED | rollup count rows not distinct traces | src/telemetry/daily.py | test_rollup_counts_distinct_traces_sums_tokens_and_counts_null_cost_as_unpriced
+KILLED | rollup unpriced always 0 | src/telemetry/daily.py | test_rollup_counts_distinct_traces_sums_tokens_and_counts_null_cost_as_unpriced
+KILLED | rollup measures in wrong order | src/telemetry/daily.py | test_rollup_counts_distinct_traces_sums_tokens_and_counts_null_cost_as_unpriced
+KILLED | parse_run accepts no hash | src/telemetry/daily.py | test_run_id_is_file_id_dash_price_hash
+KILLED | load accepts an older file id | src/telemetry/daily.py | test_load_daily_drops_vanished_groups_and_refuses_an_older_file_set
+KILLED | load keeps vanished groups | src/telemetry/daily.py | test_load_daily_drops_vanished_groups_and_refuses_an_older_file_set
+KILLED | upsert without distinct guard | sql/daily/upsert_daily.sql | test_spark_day_rebuild_matches_hand_values_and_the_hourly_marts, test_load_daily_drops_vanished_groups_and_refuses_an_older_file_set
+KILLED | files not limited to the source | sql/daily/files.sql | test_spark_day_rebuild_matches_hand_values_and_the_hourly_marts
+KILLED | prices include drill rows | sql/daily/prices.sql | test_spark_day_rebuild_matches_hand_values_and_the_hourly_marts
+KILLED (after the assistant file got a later watermark) | watermark ignores the source | see below
+KILLED | spark keeps traces not starting in D | spark/daily.py | test_spark_day_rebuild_matches_hand_values_and_the_hourly_marts
+KILLED | spark dedup keeps the highest offset (trace.build) | src/telemetry/trace.py | test_spark_day_rebuild_matches_hand_values_and_the_hourly_marts
+FAILED tests/integration/test_daily.py::test_spark_day_rebuild_matches_hand_values_and_the_hourly_marts
+1 failed, 2 passed in 0.71s

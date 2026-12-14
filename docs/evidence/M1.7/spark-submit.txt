@@ -1,0 +1,70 @@
+modeler pass files=5 written=7 restated=0 still_open=0 late_spans=0 span_conflicts=1 calls_without_usage=0
+/opt/spark/python/lib/pyspark.zip/pyspark/testing/utils.py:127: FutureWarning: PySpark does not yet fully support pandas >= 3.0.0. Some features may not work correctly. It is recommended to use pandas < 3.0.0 for now.
+spark 4.3.0 tz UTC ansi true files 3
+/opt/spark/python/lib/pyspark.zip/pyspark/sql/pandas/typehints.py:505: FutureWarning: PySpark does not yet fully support pandas >= 3.0.0. Some features may not work correctly. It is recommended to use pandas < 3.0.0 for now.
+/opt/spark/python/lib/pyspark.zip/pyspark/sql/pandas/functions.py:777: FutureWarning: PySpark does not yet fully support pandas >= 3.0.0. Some features may not work correctly. It is recommended to use pandas < 3.0.0 for now.
+gold run-5-eba8e10cabcf rows=3 traces=3 seconds=15.9
+ inal stage: List(ShuffleMapStage 7)
+26/12/14 20:59:18 INFO DAGScheduler: Missing parents: List()
+26/12/14 20:59:18 INFO DAGScheduler: Missing parents found for ShuffleMapStage 8: List()
+26/12/14 20:59:18 INFO DAGScheduler: Submitting ShuffleMapStage 8 (MapPartitionsRDD[25] at first at /opt/ltw/spark/daily.py:153), which has no missing parents
+26/12/14 20:59:18 INFO MemoryStore: Block broadcast_9 stored as values in memory (estimated size 42.5 KiB, free 265.0 MiB)
+26/12/14 20:59:18 INFO MemoryStore: Block broadcast_9_piece0 stored as bytes in memory (estimated size 18.5 KiB, free 265.0 MiB)
+26/12/14 20:59:18 INFO SparkContext: Created broadcast 9 from broadcast at DAGScheduler.scala:2796
+26/12/14 20:59:18 INFO DAGScheduler: Submitting 1 missing tasks from ShuffleMapStage 8 (MapPartitionsRDD[25] at first at /opt/ltw/spark/daily.py:153) (first 15 tasks are for partitions Vector(0))
+26/12/14 20:59:18 INFO TaskSchedulerImpl: Adding task set 8.0 with 1 tasks resource profile 0
+26/12/14 20:59:18 INFO TaskSetManager: Starting task 0.0 in stage 8.0 (TID 8) (5f840b949729,executor driver, partition 0, NODE_LOCAL, 9620 bytes) 
+26/12/14 20:59:18 INFO Executor: Running task 0.0 in stage 8.0 (TID 8)
+26/12/14 20:59:18 INFO ShuffleBlockFetcherIterator: Getting 1 (152.0 B) non-empty blocks including 1 (152.0 B) local and 0 (0.0 B) host-local and 0 (0.0 B) push-merged-local and 0 (0.0 B) remote blocks
+26/12/14 20:59:18 INFO ShuffleBlockFetcherIterator: Started 0 remote fetches in 0 ms
+26/12/14 20:59:18 INFO CodeGenerator: Code generated in 12.31307 ms
+26/12/14 20:59:18 INFO Executor: Finished task 0.0 in stage 8.0 (TID 8). 5522 bytes result sent to driver
+26/12/14 20:59:18 INFO TaskSetManager: Finished task 0.0 in stage 8.0 (TID 8) in 33 ms on 5f840b949729 (executor driver) (1/1)
+26/12/14 20:59:18 INFO TaskSchedulerImpl: Removed TaskSet 8.0 whose tasks have all completed, from pool 
+26/12/14 20:59:18 INFO DAGScheduler: ShuffleMapStage 8 (first at /opt/ltw/spark/daily.py:153) finished in 45 ms
+26/12/14 20:59:18 INFO DAGScheduler: looking for newly runnable stages
+26/12/14 20:59:18 INFO DAGScheduler: running: HashSet()
+26/12/14 20:59:18 INFO DAGScheduler: waiting: HashSet()
+26/12/14 20:59:18 INFO DAGScheduler: failed: HashSet()
+26/12/14 20:59:18 INFO CodeGenerator: Code generated in 8.08547 ms
+26/12/14 20:59:18 INFO SparkContext: Starting job: first at /opt/ltw/spark/daily.py:153
+26/12/14 20:59:18 INFO DAGScheduler: Got job 7 (first at /opt/ltw/spark/daily.py:153) with 1 output partitions
+26/12/14 20:59:18 INFO DAGScheduler: Final stage: ResultStage 11 (first at /opt/ltw/spark/daily.py:153)
+26/12/14 20:59:18 INFO DAGScheduler: Parents of final stage: List(ShuffleMapStage 10)
+26/12/14 20:59:18 INFO DAGScheduler: Missing parents: List()
+26/12/14 20:59:18 INFO DAGScheduler: Missing parents found for ResultStage 11: List()
+26/12/14 20:59:18 INFO DAGScheduler: Submitting ResultStage 11 (MapPartitionsRDD[28] at first at /opt/ltw/spark/daily.py:153), which has no missing parents
+26/12/14 20:59:18 INFO MemoryStore: Block broadcast_10 stored as values in memory (estimated size 14.8 KiB, free 265.0 MiB)
+26/12/14 20:59:18 INFO MemoryStore: Block broadcast_10_piece0 stored as bytes in memory (estimated size 6.9 KiB, free 265.0 MiB)
+26/12/14 20:59:18 INFO SparkContext: Created broadcast 10 from broadcast at DAGScheduler.scala:2796
+26/12/14 20:59:18 INFO DAGScheduler: Submitting 1 missing tasks from ResultStage 11 (MapPartitionsRDD[28] at first at /opt/ltw/spark/daily.py:153) (first 15 tasks are for partitions Vector(0))
+26/12/14 20:59:18 INFO TaskSchedulerImpl: Adding task set 11.0 with 1 tasks resource profile 0
+26/12/14 20:59:18 INFO TaskSetManager: Starting task 0.0 in stage 11.0 (TID 9) (5f840b949729,executor driver, partition 0, NODE_LOCAL, 9631 bytes) 
+26/12/14 20:59:18 INFO Executor: Running task 0.0 in stage 11.0 (TID 9)
+26/12/14 20:59:18 INFO ShuffleBlockFetcherIterator: Getting 1 (60.0 B) non-empty blocks including 1 (60.0 B) local and 0 (0.0 B) host-local and 0 (0.0 B) push-merged-local and 0 (0.0 B) remote blocks
+26/12/14 20:59:18 INFO ShuffleBlockFetcherIterator: Started 0 remote fetches in 0 ms
+26/12/14 20:59:18 INFO CodeGenerator: Code generated in 5.64794 ms
+26/12/14 20:59:18 INFO Executor: Finished task 0.0 in stage 11.0 (TID 9). 3892 bytes result sent to driver
+26/12/14 20:59:18 INFO TaskSetManager: Finished task 0.0 in stage 11.0 (TID 9) in 14 ms on 5f840b949729 (executor driver) (1/1)
+26/12/14 20:59:18 INFO TaskSchedulerImpl: Removed TaskSet 11.0 whose tasks have all completed, from pool 
+26/12/14 20:59:18 INFO DAGScheduler: ResultStage 11 (first at /opt/ltw/spark/daily.py:153) finished in 22 ms
+26/12/14 20:59:18 INFO DAGScheduler: Job 7 is finished. Cancelling potential speculative or zombie tasks for this job
+26/12/14 20:59:18 INFO TaskSchedulerImpl: Canceling stage 11
+26/12/14 20:59:18 INFO TaskSchedulerImpl: Killing all running tasks in stage 11: Stage finished
+26/12/14 20:59:18 INFO DAGScheduler: Job 7 finished: first at /opt/ltw/spark/daily.py:153, took 30.713531 ms
+26/12/14 20:59:18 INFO DAGScheduler: Asked to cleanup jobs for query execution 1
+26/12/14 20:59:18 INFO SparkContext: Invoking stop() from shutdown hook
+26/12/14 20:59:18 INFO SparkContext: SparkContext is stopping with exitCode 0 from run at Executors.java:572.
+26/12/14 20:59:18 INFO SparkUI: Stopped Spark web UI at http://5f840b949729:4040
+26/12/14 20:59:18 INFO MapOutputTrackerMasterEndpoint: MapOutputTrackerMasterEndpoint stopped!
+26/12/14 20:59:18 INFO StreamingShuffleOutputTrackerMasterEndpoint: StreamingShuffleOutputTrackerMasterEndpoint stopped!
+26/12/14 20:59:18 INFO MemoryStore: MemoryStore cleared
+26/12/14 20:59:18 INFO BlockManager: BlockManager stopped
+26/12/14 20:59:18 INFO BlockManagerMaster: BlockManagerMaster stopped
+26/12/14 20:59:18 INFO OutputCommitCoordinator$OutputCommitCoordinatorEndpoint: OutputCommitCoordinator stopped!
+26/12/14 20:59:18 INFO SparkContext: Successfully stopped SparkContext (Uptime: 16050 ms)
+ wall_s=19.8
+.daily-inputs: day 2024-02-17 of traffic is not complete
+.load-daily: run file id 6 is below the stored 8
+.
+3 passed in 21.40s

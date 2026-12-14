@@ -239,7 +239,8 @@ attribution taken from its trace (the same `telemetry.trace.build` as the modele
              "output_per_mtok": "1.500000", "cache_read_per_mtok": null, "cache_write_per_mtok": null}]}
 ```
 
-Decimals travel as strings. `price_hash` = first 12 hex of sha256 of the `prices` array serialized with sorted keys.
+Each `files` entry also carries `rows` (span rows in that file, from `ops.landing_file`); Spark fails when the rows
+it read differ from their sum. Decimals travel as strings. `price_hash` = first 12 hex of sha256 of the `prices` array serialized with sorted keys.
 
 ## 11. Assistant usage log (`$DATA/assistant/usage.jsonl`), one line per API response
 

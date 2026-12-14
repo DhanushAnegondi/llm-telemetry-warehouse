@@ -1,0 +1,5 @@
+KILLED | no empty-rebuild refusal | src/telemetry/daily.py | test_load_daily_refuses_an_empty_rebuild_of_a_stored_day
+KILLED | no transaction around load | src/telemetry/daily.py | test_load_daily_rolls_back_every_write_when_a_later_statement_fails
+KILLED | spark skips the row count check | spark/daily.py | test_spark_fails_loudly_when_the_rows_read_differ_from_the_files_list
+KILLED | spark keeps traces not starting in D | spark/daily.py | test_spark_day_rebuild_matches_hand_values_and_the_hourly_marts
+KILLED | spark append instead of overwrite | spark/daily.py | test_spark_day_rebuild_matches_hand_values_and_the_hourly_marts

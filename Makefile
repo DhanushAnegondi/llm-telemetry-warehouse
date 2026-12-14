@@ -51,3 +51,14 @@ dq:
 	DQ_CHECKS_DIR=dq/checks uv run python -m dqkit
 
 .PHONY: dq
+
+LTW_LAKE ?= $(LTW_DATA_DIR)/lake
+
+daily:
+	@test -n "$(DAY)" -a -n "$(SOURCE)" || { echo "usage: make daily DAY=YYYY-MM-DD SOURCE=traffic"; exit 2; }
+	inputs=$$(LTW_LAKE=$(LTW_LAKE) uv run python -m telemetry daily-inputs --day $(DAY) --source $(SOURCE)) \
+	&& $(COMPOSE) --profile spark run --rm --build spark --inputs /data/lake/$${inputs#$(LTW_LAKE)/} \
+	&& run=$$(basename $$inputs .json) \
+	&& LTW_LAKE=$(LTW_LAKE) uv run python -m telemetry load-daily --day $(DAY) --source $(SOURCE) --run $${run#inputs-}
+
+.PHONY: daily
