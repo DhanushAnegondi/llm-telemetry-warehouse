@@ -1,0 +1,49 @@
+=== M3.2 Independent Invoice Oracle Run ===
+date_utc: 2026-12-14T21:53:36Z
+
+=== Run 1 ===
+command: .venv/bin/python oracle/invoice.py
+window: [2024-02-01T00:00:00+00:00, 2024-03-01T00:00:00+00:00)
+scanned: 2/14 shards, 52/840 row groups, 40354 matching conversations
+provider,model,calls,input_tokens,output_tokens,cached_input_tokens,cost_usd,price_source
+openai,gpt-4-1106-preview,66537,219393461,32782956,0,3177.42329,oa-5
+openai,gpt-3.5-turbo-0613,7536,5832768,3081751,0,14.912654,oa-3
+openai,gpt-3.5-turbo-0125,15263,15225553,4459992,0,14.3027645,oa-6
+csv_path: data/invoice/openai-2024-02.csv
+csv_sha256: 69950983cfff59a888ca6bcd8a8bd986a578de3bb88f638a5d61e063d7f8fdab
+totals: calls=89336 input_tokens=240451782 output_tokens=40324699 cost_usd=3206.6387085
+other_models: none (0 calls)
+runtime_s: 25.16
+peak_rss_mb: 224.5
+sha256_run1: 69950983cfff59a888ca6bcd8a8bd986a578de3bb88f638a5d61e063d7f8fdab
+
+=== Run 2 (determinism self-check) ===
+command: .venv/bin/python oracle/invoice.py
+window: [2024-02-01T00:00:00+00:00, 2024-03-01T00:00:00+00:00)
+scanned: 2/14 shards, 52/840 row groups, 40354 matching conversations
+provider,model,calls,input_tokens,output_tokens,cached_input_tokens,cost_usd,price_source
+openai,gpt-4-1106-preview,66537,219393461,32782956,0,3177.42329,oa-5
+openai,gpt-3.5-turbo-0613,7536,5832768,3081751,0,14.912654,oa-3
+openai,gpt-3.5-turbo-0125,15263,15225553,4459992,0,14.3027645,oa-6
+csv_path: data/invoice/openai-2024-02.csv
+csv_sha256: 69950983cfff59a888ca6bcd8a8bd986a578de3bb88f638a5d61e063d7f8fdab
+totals: calls=89336 input_tokens=240451782 output_tokens=40324699 cost_usd=3206.6387085
+other_models: none (0 calls)
+runtime_s: 26.62
+peak_rss_mb: 228.5
+sha256_run2: 69950983cfff59a888ca6bcd8a8bd986a578de3bb88f638a5d61e063d7f8fdab
+sha256_match: PASS
+
+=== Day 2024-02-17 Recount (self-check) ===
+command: .venv/bin/python oracle/invoice.py --start 2024-02-17T00:00:00Z --end 2024-02-18T00:00:00Z --no-write
+window: [2024-02-17T00:00:00+00:00, 2024-02-18T00:00:00+00:00)
+scanned: 2/14 shards, 9/840 row groups, 1274 matching conversations
+provider,model,calls,input_tokens,output_tokens,cached_input_tokens,cost_usd,price_source
+openai,gpt-4-1106-preview,1700,4617727,852559,0,71.75404,oa-5
+openai,gpt-3.5-turbo-0613,85,54029,47618,0,0.1762795,oa-3
+openai,gpt-3.5-turbo-0125,819,800364,243380,0,0.765252,oa-6
+totals: calls=2604 input_tokens=5472120 output_tokens=1143557 cost_usd=72.6955715
+other_models: none (0 calls)
+runtime_s: 1.46
+peak_rss_mb: 229.2
+lead rerun after lint-only edit (UTC alias, zip strict=True): exit 0, sha256 69950983cfff59a888ca6bcd8a8bd986a578de3bb88f638a5d61e063d7f8fdab (unchanged)
