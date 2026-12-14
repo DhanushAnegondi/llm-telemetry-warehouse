@@ -1,4 +1,4 @@
-"""python -m evals calibrate | freeze | gate (docs/interfaces.md section 14)."""
+"""python -m evals labels | calibrate | record | freeze | gate (docs/interfaces.md section 14)."""
 
 import argparse
 import gzip
@@ -11,7 +11,14 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from evals import calibrate as cal
-from evals.judge import Budget, BudgetExceeded, FingerprintMismatch, judge_version, load_prompt
+from evals.judge import (
+    RUBRIC_VERSION,
+    Budget,
+    BudgetExceeded,
+    FingerprintMismatch,
+    judge_version,
+    load_prompt,
+)
 
 
 def read_jsonl(path: Path) -> list[dict]:
@@ -20,8 +27,13 @@ def read_jsonl(path: Path) -> list[dict]:
         return [json.loads(line) for line in f if line.strip()]
 
 
-def usage_summary(log: Path) -> dict:
-    lines = read_jsonl(log)
+def client():
+    import anthropic
+
+    return anthropic.Anthropic(max_retries=4, timeout=120.0, open_telemetry=False)
+
+
+def usage_summary(lines: list[dict]) -> dict:
     lat = sorted(x["latency_s"] for x in lines)
     tok = {
         k: sum(x["usage"][k] for x in lines)
@@ -35,53 +47,82 @@ def usage_summary(log: Path) -> dict:
     }
 
 
+def write_page(out: Path) -> None:
+    reports = [json.loads(p.read_text()) for p in sorted(out.glob("calibration-*.json"))]
+    (out / "calibration.md").write_text(cal.page(reports))
+
+
+def cmd_labels(a) -> int:
+    used = {r["item_id"] for path in a.exclude for r in read_jsonl(path)}
+    picked = cal.draw_labels(read_jsonl(a.raw), used, a.n, a.out.name.removesuffix(".jsonl"))
+    lines = (json.dumps(r, sort_keys=True, ensure_ascii=False) for r in picked)
+    a.out.parent.mkdir(parents=True, exist_ok=True)
+    a.out.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    print(f"{a.out}: {len(picked)} rows, {len(used)} excluded")
+    return 0
+
+
 def cmd_calibrate(a) -> int:
     import anthropic
 
-    labels, pair_rows = read_jsonl(a.labels), read_jsonl(a.pairs)
+    labels = read_jsonl(a.labels)
+    pair_rows = read_jsonl(a.pairs) if a.pairs else None
     label_set = a.labels.name.removesuffix(".jsonl")
-    jv, system = judge_version()
+    report_path = a.out / f"calibration-{label_set}-{a.rubric}.json"
+    if report_path.exists():
+        print(f"{report_path} exists: one calibration per label set and rubric", file=sys.stderr)
+        return 2
+    jv, system = judge_version(a.rubric)
     pair_system, pair_sha = load_prompt("pair-r1")
     for k in cal.ITEMS:
         rate = sum(r[k] for r in labels) / len(labels)
         low = not cal.PREVALENCE[0] <= rate <= cal.PREVALENCE[1]
         print(f"{k}: human pass rate {rate:.3f}" + (" LOW PREVALENCE" if low else ""))
-    client = anthropic.Anthropic(max_retries=4, timeout=120.0, open_telemetry=False)
     budget = Budget(a.budget)
     log = a.out / "judge-calls.jsonl"
-    log.unlink(missing_ok=True)
     systems = {"judge": system, "pair": pair_system}
     try:
-        report = cal.calibrate(labels, pair_rows, jv, systems, client, budget, log, label_set)
+        report = cal.calibrate(labels, pair_rows, jv, systems, client(), budget, log, label_set)
     except FingerprintMismatch as e:
         print(f"blocked: {e}", file=sys.stderr)
         return 3
     except BudgetExceeded as e:
         print(f"over budget: {e}", file=sys.stderr)
         return 5
-    run_at = datetime.now(UTC)
+    mine = [
+        x
+        for x in read_jsonl(log)
+        if x.get("label_set") == label_set and x.get("rubric") == a.rubric
+    ]
     commit = subprocess.run(["git", "rev-parse", "HEAD"], capture_output=True, text=True)
     report |= {
         "label_set": label_set,
-        "pair_prompt_sha256": pair_sha,
-        "run_at": run_at.isoformat(timespec="seconds"),
+        "pair_prompt_sha256": pair_sha if pair_rows else None,
+        "run_at": datetime.now(UTC).isoformat(timespec="seconds"),
         "commit": commit.stdout.strip(),
         "command": "python -m evals " + " ".join(sys.argv[1:]),
         "sdk": anthropic.__version__,
         "python": sys.version.split()[0],
-        "usage": usage_summary(log),
+        "usage": usage_summary(mine),
     }
-    (a.out / "calibration.json").write_text(json.dumps(report, indent=1, default=str) + "\n")
-    (a.out / "calibration.md").write_text(cal.markdown(report))
-    if os.environ.get("PG_DSN"):
-        import psycopg
-
-        with psycopg.connect(os.environ["PG_DSN"]) as conn:
-            cal.record(conn, report, label_set, run_at)
+    report_path.write_text(json.dumps(report, indent=1, default=str) + "\n")
+    write_page(a.out)
     for k, v in report["items"].items():
         lo, hi = v["kappa_ci"]
         print(f"{k}: kappa {v['kappa']:.3f} [{lo:.3f}, {hi:.3f}]")
     print(f"spent_usd {report['spent_usd']}")
+    return 0
+
+
+def cmd_record(a) -> int:
+    """Calibration reports -> eval.judge_version and eval.calibration (PG_DSN, app role)."""
+    import psycopg
+
+    with psycopg.connect(os.environ["PG_DSN"]) as conn:
+        for path in a.reports:
+            r = json.loads(path.read_text())
+            cal.record(conn, r, r["label_set"], r["run_at"])
+            print(f"recorded {r['label_set']} {r['rubric_version']} {r['fingerprint']}")
     return 0
 
 
@@ -120,29 +161,42 @@ def cmd_freeze(a) -> int:
 def cmd_gate(a) -> int:
     import psycopg
 
-    from evals.gate import gate, load_kappas, load_run
+    from evals.gate import run_gate
 
-    with psycopg.connect(os.environ["PG_DSN"]) as conn:
-        base, cand = load_run(conn, a.base), load_run(conn, a.cand)
-        kappas = load_kappas(conn, a.fingerprint, a.label_set)
-    try:
-        res = gate(base, cand, a.fingerprint, kappas)
-    except FingerprintMismatch as e:
-        print(f"blocked: {e}", file=sys.stderr)
-        return 3
-    a.out.write_text(json.dumps(res, indent=1) + "\n")
-    print(f"verdict {res['verdict']}")
-    return 0 if res["verdict"] == "pass" else 1
+    data = Path(os.environ.get("LTW_DATA", "data"))
+    out = a.out or Path(f"docs/evidence/gate-{a.dataset}-v{a.version}-{a.candidate_prompt}.json")
+    with psycopg.connect(os.environ["PG_DSN"], autocommit=True) as conn:
+        return run_gate(
+            conn,
+            a.dataset,
+            a.version,
+            a.baseline_prompt,
+            a.candidate_prompt,
+            client(),
+            rubric=a.rubric,
+            label_set=a.label_set,
+            budget_usd=a.budget,
+            log=data / "evals" / "gate-usage.jsonl",
+            out=out,
+        )
 
 
 def main(argv=None) -> int:
     p = argparse.ArgumentParser(prog="python -m evals")
     sub = p.add_subparsers(dest="cmd", required=True)
+    lb = sub.add_parser("labels", help="draw a new label set that shares no item with --exclude")
+    lb.add_argument("--raw", type=Path, required=True, help="HelpSteer2 validation.jsonl.gz")
+    lb.add_argument("--exclude", type=Path, nargs="*", default=[])
+    lb.add_argument("--n", type=int, default=300)
+    lb.add_argument("--out", type=Path, required=True, help="seed = file stem")
     c = sub.add_parser("calibrate")
     c.add_argument("--labels", type=Path, required=True)
-    c.add_argument("--pairs", type=Path, required=True, help="HelpSteer2 validation.jsonl.gz")
+    c.add_argument("--pairs", type=Path, help="HelpSteer2 validation.jsonl.gz: position bias")
+    c.add_argument("--rubric", default=RUBRIC_VERSION)
     c.add_argument("--out", type=Path, required=True)
     c.add_argument("--budget", type=float, default=5.0, help="USD cap per run (design: $5)")
+    r = sub.add_parser("record")
+    r.add_argument("reports", type=Path, nargs="+")
     f = sub.add_parser("freeze")
     f.add_argument("--dataset", required=True)
     f.add_argument("--start", required=True)
@@ -150,13 +204,23 @@ def main(argv=None) -> int:
     f.add_argument("--n", type=int, default=1000)
     f.add_argument("--seed-version", type=int, default=1)
     g = sub.add_parser("gate")
-    g.add_argument("--base", required=True)
-    g.add_argument("--cand", required=True)
-    g.add_argument("--fingerprint", required=True)
-    g.add_argument("--label-set", default="hs2-val-300-s1")
-    g.add_argument("--out", type=Path, required=True)
+    g.add_argument("--dataset", required=True)
+    g.add_argument("--version", type=int, required=True)
+    g.add_argument("--baseline-prompt", required=True)
+    g.add_argument("--candidate-prompt", required=True)
+    g.add_argument("--rubric", default=RUBRIC_VERSION)
+    g.add_argument("--label-set", default="hs2-val-300-s2")
+    g.add_argument("--budget", type=float, default=15.0, help="USD cap per gate run")
+    g.add_argument("--out", type=Path)
     a = p.parse_args(argv)
-    return {"calibrate": cmd_calibrate, "freeze": cmd_freeze, "gate": cmd_gate}[a.cmd](a)
+    cmds = {
+        "labels": cmd_labels,
+        "calibrate": cmd_calibrate,
+        "record": cmd_record,
+        "freeze": cmd_freeze,
+        "gate": cmd_gate,
+    }
+    return cmds[a.cmd](a)
 
 
 if __name__ == "__main__":

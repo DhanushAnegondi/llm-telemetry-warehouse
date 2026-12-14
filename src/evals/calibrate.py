@@ -12,6 +12,9 @@ from concurrent.futures import ThreadPoolExecutor
 from decimal import Decimal
 from pathlib import Path
 
+from scripts.build_labels import item as label_row
+from scripts.build_labels import stratified_sample
+
 from evals.judge import ITEMS, BudgetExceeded, FingerprintMismatch, judge, prefer
 from evals.stats import bootstrap_ci, kappa
 
@@ -62,6 +65,13 @@ def pick_pairs(rows: list[dict], n: int, seed: str) -> list[tuple[dict, dict]]:
     return [tuple(by_prompt[p][:2]) for p in random.Random(seed).sample(prompts, n)]
 
 
+def draw_labels(rows: list[dict], exclude: set[str], n: int, seed: str) -> list[dict]:
+    """A label set drawn like scripts/build_labels.py (stratified on helpfulness), from the rows
+    whose item_id is not in `exclude`, so label sets never share an item."""
+    fresh = [r for r in rows if label_row(r)["item_id"] not in exclude]
+    return [label_row(r) for r in stratified_sample(fresh, n, seed)]
+
+
 def _run_all(fn, args: list, workers: int) -> list:
     """Map fn over args on a pool. A budget or fingerprint stop cancels the rest and raises;
     any other failure of one call is kept as that call's result."""
@@ -93,8 +103,10 @@ def calibrate(
     lock = threading.Lock()
     log.parent.mkdir(parents=True, exist_ok=True)
 
-    def logged(kind: str, key: str, j) -> None:
+    def logged(kind: str, key: str, j, verdict: dict | None = None) -> None:
         line = {
+            "label_set": seed,
+            "rubric": jv.rubric_version,
             "kind": kind,
             "item_id": key,
             "response_id": j.response_id,
@@ -103,12 +115,14 @@ def calibrate(
             "cost_usd": str(j.cost_usd),
             "latency_s": round(j.latency_s, 3),
         }
+        if verdict is not None:  # kept for reading disagreements; the log stays out of git
+            line |= {"verdict": verdict, "rationale": j.rationale}
         with lock, log.open("a", encoding="utf-8") as f:
             f.write(json.dumps(line) + "\n")
 
     def one(row: dict):
         j = judge(row["prompt"], row["response"], jv, client, budget, systems["judge"])
-        logged("point", row["item_id"], j)
+        logged("point", row["item_id"], j, j.verdict)
         return j
 
     def both_orders(x: dict, y: dict):
@@ -158,31 +172,35 @@ def calibrate(
             "passed": kap >= MIN_KAPPA,
         }
 
-    pairs = pick_pairs(pair_rows, N_PAIRS, seed)
-    verdicts = [v for v in _run_all(both_orders, pairs, workers) if not isinstance(v, Exception)]
-    pair_failed = N_PAIRS - len(verdicts)
-    if not verdicts:
-        raise RuntimeError("every pairwise judge call failed")
-    v1, v2 = [a for a, _ in verdicts], [b for _, b in verdicts]
-    cons, first = position_stats(verdicts)
-    position = {
-        "n_pairs": len(verdicts),
-        "failed_pairs": pair_failed,
-        "consistency": cons,
-        "consistency_ci": bootstrap_ci(
-            lambda a, b: position_stats(list(zip(a, b, strict=True)))[0],
-            [v1, v2],
-            N_RESAMPLES,
-            f"{seed}:pos",
-        ),
-        "first_position_win_rate": first,
-        "first_position_win_rate_ci": bootstrap_ci(
-            lambda a, b: position_stats(list(zip(a, b, strict=True)))[1],
-            [v1, v2],
-            N_RESAMPLES,
-            f"{seed}:first",
-        ),
-    }
+    position = None  # the pairwise prompt is not part of the fingerprint: measured once
+    if pair_rows:
+        pairs = pick_pairs(pair_rows, N_PAIRS, seed)
+        verdicts = [
+            v for v in _run_all(both_orders, pairs, workers) if not isinstance(v, Exception)
+        ]
+        pair_failed = N_PAIRS - len(verdicts)
+        if not verdicts:
+            raise RuntimeError("every pairwise judge call failed")
+        v1, v2 = [a for a, _ in verdicts], [b for _, b in verdicts]
+        cons, first = position_stats(verdicts)
+        position = {
+            "n_pairs": len(verdicts),
+            "failed_pairs": pair_failed,
+            "consistency": cons,
+            "consistency_ci": bootstrap_ci(
+                lambda a, b: position_stats(list(zip(a, b, strict=True)))[0],
+                [v1, v2],
+                N_RESAMPLES,
+                f"{seed}:pos",
+            ),
+            "first_position_win_rate": first,
+            "first_position_win_rate_ci": bootstrap_ci(
+                lambda a, b: position_stats(list(zip(a, b, strict=True)))[1],
+                [v1, v2],
+                N_RESAMPLES,
+                f"{seed}:first",
+            ),
+        }
     return {
         "fingerprint": jv.fingerprint,
         "judge_model": jv.model,
@@ -229,7 +247,7 @@ def record(conn, report: dict, label_set: str, run_at) -> None:
                 round(v["judge_pass_rate"], 4),
                 round(v["human_pass_rate"], 4),
                 v["low_prevalence"],
-                round(report["position"]["consistency"], 4),
+                round(report["position"]["consistency"], 4) if report["position"] else None,
                 round(v["length_bias"], 4),
                 round(v["length_bias_ci"][0], 4),
                 round(v["length_bias_ci"][1], 4),
@@ -239,10 +257,10 @@ def record(conn, report: dict, label_set: str, run_at) -> None:
         )
 
 
-def markdown(r: dict) -> str:
+def section(r: dict) -> str:
     pos, use = r["position"], r["usage"]
     lines = [
-        f"# Judge calibration: {r['label_set']} (measured {r['run_at']})",
+        f"### {r['label_set']}, rubric {r['rubric_version']} (measured {r['run_at']})",
         "",
         f"Judge `{r['judge_model']}` (model id as returned by the API on every call), rubric"
         f" `{r['rubric_version']}`, params `{json.dumps(r['params'], sort_keys=True)}`.",
@@ -253,7 +271,7 @@ def markdown(r: dict) -> str:
         f"Commit `{r['commit']}`; command `{r['command']}`; anthropic {r['sdk']}; seed"
         f" `{r['label_set']}`; CIs are 95% percentile bootstrap, {N_RESAMPLES} resamples.",
         "",
-        "## Agreement with human labels (Cohen's kappa, judge vs human)",
+        "### Agreement with human labels (Cohen's kappa, judge vs human)",
         "",
         "| Item | n | kappa | 95% CI | raw agreement | judge pass | human pass | low prevalence"
         " | passed (kappa >= 0.7) |",
@@ -284,7 +302,7 @@ def markdown(r: dict) -> str:
         f" {c['judge_false_human_false']}); it cannot show judge quality on typical, coherent"
         " responses, and raw agreement is inflated by prevalence. Read both, never one alone.",
         "",
-        "## Length bias",
+        "### Length bias",
         "",
         "(judge pass rate - human pass rate) in the top verbosity tertile minus the same in the"
         " bottom tertile (tertiles by HelpSteer2 verbosity, then response length). Positive ="
@@ -296,20 +314,24 @@ def markdown(r: dict) -> str:
     for k, v in r["items"].items():
         lo, hi = v["length_bias_ci"]
         lines.append(f"| {k} | {v['length_bias']:+.3f} | [{lo:+.3f}, {hi:+.3f}] |")
-    cl, ch = pos["consistency_ci"]
-    fl, fh = pos["first_position_win_rate_ci"]
+    lines += ["", "### Position bias", ""]
+    if not pos:
+        lines.append("Not measured in this run: the pairwise prompt and judge model are those of")
+        lines.append("the r1 run on hs2-val-300-s1, so its result stands.")
+    else:
+        cl, ch = pos["consistency_ci"]
+        fl, fh = pos["first_position_win_rate_ci"]
+        lines += [
+            f'{pos["n_pairs"]} HelpSteer2 prompts with two responses, judged "which is more'
+            f' helpful" in both orders ({pos["failed_pairs"]} pairs failed).',
+            f"- consistency (same response wins both orders): {pos['consistency']:.3f}"
+            f" [{cl:.3f}, {ch:.3f}]",
+            f"- first-position win rate (0.5 = no position preference):"
+            f" {pos['first_position_win_rate']:.3f} [{fl:.3f}, {fh:.3f}]",
+        ]
     lines += [
         "",
-        "## Position bias",
-        "",
-        f'{pos["n_pairs"]} HelpSteer2 prompts with two responses, judged "which is more'
-        f' helpful" in both orders ({pos["failed_pairs"]} pairs failed).',
-        f"- consistency (same response wins both orders): {pos['consistency']:.3f}"
-        f" [{cl:.3f}, {ch:.3f}]",
-        f"- first-position win rate (0.5 = no position preference):"
-        f" {pos['first_position_win_rate']:.3f} [{fl:.3f}, {fh:.3f}]",
-        "",
-        "## Cost and latency",
+        "### Cost and latency",
         "",
         f"- calls {use['calls']}, input tokens {use['input_tokens']}, output tokens"
         f" {use['output_tokens']}, cache read {use['cache_read_input_tokens']}",
@@ -318,5 +340,33 @@ def markdown(r: dict) -> str:
         f"- latency p50 {use['p50_s']:.2f} s, p95 {use['p95_s']:.2f} s",
     ]
     if r["failed_items"]:
-        lines += ["", "## Failed judge calls", ""] + [f"- {f}" for f in r["failed_items"]]
+        lines += ["", "### Failed judge calls", ""] + [f"- {f}" for f in r["failed_items"]]
     return "\n".join(lines) + "\n"
+
+
+def page(reports: list[dict]) -> str:
+    """calibration.md: a summary row per (label set, rubric), then one section each."""
+    head = [
+        "# Judge calibration",
+        "",
+        "Target: kappa >= 0.7 per rubric item (design section 10), fixed before any run. The gate"
+        " (D-010) uses only items at or above it under the gating fingerprint and fails closed"
+        " when there is none. Human labels: HelpSteer2 attribute >= 3, never moved.",
+        "",
+        "| Label set | Rubric | Fingerprint | "
+        + " | ".join(f"{k} kappa [95% CI]" for k in ITEMS)
+        + " | Spent |",
+        "|---|---|---|" + "---|" * len(ITEMS) + "---|",
+    ]
+    for r in reports:
+        cells = [
+            f"{r['items'][k]['kappa']:.3f} [{r['items'][k]['kappa_ci'][0]:.3f},"
+            f" {r['items'][k]['kappa_ci'][1]:.3f}]"
+            for k in ITEMS
+        ]
+        head.append(
+            f"| {r['label_set']} | {r['rubric_version']} | `{r['fingerprint'][:12]}` | "
+            + " | ".join(cells)
+            + f" | ${r['spent_usd']} |"
+        )
+    return "\n".join(head) + "\n\n" + "\n".join(section(r) for r in reports)

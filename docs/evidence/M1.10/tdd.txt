@@ -96,3 +96,16 @@ mutant calibrate: 'if not ok' -> 'if False': 1 failed, 4 passed in 0.07s
 mutant calibrate: fingerprint stop not fatal: 1 failed, 4 passed in 0.05s
 
 == INTEGRATION rerun 2026-12-14T21:02:55Z: 2 passed in 0.64s
+
+== ROUND 2 (run_id 2026-12-14-M1.10-r2) RED 2026-12-14T21:07:47Z
+tests/unit/evals/test_labels.py:25: AssertionError
+E       TypeError: judge_version() takes 0 positional arguments but 1 was given
+tests/integration/test_evals.py:231: TypeError
+FAILED tests/unit/evals/test_labels.py::test_a_new_label_set_is_disjoint_from_the_old_one_seeded_and_stratified
+FAILED tests/integration/test_evals.py::test_gate_harness_end_to_end_with_a_fake_client
+2 failed, 2 passed, 1 skipped in 1.87s
+RED rerun of the harness test with run_gate stubbed (judge_version(rubric) landed): E           AssertionError: assert -1 == 1 E            +  where -1 = run_gate(<psycopg.Connection [IDLE] (host=127.0.0.1 port=55432 user=ltw_app database=ltw_m110_a213a1c378) at 0x78cb40798740>, 'gt', 1, 'assistant-v1', 'assistant-v2-noop', <integration.test_evals.FakeAnthropic object at 0x78cb30f5a600>, label_set='none', out=(PosixPath('/tmp/pytest-of-user/pytest-307/test_gate_harness_end_to_end_w0') / 'g0.json'), **{'rubric': 'r2', 'budget_usd': 15, 'log': PosixPath('/tmp/pytest-of-user/pytest-307/test_gate_harness_end_to_end_w0/usage.jsonl')}) 1 failed in 1.49s 
+GREEN labels: 33 passed, 1 skipped in 1.65s
+labels s2: /tmp/claude-1000/-home-user-Downloads-Vertical/cf5a6817-807b-4410-991b-36dd8edb24ec/scratchpad/s2-again.jsonl: 300 rows, 300 excluded ; rerun identical: NO
+real-data overlap test: 2 passed in 0.02s
+s2 human pass rates {'answers_request': 0.717, 'correct': 0.763, 'coherent': 0.933} prompts shared with s1: 80

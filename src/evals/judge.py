@@ -13,7 +13,7 @@ from decimal import Decimal
 from pathlib import Path
 
 MODEL = "claude-sonnet-5-5"
-RUBRIC_VERSION = "r1"
+RUBRIC_VERSION = "r2"  # r1 kept for the record: kappa 0.28 / 0.16 / 0.31
 PARAMS = {"max_tokens": 2048, "effort": "low"}
 ITEMS = ("answers_request", "correct", "coherent")
 PROMPTS = Path(__file__).parent / "prompts"
@@ -96,9 +96,9 @@ def load_prompt(name: str) -> tuple[str, str]:
     return text, hashlib.sha256(text.encode()).hexdigest()
 
 
-def judge_version() -> tuple[JudgeVersion, str]:
-    system, sha = load_prompt(f"judge-{RUBRIC_VERSION}")
-    return JudgeVersion(MODEL, sha, RUBRIC_VERSION, PARAMS), system
+def judge_version(rubric: str = RUBRIC_VERSION) -> tuple[JudgeVersion, str]:
+    system, sha = load_prompt(f"judge-{rubric}")
+    return JudgeVersion(MODEL, sha, rubric, PARAMS), system
 
 
 def cost_usd(usage) -> Decimal:
