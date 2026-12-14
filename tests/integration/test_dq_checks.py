@@ -11,6 +11,7 @@ from uuid import uuid4
 import pyarrow as pa
 import pyarrow.parquet as pq
 import pytest
+from scripts.drills.devenv import ADMIN_DSN, APP_PASSWORD
 
 from dqkit import Skip, discover, main, run, violating_rows
 
@@ -20,10 +21,6 @@ make_conninfo = psycopg.conninfo.make_conninfo
 
 pytestmark = pytest.mark.integration
 
-ADMIN_DSN = os.environ.get(
-    "LTW_TEST_ADMIN_DSN", "postgresql://ltw_admin:ltw_dev_admin@127.0.0.1:55432/ltw"
-)
-APP_PASSWORD = os.environ.get("LTW_APP_PASSWORD") or "ltw_dev_app"
 ROOT = Path(__file__).parents[2]
 MIGRATIONS = sorted((ROOT / "sql/migrations").glob("*.sql"))
 CHECKS = Path(os.environ.get("LTW_TEST_CHECKS_DIR", ROOT / "dq/checks"))

@@ -8,6 +8,7 @@ from pathlib import Path
 import psycopg
 import pyarrow.parquet as pq
 import pytest
+from scripts.drills.devenv import ADMIN_USER, AMQP, app_dsn
 from scripts.drills.scratch_stream import scratch_stream, stream_name
 from tests.unit.telemetry.spans import (
     CHAT_A,
@@ -29,12 +30,6 @@ from telemetry.rmq import Delivery, Stream
 pytestmark = pytest.mark.integration
 
 ROOT = Path(__file__).resolve().parents[2]
-ADMIN = os.environ.get("POSTGRES_USER") or "ltw_admin"
-APP_PW = os.environ.get("LTW_APP_PASSWORD") or "ltw_dev_app"
-AMQP = os.environ.get("LTW_AMQP_URL") or "amqp://{}:{}@127.0.0.1:55672/%2F".format(
-    os.environ.get("RABBITMQ_DEFAULT_USER") or "ltw",
-    os.environ.get("RABBITMQ_DEFAULT_PASS") or "ltw_dev_rabbit",
-)
 PATS = pii.patterns(ROOT / "collector/config.yaml")
 LEDGER = (
     "select first_offset, last_offset, n_in, n_out, n_dlq, spans_decoded, spans_landed,"
@@ -46,7 +41,7 @@ CLEAN = [(0, 1, 2, 2, 0, 6, 4, 1, 1)]
 
 def psql(sql, db="ltw"):
     cmd = ["docker", "exec", "ltw-postgres", "psql", "-X", "-q", "-v", "ON_ERROR_STOP=1"]
-    subprocess.run([*cmd, "-U", ADMIN, "-d", db, "-c", sql], check=True, capture_output=True)
+    subprocess.run([*cmd, "-U", ADMIN_USER, "-d", db, "-c", sql], check=True, capture_output=True)
 
 
 @pytest.fixture
@@ -56,7 +51,7 @@ def conn():
     try:
         env = {**os.environ, "MIGRATE_DB": name}
         subprocess.run(["bash", "docker/migrate.sh"], cwd=ROOT, env=env, check=True)
-        dsn = f"postgresql://ltw_app:{APP_PW}@127.0.0.1:55432/{name}"
+        dsn = app_dsn(name)
         with psycopg.connect(dsn, autocommit=True) as c:
             yield c
     finally:
@@ -237,7 +232,7 @@ def test_expiry_deletes_old_payload_files_and_rows_only(conn, tmp_path):
 
 
 def test_a_second_lander_is_refused_the_ledger_lock(conn):
-    dsn = f"postgresql://ltw_app:{APP_PW}@127.0.0.1:55432/{conn.info.dbname}"
+    dsn = app_dsn(conn.info.dbname)
     first = ledger.lock(dsn, lander.CONSUMER, lander.STREAM)
     assert first is not None
     try:

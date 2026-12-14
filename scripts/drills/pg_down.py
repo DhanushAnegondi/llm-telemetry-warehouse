@@ -1,27 +1,12 @@
-from scripts.drills.common import (
-    backlog,
-    dev_conn,
-    docker,
-    during_replay,
-    replay_checks,
-    traffic_traces,
-    wait_until,
-)
+from scripts.drills.common import docker, replay_drill, replay_drill_checks
 
 NAME = "Postgres down"
-NEEDS_DAY = True
+NEEDS = ("day",)
+checks = replay_drill_checks
 
 
 def run(args):
-    sent, dropped = during_replay(
-        args.day,
-        args.after,
-        lambda: docker("stop", "ltw-postgres"),
-        lambda: docker("start", "ltw-postgres"),
-        args.hold if args.hold is not None else 120,
+    rep, base, traces, lag, _ = replay_drill(
+        args, lambda: docker("stop", "ltw-postgres"), lambda: docker("start", "ltw-postgres"), 120
     )
-    with dev_conn() as conn:
-        traces = wait_until(lambda: traffic_traces(conn), sent, args.settle)
-        return replay_checks(
-            sent, dropped, traces, wait_until(lambda: backlog(conn), 0, args.settle)
-        )
+    return checks(rep, base, traces, lag)

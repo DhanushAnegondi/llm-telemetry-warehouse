@@ -20,14 +20,13 @@ def main(argv=None) -> int:
     p.add_argument("--reprice", action="store_true", help="price: only undo the drill")
     p.add_argument("--trace", help="late_child: hex trace id of the live agent trace")
     p.add_argument("--log", default="data/assistant/usage.jsonl", help="late_child usage log")
+    p.add_argument("--late-before", type=int, help="late_child: late_spans total before the run")
     p.add_argument("--clean-cost", help="lander_crash: cost of a clean run of the same day")
     a = p.parse_args(argv)
     mod = importlib.import_module(f"scripts.drills.{a.name}")
-    for flag, need in (("day", "NEEDS_DAY"), ("trace", "NEEDS_TRACE")):
-        if getattr(mod, need, False) and not getattr(a, flag):
-            p.error(f"{a.name} needs --{flag}")
-    if a.name == "lander_crash" and not a.clean_cost:
-        p.error("lander_crash needs --clean-cost")
+    for flag in getattr(mod, "NEEDS", ()):
+        if getattr(a, flag) is None:
+            p.error(f"{a.name} needs --{flag.replace('_', '-')}")
     print(f"drill {a.name}: {mod.NAME}")
     return report(a.name, mod.run(a))
 

@@ -1,15 +1,15 @@
-revision bc51ab5 + uncommitted M2.1; 2026-12-14T21:37:41Z; dev stack ltw-*, scratch db/stream/collector per drill; no Claude API calls
+revision f3233b5 + uncommitted fix1; 2026-12-14T21:48:56Z; dev stack ltw-*, scratch db/stream/collector per drill; no Claude API calls
 
 $ python -m scripts.drills dup_export
 drill dup_export: Duplicate export
-SKIP dup_export gold_has_0_duplicates: needs spark daily, runs in M3.1
 PASS dup_export stream_messages_after_republish: want 101 got 101
 PASS dup_export hand_traces: want 50 got 50
 PASS dup_export hand_cost_usd: want 0.125 got 0.125000000000
 PASS dup_export trace_rows_unchanged: want 50 got 50
 PASS dup_export cost_usd_unchanged: want 0.125000000000 got 0.125000000000
 PASS dup_export max_revision_unchanged: want 1 got 1
-PASS dup_export: 6/6 checks
+SKIP dup_export gold_has_0_duplicates: needs spark daily, runs in M3.1
+PASS (1 skipped) dup_export: 6/6 checks
 exit=0
 
 $ python -m scripts.drills modeler_crash

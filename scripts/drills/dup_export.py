@@ -1,6 +1,6 @@
 from decimal import Decimal
 
-from scripts.drills.common import eq
+from scripts.drills.common import eq, skip
 from scripts.drills.pipeline import replay_bodies, scratch
 
 NAME = "Duplicate export"
@@ -28,10 +28,10 @@ def run(args):
         s.land()
         s.model()
         after = s.rows(TOTALS)[0]
-    print("SKIP dup_export gold_has_0_duplicates: needs spark daily, runs in M3.1")
     return [
         eq("stream_messages_after_republish", TURNS + 1 + TURNS, tail),
         eq("hand_traces", TURNS, before[0]),
         eq("hand_cost_usd", WANT_COST, before[1]),
         *checks(before, after),
+        skip("gold_has_0_duplicates", "needs spark daily, runs in M3.1"),
     ]

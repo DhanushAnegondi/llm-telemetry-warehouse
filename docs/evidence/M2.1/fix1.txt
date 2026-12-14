@@ -1,0 +1,69 @@
+### RED (before the fix)
+>       assert failed(price.checks(before, before, before, before, 0)) == [
+FAILED tests/unit/test_stream_isolation.py::test_the_guard_catches_each_bypass[publish_batch across a line break]
+FAILED tests/unit/test_stream_isolation.py::test_the_guard_catches_each_bypass[variable holding lander.STREAM]
+FAILED tests/unit/test_stream_isolation.py::test_the_guard_catches_each_bypass[variable holding the literal]
+FAILED tests/unit/test_stream_isolation.py::test_the_guard_catches_each_bypass[basic_publish positional]
+FAILED tests/unit/test_stream_isolation.py::test_the_guard_catches_each_bypass[basic_publish keyword]
+FAILED tests/unit/test_stream_isolation.py::test_the_guard_catches_each_bypass[basic_publish across lines]
+FAILED tests/unit/drills/test_drill_fixes.py::test_report_counts_a_skip_apart_and_never_passes_on_skips_alone
+FAILED tests/unit/drills/test_drill_fixes.py::test_a_replay_that_ends_before_the_fault_ran_fails_the_drill
+FAILED tests/unit/drills/test_drill_fixes.py::test_a_replay_still_running_at_the_fault_gets_it_and_the_restore
+FAILED tests/unit/drills/test_drill_fixes.py::test_trace_counts_are_scoped_to_the_replay_day_and_a_dirty_day_fails
+FAILED tests/unit/drills/test_drill_fixes.py::test_lander_crash_wants_a_mid_write_kill_listed_orphans_cost_and_an_empty_backlog
+FAILED tests/unit/drills/test_drill_fixes.py::test_price_fails_when_no_day_from_the_15th_was_repriced
+FAILED tests/unit/drills/test_drill_fixes.py::test_the_drill_rates_live_in_drill_price_only
+13 failed, 7 passed in 0.09s
+
+### GREEN (after the fix, glue tests included)
+53 passed in 1.23s
+
+### unit mutants (kill = pytest exit 1)
+== common
+{"id": "summary", "mutants": 6, "killed": 6, "survived": 0, "errors": 0}
+== dup_export
+{"id": "summary", "mutants": 2, "killed": 2, "survived": 0, "errors": 0}
+== modeler_crash
+{"id": "summary", "mutants": 3, "killed": 3, "survived": 0, "errors": 0}
+== pii
+{"id": "summary", "mutants": 3, "killed": 3, "survived": 0, "errors": 0}
+== propagation
+{"id": "sev", "op": "edit", "line": 77, "before": "severity = 'page'", "after": "severity = 'warn'", "exit": 0, "verdict": "survived", "tail": "41 passed in 1.67s", "failed": []}
+{"id": "summary", "mutants": 3, "killed": 2, "survived": 1, "errors": 0}
+== judge_swap
+{"id": "fp", "op": "edit", "line": 91, "before": "len(fp_rows)", "after": "0", "exit": 0, "verdict": "survived", "tail": "41 passed in 1.30s", "failed": []}
+{"id": "summary", "mutants": 3, "killed": 2, "survived": 1, "errors": 0}
+== price
+{"id": "after", "op": "edit", "line": 78, "before": "_, after = capture(conn)", "after": "after = before", "exit": 0, "verdict": "survived", "tail": "41 passed in 1.44s", "failed": []}
+{"id": "summary", "mutants": 4, "killed": 3, "survived": 1, "errors": 0}
+== late_child
+{"id": "summary", "mutants": 1, "killed": 1, "survived": 0, "errors": 0}
+== lander_crash
+{"id": "obs", "op": "edit", "line": 62, "before": "rep.observed if rep.injected else (0, [], [])", "after": "rep.observed", "exit": 0, "verdict": "survived", "tail": "41 passed in 1.68s", "failed": []}
+{"id": "summary", "mutants": 3, "killed": 2, "survived": 1, "errors": 0}
+== pg_down
+hold: text must occur exactly once in the target, found 0: 'restore, 120'
+== rmq_restart
+{"id": "summary", "mutants": 1, "killed": 1, "survived": 0, "errors": 0}
+
+### unit mutants, second round (the survivors above after their tests)
+== propagation
+{"id": "summary", "mutants": 1, "killed": 1, "survived": 0, "errors": 0}
+== judge_swap
+{"id": "summary", "mutants": 1, "killed": 1, "survived": 0, "errors": 0}
+== price
+{"id": "summary", "mutants": 1, "killed": 1, "survived": 0, "errors": 0}
+== lander_crash
+{"id": "summary", "mutants": 1, "killed": 1, "survived": 0, "errors": 0}
+== pg_down
+{"id": "summary", "mutants": 1, "killed": 1, "survived": 0, "errors": 0}
+
+### product mutants rerun on this revision (kill = drill exit 1; PYTHONPATH=src:. so the copy runs)
+== src/evals/judge.py: if resp.model != jv.model: => if False: vs judge_swap
+{"id": "baseline", "exit": 0, "verdict": "green", "tail": "PASS judge_swap: 5/5 checks", "failed": []}
+{"id": "edit-1", "op": "edit", "line": 153, "before": "if resp.model != jv.model:", "after": "if False:", "exit": 1, "verdict": "killed", "tail": "FAIL judge_swap: 3/5 checks", "failed": []}
+{"id": "summary", "mutants": 1, "killed": 1, "survived": 0, "errors": 0}
+== src/telemetry/monitor.py: ORPHAN_PAGE_PCT 1.0 => 100.0 vs propagation
+{"id": "baseline", "exit": 0, "verdict": "green", "tail": "{\"event\": \"alert\", \"check_id\": \"orphan_span_rate\", \"sage\": \"orphan_span_rate assistant: 25 above 1\", \"dedup_key\": \"orphan_span_rate:assistant:page\"}", "failed": []}
+{"id": "edit-1", "op": "edit", "line": 40, "before": "ORPHAN_PAGE_PCT = 1.0", "after": "ORPHAN_PAGE_PCT = 100.0", "exit"n_span_rate\", \"subject\": \"assistant\", \"severity\": \"warn\", \"owner\": \"modeler\", \"message\": \"orphan_span_rate assistan
+{"id": "summary", "mutants": 1, "killed": 1, "survived": 0, "errors": 0}

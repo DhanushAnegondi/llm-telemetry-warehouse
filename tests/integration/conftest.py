@@ -1,4 +1,3 @@
-import os
 from collections.abc import Iterator
 from pathlib import Path
 from uuid import uuid4
@@ -7,11 +6,8 @@ import psycopg
 import pytest
 from psycopg import sql
 from psycopg.conninfo import make_conninfo
+from scripts.drills.devenv import ADMIN_DSN
 
-ADMIN_DSN = "postgresql://{u}:{p}@127.0.0.1:55432/ltw".format(
-    u=os.environ.get("POSTGRES_USER") or "ltw_admin",
-    p=os.environ.get("POSTGRES_PASSWORD") or "ltw_dev_admin",
-)
 MIGRATIONS = sorted((Path(__file__).parents[2] / "sql/migrations").glob("000[12]_*.sql"))
 
 

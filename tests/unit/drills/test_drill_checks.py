@@ -156,10 +156,10 @@ def test_late_child_prices_only_the_lines_of_its_trace_from_the_usage_log(tmp_pa
 
 
 def test_replay_drills_want_every_turn_a_trace_no_drop_and_no_backlog():
-    assert failed(replay_checks(2604, 0, 2604, 0)) == []
-    assert failed(replay_checks(2604, 0, 2603, 0)) == ["trace_count_equals_turns_sent"]
-    assert failed(replay_checks(2604, 1, 2604, 0)) == ["spans_dropped"]
-    assert failed(replay_checks(2604, 0, 2604, 3)) == ["stream_backlog"]
+    assert failed(replay_checks(2604, 0, 2604, 0, True)) == []
+    assert failed(replay_checks(2604, 0, 2603, 0, True)) == ["trace_count_equals_turns_sent"]
+    assert failed(replay_checks(2604, 1, 2604, 0, True)) == ["spans_dropped"]
+    assert failed(replay_checks(2604, 0, 2604, 3, True)) == ["stream_backlog"]
 
 
 @pytest.mark.parametrize("name", ["pg_down", "rmq_restart", "lander_crash", "late_child"])

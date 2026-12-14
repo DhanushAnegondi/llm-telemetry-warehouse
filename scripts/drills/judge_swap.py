@@ -77,12 +77,13 @@ def run(args):
         s.conn.execute(
             "insert into eval.dataset_version (dataset, version, path, sha256, n_items, sampler,"
             " source_window) values ('drill', 1, %s, %s, 1, '{}', tstzrange(now(), now() + '1 h'))",
-            (str(data), sha),
+            ("data/items.parquet", sha),
         )
         record(s.conn, report(jv.fingerprint), LABELS, datetime.now(UTC))
         code = run_gate(
             s.conn, "drill", 1, "assistant-v1", "assistant-v1", client, rubric=judge.RUBRIC_VERSION,
-            label_set=LABELS, budget_usd=1.0, log=Path(tmp) / "u.jsonl", out=Path(tmp) / "g.json",
+            label_set=LABELS, evals_root=Path(tmp), budget_usd=1.0,
+            log=Path(tmp) / "u.jsonl", out=Path(tmp) / "g.json",
             workers=1,
         )  # fmt: skip
         status = s.rows("select status from eval.run order by started_at limit 1")[0][0]
