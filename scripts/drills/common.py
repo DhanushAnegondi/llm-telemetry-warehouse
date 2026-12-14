@@ -70,8 +70,10 @@ def replay_drill_checks(rep: Replay, base: int, traces: int, lag: int):
 
 def dev_conn():
     import psycopg
+    from scripts.drills.devenv import app_dsn
 
-    return psycopg.connect(os.environ["PG_DSN"], autocommit=True, connect_timeout=5)
+    dsn = os.environ.get("PG_DSN") or app_dsn("ltw")
+    return psycopg.connect(dsn, autocommit=True, connect_timeout=5)
 
 
 def docker(*args: str) -> None:
