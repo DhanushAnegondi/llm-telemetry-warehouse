@@ -76,6 +76,7 @@ def land(
         "lander_pii_hits": sum(p.pii_hits for p in payloads),
         "attr_type_errors": counts["attr_type_errors"],
         "content_not_json": counts["content_not_json"],
+        "content_mask_repaired": counts["content_mask_repaired"],
         "source_other": counts["source_other"],
     }
     return Flush(first, last, files, commit_counts, metrics)
