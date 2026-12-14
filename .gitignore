@@ -7,3 +7,5 @@ __pycache__/
 .ruff_cache/
 docs/evidence/**/*.png.tmp
 docs/evidence/M1.10/judge-calls.jsonl
+ci-result.json
+.ci-status.log

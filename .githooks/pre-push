@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+# Local CI gate. SKIP_LOCAL_CI=1 bypasses it.
+if [ "${SKIP_LOCAL_CI:-}" = 1 ]; then
+  echo "WARNING: SKIP_LOCAL_CI=1, local CI skipped; no local-ci status posted" >&2
+  exit 0
+fi
+cd "$(git rev-parse --show-toplevel)" || exit 1
+make ci || { echo "local CI failed: push blocked" >&2; exit 1; }
+# The commit is not on GitHub until this hook returns, so post in the background and retry.
+nohup uv run python scripts/post_status.py --retry-422 8 > .ci-status.log 2>&1 &
+echo "local-ci status posting in background (log: .ci-status.log)"

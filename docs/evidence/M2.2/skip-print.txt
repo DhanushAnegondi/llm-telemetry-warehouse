@@ -1,0 +1,6 @@
+## integration skip when stack is down (ports faked to :1)
+== format: uv run ruff format --check .
+103 files already formatted
+CI SKIP integration: dev stack not up: postgres 127.0.0.1:1, rabbitmq 127.0.0.1:2 unreachable
+CI SUCCESS (ci-result.json)
+exit=0

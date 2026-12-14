@@ -1,0 +1,102 @@
+FFFFFFF.                                                                 [100%]
+=================================== FAILURES ===================================
+______________________ test_token_from_env_wins_over_file ______________________
+
+tmp_path = PosixPath('/tmp/pytest-of-user/pytest-346/test_token_from_env_wins_over_0')
+
+    def test_token_from_env_wins_over_file(tmp_path):
+        f = tmp_path / ".env"
+        f.write_text("OTHER=1\nGITHUB_TOKEN=from_file\n")
+>       assert ps.load_token({"GITHUB_TOKEN": "from_env"}, f) == "from_env"
+E       AssertionError: assert None == 'from_env'
+E        +  where None = <function load_token at 0x79b44b492700>({'GITHUB_TOKEN': 'from_env'}, PosixPath('/tmp/pytest-of-user/pytest-346/test_token_from_env_wins_over_0/.env'))
+E        +    where <function load_token at 0x79b44b492700> = ps.load_token
+
+tests/unit/test_post_status.py:26: AssertionError
+___________________________ test_build_request_shape ___________________________
+
+    def test_build_request_shape():
+        req = ps.build_request("o/r", "a" * 40, TOKEN, "success", "unit 412 passed")
+>       assert req.full_url == f"https://api.github.com/repos/o/r/statuses/{'a' * 40}"
+               ^^^^^^^^^^^^
+E       AttributeError: 'NoneType' object has no attribute 'full_url'
+
+tests/unit/test_post_status.py:33: AttributeError
+_______________________ test_description_counts_and_cap ________________________
+
+    def test_description_counts_and_cap():
+>       assert ps.describe(RESULT) == "unit 412 passed 3 skipped; integration 30 passed"
+E       AssertionError: assert None == 'unit 412 passed 3 skipped; integration 30 passed'
+E        +  where None = <function describe at 0x79b44b4928e0>({'state': 'success', 'sha': 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', 'steps': [{'name': 'unit', 'exit': 0, 'passed': 412, 'failed': 0, ...}, {'name': 'integration', 'exit': 0, 'passed': 30, 'failed': 0, ...}]})
+E        +    where <function describe at 0x79b44b4928e0> = ps.describe
+
+tests/unit/test_post_status.py:44: AssertionError
+_______________ test_http_errors_exit_cleanly_without_token[401] _______________
+
+code = 401
+
+    @pytest.mark.parametrize("code", [401, 403, 404, 422])
+    def test_http_errors_exit_cleanly_without_token(code):
+        def send(req, timeout):
+            raise http_error(code)
+    
+        req = ps.build_request("o/r", "a" * 40, TOKEN, "success", "d")
+>       with pytest.raises(ps.StatusError) as e:
+                           ^^^^^^^^^^^^^^
+E       AttributeError: module 'scripts.post_status' has no attribute 'StatusError'
+
+tests/unit/test_post_status.py:55: AttributeError
+_______________ test_http_errors_exit_cleanly_without_token[403] _______________
+
+code = 403
+
+    @pytest.mark.parametrize("code", [401, 403, 404, 422])
+    def test_http_errors_exit_cleanly_without_token(code):
+        def send(req, timeout):
+            raise http_error(code)
+    
+        req = ps.build_request("o/r", "a" * 40, TOKEN, "success", "d")
+>       with pytest.raises(ps.StatusError) as e:
+                           ^^^^^^^^^^^^^^
+E       AttributeError: module 'scripts.post_status' has no attribute 'StatusError'
+
+tests/unit/test_post_status.py:55: AttributeError
+_______________ test_http_errors_exit_cleanly_without_token[404] _______________
+
+code = 404
+
+    @pytest.mark.parametrize("code", [401, 403, 404, 422])
+    def test_http_errors_exit_cleanly_without_token(code):
+        def send(req, timeout):
+            raise http_error(code)
+    
+        req = ps.build_request("o/r", "a" * 40, TOKEN, "success", "d")
+>       with pytest.raises(ps.StatusError) as e:
+                           ^^^^^^^^^^^^^^
+E       AttributeError: module 'scripts.post_status' has no attribute 'StatusError'
+
+tests/unit/test_post_status.py:55: AttributeError
+_______________ test_http_errors_exit_cleanly_without_token[422] _______________
+
+code = 422
+
+    @pytest.mark.parametrize("code", [401, 403, 404, 422])
+    def test_http_errors_exit_cleanly_without_token(code):
+        def send(req, timeout):
+            raise http_error(code)
+    
+        req = ps.build_request("o/r", "a" * 40, TOKEN, "success", "d")
+>       with pytest.raises(ps.StatusError) as e:
+                           ^^^^^^^^^^^^^^
+E       AttributeError: module 'scripts.post_status' has no attribute 'StatusError'
+
+tests/unit/test_post_status.py:55: AttributeError
+=========================== short test summary info ============================
+FAILED tests/unit/test_post_status.py::test_token_from_env_wins_over_file - A...
+FAILED tests/unit/test_post_status.py::test_build_request_shape - AttributeEr...
+FAILED tests/unit/test_post_status.py::test_description_counts_and_cap - Asse...
+FAILED tests/unit/test_post_status.py::test_http_errors_exit_cleanly_without_token[401]
+FAILED tests/unit/test_post_status.py::test_http_errors_exit_cleanly_without_token[403]
+FAILED tests/unit/test_post_status.py::test_http_errors_exit_cleanly_without_token[404]
+FAILED tests/unit/test_post_status.py::test_http_errors_exit_cleanly_without_token[422]
+7 failed, 1 passed in 0.09s
