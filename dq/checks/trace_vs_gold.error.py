@@ -46,7 +46,9 @@ def check(conn):
 
 def gold_sums(files, day, source):
     sums, unpriced, seen, bad, out = {}, Counter(), set(), set(), []
-    for row in pq.read_table(files, columns=["trace_id", "span_id", *MEASURES]).to_pylist():
+    for row in pq.read_table(
+        files, columns=["trace_id", "span_id", *MEASURES], partitioning=None
+    ).to_pylist():
         trace, span = row["trace_id"], row["span_id"]
         if (trace, span) in seen:
             out.append(

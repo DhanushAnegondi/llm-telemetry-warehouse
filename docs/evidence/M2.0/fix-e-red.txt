@@ -1,0 +1,3 @@
+FAILED tests/integration/test_dq_checks.py::test_trace_vs_gold_a_null_cost_is_an_unpriced_call_the_mart_must_also_count
+FAILED tests/integration/test_dq_checks.py::test_trace_vs_gold_a_null_token_count_in_gold_is_one_violation
+8 failed, 1 passed, 78 deselected in 1.50s

@@ -237,6 +237,7 @@ GOLD = pa.schema(
     [
         ("trace_id", pa.binary(16)),
         ("span_id", pa.binary(8)),
+        ("source", pa.string()),
         ("cost_usd", pa.decimal128(38, 12)),
         ("input_tokens", pa.int64()),
         ("output_tokens", pa.int64()),
@@ -253,6 +254,7 @@ def gold(dirs, rows, day=DAY, source="traffic", n=5):
         dict(
             trace_id=tid(t),
             span_id=s.to_bytes(8, "big"),
+            source=source,
             cost_usd=None if c is None else Decimal(c),
             input_tokens=i,
             output_tokens=o,
