@@ -1,4 +1,4 @@
-$ uv run python docs/evidence/M1.5/mutate.py   # 2026-12-14T20:41:40Z
+$ uv run python docs/evidence/M1.5/mutate.py   # 2026-12-14T20:44:13Z
 RED      all-zero span id kept              src/telemetry/otlp.py -> test_decode_types_columns_drops_a_bad_id_and_counts
 RED      rule 6 bucket widened              src/telemetry/otlp.py -> test_keep_payload_rules_on_the_sample_trace_with_bucket_30
 RED      rule 5 language dropped            src/telemetry/otlp.py -> test_keep_payload_rules_on_the_sample_trace_with_bucket_30
@@ -16,5 +16,7 @@ RED      buffer skipped on decode failure   src/telemetry/lander.py -> test_unde
 RED      skip-offset unchecked              src/telemetry/lander.py -> test_undecodable_message_commits_the_buffer_first_then_skip_offset
 RED      fence removed                      src/telemetry/ledger.py -> test_a_stale_instance_is_fenced_and_writes_no_ledger_row
 RED      ack before commit                  src/telemetry/lander.py -> test_crash_after_commit_before_ack_does_not_land_twice
-mutants 17 survived 0
+RED      no flush at a full prefetch window src/telemetry/lander.py -> test_a_full_prefetch_window_flushes_instead_of_stalling
+RED      comment line ends the pattern list src/telemetry/pii.py -> test_patterns_skip_a_comment_line_between_items
+mutants 19 survived 0
 exit=0

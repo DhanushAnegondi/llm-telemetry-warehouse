@@ -100,6 +100,20 @@ MUTANTS = [
         ACK + COMMIT,
         IT + "test_crash_after_commit_before_ack_does_not_land_twice",
     ),
+    (
+        "no flush at a full prefetch window",
+        LA,
+        "                or len(pending) >= PREFETCH\n",
+        "",
+        IT + "test_a_full_prefetch_window_flushes_instead_of_stalling",
+    ),
+    (
+        "comment line ends the pattern list",
+        PI,
+        'if item.startswith("#"):',
+        "if False:",
+        UNIT + "test_pii.py::test_patterns_skip_a_comment_line_between_items",
+    ),
 ]
 survived = 0
 for cache in Path("src").rglob("__pycache__"):

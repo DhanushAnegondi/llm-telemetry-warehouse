@@ -6,7 +6,7 @@ from pathlib import Path
 import psycopg
 import pyarrow.parquet as pq
 import pytest
-from tests.unit.telemetry.spans import GARBAGE, MSG_A, MSG_B
+from tests.unit.telemetry.spans import CHAT_A, CHAT_B, EOR_B, GARBAGE, MSG_A, MSG_B, ROOT_A
 
 from telemetry import lander, landing, ledger, pii
 from telemetry.rmq import Delivery, Stream
@@ -53,10 +53,14 @@ class FakeStream:
         self.bodies, self.acked = bodies, []
 
     def consume(self, stream, offset, prefetch, idle_s):
-        for o in range(offset, len(self.bodies)):
-            yield Delivery(o, self.bodies[o], {}, o + 1)
-        while True:
-            yield None
+        o = offset
+        for _ in range(1000):
+            if o < len(self.bodies) and o - max(self.acked, default=offset) < prefetch:
+                yield Delivery(o, self.bodies[o], {}, o + 1)
+                o += 1
+            else:
+                yield None
+        raise RuntimeError("stalled: prefetch window full and nothing acked")
 
     def ack(self, tag):
         self.acked.append(tag)
@@ -183,7 +187,16 @@ def test_lands_messages_published_to_otlp_spans_on_the_running_broker(conn, tmp_
         assert lander.run_lander(ctx(tmp_path), stream, conn, stop_after=last) == 0
     finally:
         stream.close()
-    got = conn.execute(LEDGER + " offset %s", (1 if tail > 0 else 0,)).fetchall()
-    assert [r[2:] for r in got] == [(2, 2, 0, 6, 4, 1, 1)]
-    assert (got[0][0], got[0][1]) == (tail, last)
-    assert len(snapshot(tmp_path)) == 3
+    rows = conn.execute(LEDGER).fetchall()[1 if tail > 0 else 0 :]
+    assert rows[0][0] == tail and rows[-1][1] == last
+    spans = [r for k, v in snapshot(tmp_path).items() if k.startswith("lake/") for r in v]
+    ids = {r["span_id"] for r in spans}
+    assert {ROOT_A, CHAT_A, CHAT_B, EOR_B} <= ids
+    payloads = str(snapshot(tmp_path / "payloads"))
+    assert "mail **** please" in payloads and "bob@example.com" not in payloads
+
+
+def test_a_full_prefetch_window_flushes_instead_of_stalling(conn, tmp_path, monkeypatch):
+    monkeypatch.setattr(lander, "PREFETCH", 2)
+    assert run(tmp_path, conn, (MSG_A, MSG_B, MSG_B), stop_after=2) == 0
+    assert [r[:2] for r in conn.execute(LEDGER).fetchall()] == [(0, 1), (2, 2)]

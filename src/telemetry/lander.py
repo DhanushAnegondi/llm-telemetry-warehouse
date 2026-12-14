@@ -144,6 +144,7 @@ def run_lander(ctx: LanderContext, stream, conn, stop_after: int | None = None) 
             if not (
                 reached
                 or n_spans >= ctx.flush_spans
+                or len(pending) >= PREFETCH
                 or n_bytes >= FLUSH_BYTES
                 or time.monotonic() - started >= ctx.flush_s
             ):

@@ -20,3 +20,9 @@ def test_scan_masks_and_counts_an_email_and_a_phone():
 
 def test_scan_of_collector_masked_text_counts_nothing():
     assert pii.scan("mail ****", pii.patterns(CONFIG)) == ("mail ****", 0)
+
+
+def test_patterns_skip_a_comment_line_between_items(tmp_path):
+    config = tmp_path / "config.yaml"
+    config.write_text("    blocked_values:\n      - 'a+'\n      # phones\n      - b+\n  batch:\n")
+    assert [p.pattern for p in pii.patterns(config)] == ["a+", "b+"]

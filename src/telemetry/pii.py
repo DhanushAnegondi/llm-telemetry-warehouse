@@ -22,6 +22,8 @@ def patterns(config: Path) -> list[re.Pattern[str]]:
     at = stripped.index("blocked_values:")
     items = []
     for line, item in zip(lines[at + 1 :], stripped[at + 1 :], strict=True):
+        if item.startswith("#"):
+            continue
         if _indent(line) <= _indent(lines[at]) or not item.startswith("- "):
             break
         items.append(re.compile(_unquote(item[2:].strip())))

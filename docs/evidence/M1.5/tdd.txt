@@ -29,3 +29,13 @@ $ uv run pytest tests/unit/telemetry tests/integration/test_lander.py -q
 ..........................                                               [100%]
 26 passed in 8.22s
 exit=0
+
+== RED 2026-12-14T20:43:28Z review findings 1 (prefetch stall) and 2 (comment line), unchanged src
+tests/integration/test_lander.py:191: assert [(5, 5, 0, 390, 388, 1, ...)] == [(2, 2, 0, 6, 4, 1, ...)]
+tests/integration/test_lander.py:63: RuntimeError: stalled: prefetch window full and nothing acked
+tests/unit/telemetry/test_pii.py:28: AssertionError: assert ['a+'] == ['a+', 'b+']
+3 failed, 9 passed in 10.12s
+
+== GREEN 2026-12-14T20:43:55Z after fixes 1 and 2; broker test now asserts its own spans (live Collector traffic shares otlp_spans)
+29 passed, 1 skipped in 8.93s
+exit=0

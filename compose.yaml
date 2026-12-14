@@ -70,6 +70,26 @@ services:
     depends_on:
       streams: {condition: service_completed_successfully}
 
+  lander:
+    image: ltw-app:dev
+    container_name: ltw-lander
+    profiles: ["lander"]
+    restart: unless-stopped
+    mem_limit: 512m
+    command: ["python", "-m", "telemetry", "lander"]
+    environment:
+      PG_DSN: postgresql://ltw_app:${LTW_APP_PASSWORD:-ltw_dev_app}@postgres:5432/ltw
+      LTW_AMQP_URL: amqp://${RABBITMQ_DEFAULT_USER:-ltw}:${RABBITMQ_DEFAULT_PASS:-ltw_dev_rabbit}@rabbitmq:5672/%2F
+      LTW_LAKE: /data/lake
+      LTW_PAYLOADS: /data/payloads
+    volumes:
+      - ./data/lake:/data/lake
+      - ./data/payloads:/data/payloads
+      - ./collector/config.yaml:/app/collector/config.yaml:ro
+    depends_on:
+      postgres: {condition: service_healthy}
+      streams: {condition: service_completed_successfully}
+
   grafana:
     image: grafana/grafana-oss:12.3.1
     container_name: ltw-grafana
