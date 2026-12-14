@@ -298,13 +298,19 @@ def run_gate(
     evals_root: Path,
     producer=None,
     workers=8,
+    informational: bool = False,
 ) -> int:
-    """Exit code: 0 pass, 1 regression or no gated item, 3 judge blocked, 5 over budget."""
+    """Exit code: 0 pass, 1 regression or no gated item, 3 judge blocked, 5 over budget.
+
+    informational (D-020): with no gated item, still generate and judge, and report every item's
+    delta and CI; the verdict keeps the D-010 rule, so it stays fail.
+    """
     jv, system = judge_version(rubric)
     fp = jv.fingerprint
     kappas = load_kappas(conn, fp, label_set)
     out.parent.mkdir(parents=True, exist_ok=True)
-    if not any(k >= MIN_KAPPA for k in kappas.values()):  # fail closed before spending
+    gated = any(k >= MIN_KAPPA for k in kappas.values())
+    if not gated and (not informational or not kappas):  # fail closed before spending
         res = {
             "dataset": dataset,
             "version": version,
@@ -341,6 +347,17 @@ def run_gate(
         return 1
     res = gate(load_run(conn, base_id), load_run(conn, cand_id), fp, kappas)
     res |= {"label_set": label_set, "cost_usd": str(budget.spent)}
+    if informational:
+        res["mode"] = "informational"
     out.write_text(json.dumps(res, indent=1) + "\n")
-    print(f"verdict {res['verdict']} spent_usd {budget.spent:.4f}")
+    if informational:
+        deltas = " ".join(
+            f"{k} {v['delta']:.3f} [{v['ci'][0]:.3f}, {v['ci'][1]:.3f}]"
+            for k, v in res["items"].items()
+        )
+        why = "" if gated else " (no gated item)"
+        print(f"verdict {res['verdict']}{why}; informational deltas: {deltas}")
+        print(f"spent_usd {budget.spent:.4f}")
+    else:
+        print(f"verdict {res['verdict']} spent_usd {budget.spent:.4f}")
     return 0 if res["verdict"] == "pass" else 1

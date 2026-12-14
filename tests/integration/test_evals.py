@@ -247,8 +247,11 @@ class FakeAnthropic:
     """Real SDK response types (model_construct). Haiku generates: one sentence when the system
     prompt asks for it, else a long answer. The judge passes answers_request for long answers."""
 
-    def __init__(self, judge_model: str = "claude-sonnet-5-5", judge_text=None) -> None:
+    def __init__(
+        self, judge_model: str = "claude-sonnet-5-5", judge_text=None, strict: bool = False
+    ) -> None:
         self.messages = self
+        self.strict = strict  # every rubric item fails a short answer, not only answers_request
         self.judge_model = judge_model
         self.judge_text = judge_text
         self.calls = {"gen": 0, "judge": 0}
@@ -261,7 +264,9 @@ class FakeAnthropic:
             kind, model, text = "gen", HAIKU, "Short." if one else "A full answer. " * 20
         else:
             answer = req["messages"][0]["content"].split("<response>")[1]
-            verdict = {"answers_request": len(answer) > 100, "correct": True, "coherent": True}
+            long = len(answer) > 100
+            verdict = {"answers_request": long, "correct": long or not self.strict}
+            verdict["coherent"] = verdict["correct"]
             text = self.judge_text or json.dumps({"rationale": "r"} | verdict)
             kind, model = "judge", self.judge_model
         with self.lock:
@@ -418,3 +423,55 @@ def test_a_run_with_no_judgments_fails_and_stops_the_gate(db, tmp_path):
         )
         assert code == 1 and c.calls == {"gen": 3, "judge": 3}  # the candidate never runs
         assert conn.execute("select status from eval.run").fetchall() == [("failed",)]
+
+
+def test_informational_mode_reports_ungated_deltas_and_still_fails(db, tmp_path, capsys):
+    # D-020: no item is gated (kappa 0.3 < 0.7). v1 answers long (judged pass on all 3 items),
+    # v2-planted answers in one sentence (fails all 3 under the strict fake): delta -1 on 6 of
+    # 6 items, every paired resample is -1, so the CI is [-1, -1]. v2-noop = v1: delta 0, [0, 0].
+    _, app = db
+    jv, _ = judge_version("r2")
+    kw = {"rubric": "r2", "label_set": "s2", "budget_usd": 15, "log": tmp_path / "usage.jsonl"}
+    kw |= {"evals_root": tmp_path / "evals"}
+    with psycopg.connect(app, autocommit=True) as conn:
+        dv = freeze([gate_item(n) for n in range(6)], "gt", tmp_path / "evals", META, PATS)
+        record(conn, dv, META)
+        now = datetime(2026, 12, 14, tzinfo=UTC)
+        calibrate.record(conn, report(jv.fingerprint, 0.3), "s2", now)
+        out = tmp_path / "g.json"
+
+        c = FakeAnthropic(strict=True)  # without the flag: fail closed, nothing spent
+        assert (
+            run_gate(conn, "gt", 1, "assistant-v1", "assistant-v2-planted", c, out=out, **kw) == 1
+        )
+        assert c.calls == {"gen": 0, "judge": 0} and "mode" not in json.loads(out.read_text())
+        assert conn.execute("select count(*) from eval.run").fetchone() == (0,)
+        capsys.readouterr()
+
+        c = FakeAnthropic(strict=True)
+        code = run_gate(
+            conn, "gt", 1, "assistant-v1", "assistant-v2-planted", c, out=out, informational=True,
+            **kw,
+        )  # fmt: skip
+        res = json.loads(out.read_text())
+        assert (code, res["verdict"], res["mode"]) == (1, "fail", "informational")
+        assert c.calls == {"gen": 12, "judge": 12}
+        for k in ("answers_request", "correct", "coherent"):
+            item = res["items"][k]
+            assert not item["gated"] and item["delta"] == -1 and item["ci"][1] < 0
+        printed = capsys.readouterr().out
+        assert (
+            "verdict fail (no gated item); informational deltas: answers_request -1.000" in printed
+        )
+        assert "[-1.000, -1.000]" in printed
+
+        c = FakeAnthropic(strict=True)  # the done v1 run is reused as the baseline
+        code = run_gate(
+            conn, "gt", 1, "assistant-v1", "assistant-v2-noop", c, out=out, informational=True,
+            **kw,
+        )  # fmt: skip
+        res = json.loads(out.read_text())
+        assert (code, res["verdict"]) == (1, "fail") and c.calls == {"gen": 6, "judge": 6}
+        for k in ("answers_request", "correct", "coherent"):
+            item = res["items"][k]
+            assert item["delta"] == 0 and item["ci"][0] <= 0 <= item["ci"][1]

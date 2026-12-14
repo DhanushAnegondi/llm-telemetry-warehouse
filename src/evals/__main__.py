@@ -245,6 +245,7 @@ def cmd_gate(a) -> int:
             log=data / "evals" / "gate-usage.jsonl",
             out=out,
             evals_root=Path(os.environ["LTW_EVALS"]),
+            informational=a.informational,
         )
 
 
@@ -291,6 +292,11 @@ def main(argv=None) -> int:
     g.add_argument("--label-set", default="hs2-val-300-s2")
     g.add_argument("--budget", type=float, default=15.0, help="USD cap per gate run")
     g.add_argument("--out", type=Path)
+    g.add_argument(
+        "--informational",
+        action="store_true",
+        help="D-020: judge and report deltas even with no gated item (verdict unchanged)",
+    )
     a = p.parse_args(argv)
     cmds = {
         "labels": cmd_labels,
