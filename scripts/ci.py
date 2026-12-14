@@ -4,6 +4,7 @@ Writes ci-result.json (sha, steps, exit codes, durations, counts). Exit 1 if any
 """
 
 import json
+import os
 import re
 import socket
 import subprocess
@@ -72,16 +73,24 @@ def main():
         steps.append(run(name, cmd))
         if steps[-1]["exit"] != 0:
             break
-    ok = all(s["exit"] in (0, None) for s in steps) and len(steps) == len(STEPS)
+    failed = any(s["exit"] for s in steps)
+    skipped = any(s.get("status") == "skipped" for s in steps)
+    state = "failure" if failed else "partial" if skipped else "success"
+    allow = os.environ.get("CI_ALLOW_PARTIAL") == "1"
     result = {
         "sha": git("rev-parse", "HEAD"),
         "dirty": bool(git("status", "--porcelain", "--untracked-files=no")),
-        "state": "success" if ok else "failure",
+        "state": state,
         "steps": steps,
     }
     Path("ci-result.json").write_text(json.dumps(result, indent=2) + "\n")
     print(f"CI {result['state'].upper()} (ci-result.json)")
-    sys.exit(0 if ok else 1)
+    if state == "partial":
+        print(
+            "CI PARTIAL: integration did not run; "
+            + ("allowed by CI_ALLOW_PARTIAL=1" if allow else "set CI_ALLOW_PARTIAL=1 to accept")
+        )
+    sys.exit(0 if state == "success" or (state == "partial" and allow) else 1)
 
 
 if __name__ == "__main__":
