@@ -1,0 +1,175 @@
+M2.0 before reset, run_id 2026-12-14-M2.0, 2026-12-14T21:17:25Z, main 0d8c0b4 (brief said ea20c1d; 
+HEAD moved by the M1.10 evals merge, no telemetry change: )
+== stream
+name	messages	type
+otlp_spans	127	stream
+== ops
+$ select count(*) commits, sum(n_in) n_in, sum(n_out) n_out, sum(n_dlq) n_dlq,
+ sum(spans_decoded) read, sum(spans_landed) landed, sum(spans_dup) dup,
+ sum(spans_invalid) invalid, min(first_offset) lo, max(last_offset) hi from ops.stream_commit
+ commits | n_in | n_out | n_dlq | read  | landed | dup | invalid | lo | hi  
+---------+------+-------+-------+-------+--------+-----+---------+----+-----
+       8 |  127 |   127 |     0 | 11024 |  10458 | 554 |      12 |  0 | 126
+(1 row)
+
+$ select kind, source, count(*) files, sum(rows) rows, min(event_hour) lo, max(event_hour) hi
+ from ops.landing_file group by 1, 2 order by 1, 2
+   kind   |  source   | files | rows  |           lo           |           hi           
+----------+-----------+-------+-------+------------------------+------------------------
+ payloads | assistant |     5 |    15 | 2024-02-17 06:00:00+00 | 2024-02-17 06:00:00+00
+ payloads | other     |     5 |   118 | 2024-02-17 21:00:00+00 | 2024-04-02 15:00:00+00
+ payloads | traffic   |    49 |  5616 | 2024-02-17 00:00:00+00 | 2024-02-17 23:00:00+00
+ spans    | assistant |     5 |    10 | 2024-02-17 06:00:00+00 | 2024-02-17 06:00:00+00
+ spans    | other     |     6 |   278 | 1970-01-01 00:00:00+00 | 2024-04-02 15:00:00+00
+ spans    | traffic   |    53 | 10170 | 2024-02-17 00:00:00+00 | 2024-02-17 23:00:00+00
+(6 rows)
+
+$ select job, value from ops.job_watermark order by 1
+             job             |        value        
+-----------------------------+---------------------
+ modeler.file_id             |                 122
+ modeler.open_from.assistant | 1708149600000000000
+ modeler.open_from.other     | 1712070000000000000
+ modeler.open_from.traffic   | 1708210800000000000
+(4 rows)
+
+$ select (select count(*) from ops.metric) metric, (select count(*) from ops.alert) alert,
+ (select count(*) from ops.dq_result) dq_result
+ metric | alert | dq_result 
+--------+-------+-----------
+    382 |    10 |         6
+(1 row)
+
+== mart
+$ select source, model, count(*) traces, sum(n_calls) n_calls, sum(cost_usd) cost_usd
+ from mart.trace group by 1, 2 order by 1, 2
+  source   |       model        | traces | n_calls |    cost_usd     
+-----------+--------------------+--------+---------+-----------------
+ assistant | unknown            |      1 |       0 |  0.000000000000
+ other     | gpt-3.5-turbo-0125 |     16 |      16 |  0.000000000000
+ other     | gpt-4-0125-preview |     10 |      10 |  0.000000000000
+ other     | gpt-4-1106-preview |    112 |     112 |  0.000000000000
+ other     | unknown            |      1 |       0 |  0.000000000000
+ traffic   | gpt-3.5-turbo-0125 |    803 |     803 |  0.754604000000
+ traffic   | gpt-3.5-turbo-0613 |     85 |      85 |  0.176279500000
+ traffic   | gpt-4-1106-preview |   1588 |    1588 | 61.936380000000
+(8 rows)
+
+$ select count(*) rows, count(distinct hour) hours, min(hour) lo, max(hour) hi,
+ sum(calls) calls, sum(cost_usd) cost_usd from mart.cost_hourly
+ rows | hours |           lo           |           hi           | calls |    cost_usd     
+------+-------+------------------------+------------------------+-------+-----------------
+  455 |    26 | 2024-02-17 00:00:00+00 | 2024-04-02 15:00:00+00 |  2614 | 62.867263500000
+(1 row)
+
+$ select day, source, count(*) groups, sum(calls) calls, sum(cost_usd) cost_usd
+ from mart.cost_daily group by 1, 2 order by 1, 2
+    day     | source  | groups | calls |    cost_usd     
+------------+---------+--------+-------+-----------------
+ 2024-02-17 | traffic |     96 |  2604 | 72.695571500000
+(1 row)
+
+== modeler and lander metrics so far
+        name         | n  | total | hi  
+---------------------+----+-------+-----
+ calls_without_usage | 64 |  2400 | 400
+ lander_pii_hits     | 10 |   133 |  43
+ span_conflicts      | 64 |  4046 | 546
+(3 rows)
+
+== stream probe (stream_probe.py inside ltw-lander: decode every message 0..tail; counts and keys 
+only)
+stream otlp_spans tail_offset 127
+spans by (service.name, replay_run, name head)
+  ('assistant', None, 'chat') 12
+  ('assistant', None, 'ltw.end_of_run') 12
+  ('spike', None, 'chat') 257
+  ('spike', None, 'chat_turn') 256
+  ('traffic', 'r-2024-02-17', 'chat') 2604
+  ('traffic', 'r-2024-02-17', 'chat_turn') 2604
+  ('traffic', 'r-2024-02-17', 'ltw.end_of_run') 1
+  ('traffic', 'r-2024-02-17-smoke', 'chat') 2604
+  ('traffic', 'r-2024-02-17-smoke', 'chat_turn') 2604
+  ('traffic', 'r-2024-02-17-smoke', 'ltw.end_of_run') 1
+  ('traffic', None, 'chat') 36
+  ('traffic', None, 'chat_turn') 12
+  ('traffic-smoke', 'smoke-M1.3', 'chat') 10
+  ('traffic-smoke', 'smoke-M1.3', 'chat_turn') 10
+  ('traffic-smoke', 'smoke-M1.3', 'ltw.end_of_run') 1
+invalid spans (offset, service.name, replay_run, name, len trace, len span, attr keys)
+  (10, 'traffic', None, 'chat', 16, 8, '') 1
+  (117, 'traffic', None, 'chat', 16, 8, '') 1
+  (119, 'traffic', None, 'chat', 16, 8, '') 1
+  (12, 'traffic', None, 'chat', 16, 8, '') 1
+  (121, 'traffic', None, 'chat', 16, 8, '') 1
+  (123, 'traffic', None, 'chat', 16, 8, '') 1
+  (125, 'traffic', None, 'chat', 16, 8, '') 1
+  (33, 'traffic', None, 'chat', 16, 8, '') 1
+  (53, 'traffic', None, 'chat', 16, 8, '') 1
+  (6, 'traffic', None, 'chat', 16, 8, '') 1
+  (66, 'traffic', None, 'chat', 16, 8, '') 1
+  (8, 'traffic', None, 'chat', 16, 8, '') 1
+keys 5233; keys seen under >1 source 256
+first source of those keys: Counter({('other', None): 256})
+keys with >1 distinct span body (conflicts): 258
+leaf chat spans with no usage (service.name, replay_run, status): {('spike', None, 0): 256, 
+('assistant', None, 0): 12}
+redaction.* attribute keys: {'redaction.masked.count': 1073}
+lander decode pii_hits on kept payloads: 96
+pattern hits on all content (service.name, replay_run, attr, pattern):
+  ('assistant', None, 'input.messages', 'pattern0') 12
+hit kind (pattern, why):
+  ('pattern0', 'same_in_wire') 12
+== probe2: content attribute AnyValue branch, Collector redaction mark, payload kept; lander pii 
+hits per offset
+('content', ('assistant', None), 'input.messages', 'string_value', False, True) 12
+('content', ('assistant', None), 'output.messages', 'string_value', False, True) 12
+('content', ('assistant', None), 'system_instructions', 'string_value', False, True) 12
+('content', ('spike', None), 'input.messages', 'array_value', False, False) 142
+('content', ('spike', None), 'input.messages', 'array_value', False, True) 98
+('content', ('spike', None), 'input.messages', 'array_value', True, False) 4
+('content', ('spike', None), 'input.messages', 'array_value', True, True) 12
+('content', ('spike', None), 'input.messages', 'string_value', True, False) 1
+('content', ('spike', None), 'output.messages', 'array_value', False, False) 142
+('content', ('spike', None), 'output.messages', 'array_value', False, True) 98
+('content', ('spike', None), 'output.messages', 'array_value', True, False) 4
+('content', ('spike', None), 'output.messages', 'array_value', True, True) 12
+('content', ('spike', None), 'output.messages', 'string_value', True, False) 1
+('content', ('traffic', 'r-2024-02-17'), 'input.messages', 'string_value', False, False) 1062
+('content', ('traffic', 'r-2024-02-17'), 'input.messages', 'string_value', False, True) 1253
+('content', ('traffic', 'r-2024-02-17'), 'input.messages', 'string_value', True, False) 99
+('content', ('traffic', 'r-2024-02-17'), 'input.messages', 'string_value', True, True) 190
+('content', ('traffic', 'r-2024-02-17'), 'output.messages', 'string_value', False, False) 1062
+('content', ('traffic', 'r-2024-02-17'), 'output.messages', 'string_value', False, True) 1253
+('content', ('traffic', 'r-2024-02-17'), 'output.messages', 'string_value', True, False) 99
+('content', ('traffic', 'r-2024-02-17'), 'output.messages', 'string_value', True, True) 190
+('content', ('traffic', 'r-2024-02-17-smoke'), 'input.messages', 'string_value', False, False) 1062
+('content', ('traffic', 'r-2024-02-17-smoke'), 'input.messages', 'string_value', False, True) 1253
+('content', ('traffic', 'r-2024-02-17-smoke'), 'input.messages', 'string_value', True, False) 99
+('content', ('traffic', 'r-2024-02-17-smoke'), 'input.messages', 'string_value', True, True) 190
+('content', ('traffic', 'r-2024-02-17-smoke'), 'output.messages', 'string_value', False, False) 1062
+('content', ('traffic', 'r-2024-02-17-smoke'), 'output.messages', 'string_value', False, True) 1253
+('content', ('traffic', 'r-2024-02-17-smoke'), 'output.messages', 'string_value', True, False) 99
+('content', ('traffic', 'r-2024-02-17-smoke'), 'output.messages', 'string_value', True, True) 190
+('content', ('traffic', None), 'input.messages', 'string_value', False, False) 24
+('content', ('traffic', None), 'output.messages', 'string_value', False, False) 24
+('content', ('traffic-smoke', 'smoke-M1.3'), 'input.messages', 'string_value', False, False) 6
+('content', ('traffic-smoke', 'smoke-M1.3'), 'input.messages', 'string_value', False, True) 3
+('content', ('traffic-smoke', 'smoke-M1.3'), 'input.messages', 'string_value', True, True) 1
+('content', ('traffic-smoke', 'smoke-M1.3'), 'output.messages', 'string_value', False, False) 6
+('content', ('traffic-smoke', 'smoke-M1.3'), 'output.messages', 'string_value', False, True) 3
+('content', ('traffic-smoke', 'smoke-M1.3'), 'output.messages', 'string_value', True, True) 1
+('hit', 0, 'other', 'input.messages', False) 42
+('hit', 11, 'assistant', 'input.messages', False) 1
+('hit', 118, 'assistant', 'input.messages', False) 1
+('hit', 120, 'assistant', 'input.messages', False) 1
+('hit', 122, 'assistant', 'input.messages', False) 1
+('hit', 124, 'assistant', 'input.messages', False) 1
+('hit', 126, 'assistant', 'input.messages', False) 1
+('hit', 13, 'assistant', 'input.messages', False) 1
+('hit', 2, 'other', 'input.messages', False) 42
+('hit', 34, 'assistant', 'input.messages', False) 1
+('hit', 54, 'assistant', 'input.messages', False) 1
+('hit', 67, 'assistant', 'input.messages', False) 1
+('hit', 7, 'assistant', 'input.messages', False) 1
+('hit', 9, 'assistant', 'input.messages', False) 1
