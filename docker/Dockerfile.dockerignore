@@ -1,2 +1,6 @@
 *
 !src
+!sql
+!collector
+!pyproject.toml
+!uv.lock
