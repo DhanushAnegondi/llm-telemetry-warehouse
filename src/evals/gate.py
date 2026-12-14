@@ -171,12 +171,23 @@ def load_items(conn, dataset: str, version: int, root: Path) -> list[Item]:
 
 
 def turns(messages_json: str) -> list[dict]:
-    """The user and assistant text turns of an item, as Anthropic messages."""
-    out = []
+    """Text turns for the Messages API: start and end on a user turn, roles alternate.
+
+    Empty turns are dropped, consecutive same-role turns are merged, and turns after the last
+    user turn are cut. No user turn at all gives [].
+    """
+    out: list[dict] = []
     for m in json.loads(messages_json):
         text = "".join(p["content"] for p in m.get("parts", []) if p.get("type") == "text")
-        if m.get("role") in ("user", "assistant") and text:
-            out.append({"role": m["role"], "content": text})
+        role = m.get("role")
+        if role not in ("user", "assistant") or not text:
+            continue
+        if out and out[-1]["role"] == role:
+            out[-1]["content"] += "\n\n" + text
+        elif out or role == "user":
+            out.append({"role": role, "content": text})
+    while out and out[-1]["role"] != "user":
+        out.pop()
     return out
 
 
@@ -225,7 +236,9 @@ def run_prompt(
     before = budget.spent
 
     def one(item: Item):
-        *history, last = turns(item.messages_json) or [{"content": ""}]
+        *history, last = turns(item.messages_json) or [None]
+        if last is None:
+            return None
         prompt = last["content"]
         try:
             text = agent.answer(
@@ -247,11 +260,15 @@ def run_prompt(
     rows = [
         (run_id, item_id, k, verdict[k], rationale)
         for r in results
-        if not isinstance(r, Exception)
+        if r is not None and not isinstance(r, Exception)
         for item_id, verdict, rationale in [r]
         for k in ITEMS
     ]
-    print(f"{prompt_version}: {len(rows) // len(ITEMS)} of {len(items)} items judged")
+    skipped = results.count(None)
+    print(
+        f"{prompt_version}: {len(rows) // len(ITEMS)} of {len(items)} items judged,"
+        f" {skipped} skipped (no user turn)"
+    )
     if not rows:
         _finish(conn, run_id, "failed", budget.spent - before)
         raise RuntimeError(f"{prompt_version}: no item was judged")

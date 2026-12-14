@@ -113,8 +113,8 @@ def expire_payloads(conn: psycopg.Connection, roots: landing.Roots, older_than: 
             " returning path",
             (older_than,),
         ).fetchall()
-        for (path,) in paths:
-            (roots.payloads / path).unlink(missing_ok=True)
+    for (path,) in paths:
+        (roots.payloads / path).unlink(missing_ok=True)
     return len(paths)
 
 

@@ -1,0 +1,45 @@
+== RED (tests only, src unchanged) ==
+E           evals.judge.BudgetExceeded: stopped: another call hit a budget or fingerprint stop
+E       AssertionError: assert [('user', 'q1...stant', 'a1')] == [('user', 'q1')]
+E         
+E         Left contains one more item: ('assistant', 'a1')
+E         Use -v to get more diff
+E       AssertionError: assert [('assistant'...'user', 'q2')] == [('user', 'q1...'user', 'q2')]
+E         
+E         At index 0 diff: ('assistant', 'hi') != ('user', 'q1')
+E         Left contains one more item: ('user', 'q2')
+E         Use -v to get more diff
+E       AssertionError: assert [('user', 'q1...'user', 'q3')] == [('user', 'q1...'user', 'q3')]
+E         
+E         At index 0 diff: ('user', 'q1') != ('user', 'q1\n\nq2')
+E         Left contains one more item: ('user', 'q3')
+E         Use -v to get more diff
+E       AssertionError: assert [('assistant', 'a1')] == []
+E         
+E         Left contains one more item: ('assistant', 'a1')
+E         Use -v to get more diff
+E       AssertionError: assert '1 skipped' in 'assistant-v1: 0 of 1 items judged\n'
+E        +  where 'assistant-v1: 0 of 1 items judged\n' = CaptureResult(out='assistant-v1: 0 of 1 items judged\n', err='').out
+E        +    where CaptureResult(out='assistant-v1: 0 of 1 items judged\n', err='') = readouterr()
+E        +      where readouterr = <_pytest.capture.CaptureFixture object at 0x72d2405b25a0>.readouterr
+E       assert {'lake/spans/...a\xaa', ...}]} == {'lake/spans/...stant', ...}]}
+E         
+E         Omitting 2 identical items, use -vv to show
+E         Right contains 1 more item:
+E         {'payloads/payloads/source=assistant/event_date=2024-02-17/hour=06/otlp_spans-000000000000000-000000000000001.parquet': [{'attr': 'gen_ai.input.messag
+E                                                                                                                                   'content_json': '[{"role":"u
+E                                                                                                                                                   '**** '
+E                    ...
+E         
+E         ...Full output truncated, use '-vv' to show
+FAILED tests/unit/evals/test_calibrate.py::test_a_fingerprint_stop_is_raised_as_itself_when_an_earlier_call_sees_stop_set
+FAILED tests/unit/evals/test_gate.py::test_turns_start_with_a_user_alternate_and_end_on_the_last_nonempty_user[empty-last-user]
+FAILED tests/unit/evals/test_gate.py::test_turns_start_with_a_user_alternate_and_end_on_the_last_nonempty_user[leading-assistant]
+FAILED tests/unit/evals/test_gate.py::test_turns_start_with_a_user_alternate_and_end_on_the_last_nonempty_user[two-users-merged]
+FAILED tests/unit/evals/test_gate.py::test_turns_start_with_a_user_alternate_and_end_on_the_last_nonempty_user[no-user-turn]
+FAILED tests/unit/evals/test_gate.py::test_an_item_with_no_user_turn_is_counted_skipped_and_never_sent
+FAILED tests/integration/test_lander.py::test_a_failed_commit_leaves_the_payload_files_and_rows_in_place
+7 failed, 1 passed, 30 deselected in 3.42s
+== GREEN ==
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+131 passed, 2 skipped, 1 warning in 26.40s

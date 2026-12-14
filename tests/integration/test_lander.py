@@ -1,3 +1,4 @@
+import contextlib
 import os
 import subprocess
 import uuid
@@ -247,3 +248,27 @@ def test_a_second_lander_is_refused_the_ledger_lock(conn):
     second = ledger.lock(dsn, lander.CONSUMER, lander.STREAM)
     assert second is not None
     second.close()
+
+
+class CommitFails:
+    def __init__(self, conn):
+        self.conn = conn
+
+    def execute(self, *a):
+        return self.conn.execute(*a)
+
+    @contextlib.contextmanager
+    def transaction(self):
+        with self.conn.transaction():
+            yield
+            raise psycopg.OperationalError("commit failed")
+
+
+def test_a_failed_commit_leaves_the_payload_files_and_rows_in_place(conn, tmp_path):
+    assert run(tmp_path, conn) == 0
+    before = snapshot(tmp_path)
+    psql("update ops.landing_file set landed_at = now() - interval '22 days'", conn.info.dbname)
+    with pytest.raises(psycopg.OperationalError):
+        lander.expire_payloads(CommitFails(conn), ctx(tmp_path).roots, timedelta(days=21))
+    assert snapshot(tmp_path) == before
+    assert [r[0] for r in manifest(conn)].count("payloads") == 1

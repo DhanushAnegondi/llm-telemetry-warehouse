@@ -126,3 +126,68 @@ def test_turns_keep_the_prior_user_and_assistant_turns_in_order():
         {"role": "assistant", "content": "hello there"},
         {"role": "user", "content": "and now?"},
     ]
+
+
+def convo(*pairs):
+    return json.dumps([{"role": r, "parts": [{"type": "text", "content": t}]} for r, t in pairs])
+
+
+@pytest.mark.parametrize(
+    ("pairs", "expected"),
+    [
+        (
+            [("user", "q1"), ("assistant", "a1"), ("user", "")],
+            [("user", "q1")],
+        ),
+        (
+            [("assistant", "hi"), ("user", "q1"), ("assistant", "a1"), ("user", "q2")],
+            [("user", "q1"), ("assistant", "a1"), ("user", "q2")],
+        ),
+        (
+            [("user", "q1"), ("user", "q2"), ("assistant", "a1"), ("user", "q3")],
+            [("user", "q1\n\nq2"), ("assistant", "a1"), ("user", "q3")],
+        ),
+        ([("assistant", "a1"), ("user", "")], []),
+        ([("user", "q1"), ("assistant", "")], [("user", "q1")]),
+    ],
+    ids=["empty-last-user", "leading-assistant", "two-users-merged", "no-user-turn", "empty-tail"],
+)
+def test_turns_start_with_a_user_alternate_and_end_on_the_last_nonempty_user(pairs, expected):
+    from evals.gate import turns
+
+    assert [(t["role"], t["content"]) for t in turns(convo(*pairs))] == expected
+
+
+def test_an_item_with_no_user_turn_is_counted_skipped_and_never_sent(capsys):
+    from decimal import Decimal
+    from types import SimpleNamespace
+
+    from evals import Item
+    from evals.gate import RunBudget, run_prompt
+
+    class Conn:
+        def execute(self, *a):
+            pass
+
+    class Client:
+        @property
+        def messages(self):
+            raise AssertionError("a model call was made")
+
+    items = [Item("x", b"", "s", "f", "m", "en", 0, convo(("assistant", "hi")), "{}")]
+    with pytest.raises(RuntimeError, match="no item was judged"):
+        run_prompt(
+            Conn(),
+            items,
+            "d",
+            1,
+            "assistant-v1",
+            SimpleNamespace(fingerprint="fp"),
+            "sys",
+            Client(),
+            RunBudget(Decimal(1)),
+            producer=None,
+            log=None,
+            workers=1,
+        )
+    assert "1 skipped" in capsys.readouterr().out
