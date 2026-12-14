@@ -1,0 +1,6 @@
+-- branch push of HEAD (runs make ci, then posts in background; no token here)
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+159 passed, 1 warning in 39.28s
+CI SUCCESS (ci-result.json)
+local-ci status posting in background (log: .ci-status.log)
+exit=0
