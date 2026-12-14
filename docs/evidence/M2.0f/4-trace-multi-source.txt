@@ -1,0 +1,40 @@
+== RED: parent code has no check file
+$ (cd /tmp/claude-1000/-home-user-Downloads-Vertical/cf5a6817-807b-4410-991b-36dd8edb24ec/scratchpad/parent) /home/user/Downloads/Vertical/llm-telemetry-warehouse/.claude/worktrees/agent-a2c9846f017f231f2/.venv/bin/python -m pytest -q -p no:cacheprovider tests/integration/test_dq_checks.py -k trace_multi_source
+>       assert rows_of(db, "trace_multi_source") == []
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/integration/test_dq_checks.py:1398: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+db = namespace(conn=<psycopg.Connection [IDLE] (host=127.0.0.1 port=55432 user=ltw_admin database=ltw_m19_0dcd74b577) at 0x7838d08daf30>, app='user=ltw_app password=ltw_dev_app dbname=ltw_m19_0dcd74b577 host=127.0.0.1 port=55432')
+name = 'trace_multi_source', day = None
+    def rows_of(db, name, day=None):
+>       [check] = [c for c in discover(CHECKS) if c.id == name]
+        ^^^^^^^
+E       ValueError: not enough values to unpack (expected 1, got 0)
+tests/integration/test_dq_checks.py:73: ValueError
+=========================== short test summary info ============================
+FAILED tests/integration/test_dq_checks.py::test_trace_multi_source_names_a_trace_built_from_files_of_two_sources
+1 failed, 87 deselected in 0.41s
+exit=1
+== GREEN: fix
+$ (cd /home/user/Downloads/Vertical/llm-telemetry-warehouse/.claude/worktrees/agent-a2c9846f017f231f2) /home/user/Downloads/Vertical/llm-telemetry-warehouse/.claude/worktrees/agent-a2c9846f017f231f2/.venv/bin/python -m pytest -q -p no:cacheprovider tests/integration/test_dq_checks.py -k trace_multi_source
+.                                                                        [100%]
+1 passed, 87 deselected in 0.19s
+exit=0
+== MUTANT: <> flipped to =
+$ (cd /home/user/Downloads/Vertical/llm-telemetry-warehouse/.claude/worktrees/agent-a2c9846f017f231f2) /home/user/Downloads/Vertical/llm-telemetry-warehouse/.claude/worktrees/agent-a2c9846f017f231f2/.venv/bin/python -m pytest -q -p no:cacheprovider tests/integration/test_dq_checks.py -k trace_multi_source
+    def test_trace_multi_source_names_a_trace_built_from_files_of_two_sources(db):
+        landing(db.conn, "other", "2024-02-17T05:00", 0)
+        landing(db.conn, "traffic", "2024-02-17T05:00", 1)
+        landing(db.conn, "traffic", "2024-02-17T05:00", 2)
+        trace(db.conn, 1, first_file_id=2, last_file_id=3)
+>       assert rows_of(db, "trace_multi_source") == []
+E       AssertionError: assert [{'rule_id': ...': 'traffic'}] == []
+E         
+E         Left contains one more item: {'rule_id': 'trace_multi_source', 'trace_id': '00000000000000000000000000000001', 'source': 'traffic', 'file_sources': 'traffic'}
+E         Use -v to get more diff
+tests/integration/test_dq_checks.py:1398: AssertionError
+=========================== short test summary info ============================
+FAILED tests/integration/test_dq_checks.py::test_trace_multi_source_names_a_trace_built_from_files_of_two_sources
+1 failed, 87 deselected in 0.22s
+exit=1
+check restored

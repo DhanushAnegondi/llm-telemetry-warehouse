@@ -1,0 +1,40 @@
+== RED: new tests on parent code bc51ab5 (collected, assertion failures)
+$ (cd /tmp/claude-1000/-home-user-Downloads-Vertical/cf5a6817-807b-4410-991b-36dd8edb24ec/scratchpad/parent) /home/user/Downloads/Vertical/llm-telemetry-warehouse/.claude/worktrees/agent-a2c9846f017f231f2/.venv/bin/python -m pytest -q -p no:cacheprovider tests/unit/telemetry/test_otlp.py tests/unit/telemetry/test_land.py -k ate_a_json_escape or hand_counted
+        }
+E       AssertionError: assert {'payloads_ke...json': 1, ...} == {'payloads_ke...json': 1, ...}
+E         
+E         Omitting 5 identical items, use -vv to show
+E         Right contains 1 more item:
+E         {'content_mask_repaired': 0}
+E         Use -v to get more diff
+tests/unit/telemetry/test_land.py:33: AssertionError
+=========================== short test summary info ============================
+FAILED tests/unit/telemetry/test_otlp.py::test_a_mask_that_ate_a_json_escape_still_lands_structured_content[hi\nbob@example.com-hi****]
+FAILED tests/unit/telemetry/test_otlp.py::test_a_mask_that_ate_a_json_escape_still_lands_structured_content[\xe9 555-123-4567-****]
+FAILED tests/unit/telemetry/test_otlp.py::test_a_mask_that_ate_a_json_escape_still_lands_structured_content[a\\bob@example.com and\nbob@example.com-a\\**** and****]
+FAILED tests/unit/telemetry/test_land.py::test_two_traces_with_one_duplicate_land_as_hand_counted
+4 failed, 20 deselected in 0.27s
+exit=1
+== GREEN: same tests on the fix
+$ (cd /home/user/Downloads/Vertical/llm-telemetry-warehouse/.claude/worktrees/agent-a2c9846f017f231f2) /home/user/Downloads/Vertical/llm-telemetry-warehouse/.claude/worktrees/agent-a2c9846f017f231f2/.venv/bin/python -m pytest -q -p no:cacheprovider tests/unit/telemetry/test_otlp.py tests/unit/telemetry/test_land.py -k ate_a_json_escape or hand_counted
+....                                                                     [100%]
+4 passed, 20 deselected in 0.28s
+exit=0
+== MUTANT: backslash-parity guard removed from ATE_ESCAPE (expect the 3rd case to fail)
+$ (cd /home/user/Downloads/Vertical/llm-telemetry-warehouse/.claude/worktrees/agent-a2c9846f017f231f2) /home/user/Downloads/Vertical/llm-telemetry-warehouse/.claude/worktrees/agent-a2c9846f017f231f2/.venv/bin/python -m pytest -q -p no:cacheprovider tests/unit/telemetry/test_otlp.py tests/unit/telemetry/test_land.py -k ate_a_json_escape
+        d = otlp.decode(body, 3, PATS)
+>       assert d.counts == {"spans_decoded": 1, "content_mask_repaired": 1}
+E       AssertionError: assert Counter({'spa...not_json': 1}) == {'spans_decod..._repaired': 1}
+E         
+E         Omitting 1 identical items, use -vv to show
+E         Left contains 1 more item:
+E         {'content_not_json': 1}
+E         Right contains 1 more item:
+E         {'content_mask_repaired': 1}
+E         Use -v to get more diff
+tests/unit/telemetry/test_otlp.py:196: AssertionError
+=========================== short test summary info ============================
+FAILED tests/unit/telemetry/test_otlp.py::test_a_mask_that_ate_a_json_escape_still_lands_structured_content[a\\bob@example.com and\nbob@example.com-a\\**** and****]
+1 failed, 2 passed, 21 deselected in 0.21s
+exit=1
+otlp.py restored
