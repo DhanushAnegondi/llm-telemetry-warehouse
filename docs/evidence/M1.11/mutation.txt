@@ -1,0 +1,32 @@
+run_id: 2026-12-14-M1.11-mutation
+git head: f3233b5
+
+=== baseline (no mutation)
+13 passed in 4.18s
+
+=== M1 p95 keeps zero-call traces
+mutation: removed 'and n_calls > 0'
+E         comparison failed. Mismatched elements: 1 / 2:
+FAILED tests/integration/test_dashboard_sql.py::test_output_tokens_p95_interpolates_and_skips_zero_call_traces
+1 failed, 12 deselected in 2.34s
+exit=1
+
+=== M2 judge reads running runs
+mutation: removed status = 'done'
+E             comparison failed. Mismatched elements: 4 / 4:
+FAILED tests/integration/test_dashboard_sql.py::test_judge_band_is_wilson_per_fingerprint_over_done_runs_only
+1 failed, 12 deselected in 2.43s
+exit=1
+
+=== M3 judge mixes fingerprints
+mutation: constant fingerprint, group by rubric_item only
+FAILED tests/integration/test_dashboard_sql.py::test_judge_band_is_wilson_per_fingerprint_over_done_runs_only
+1 failed, 12 deselected in 2.41s
+exit=1
+
+=== M4 feature hourly panel without time range
+mutation: range replaced by true
+FAILED tests/integration/test_dashboard_sql.py::test_cost_per_feature_hourly_sums_tenants_and_drops_rows_outside_the_window
+1 failed, 12 deselected in 2.38s
+exit=1
+
