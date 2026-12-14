@@ -35,7 +35,7 @@ class FakeConnection:
 def broker(monkeypatch):
     queues = {}
     monkeypatch.setattr(streams.pika, "BlockingConnection", lambda params: FakeConnection(queues))
-    monkeypatch.setenv("RABBITMQ_URL", URL)
+    monkeypatch.setenv("LTW_AMQP_URL", URL)
     return queues
 
 

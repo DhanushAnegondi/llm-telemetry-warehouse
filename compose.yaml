@@ -51,7 +51,7 @@ services:
     mem_limit: 128m
     command: ["python", "-m", "telemetry.streams"]
     environment:
-      RABBITMQ_URL: amqp://${RABBITMQ_DEFAULT_USER:-ltw}:${RABBITMQ_DEFAULT_PASS:-ltw_dev_rabbit}@rabbitmq:5672/%2F
+      LTW_AMQP_URL: amqp://${RABBITMQ_DEFAULT_USER:-ltw}:${RABBITMQ_DEFAULT_PASS:-ltw_dev_rabbit}@rabbitmq:5672/%2F
     depends_on:
       rabbitmq: {condition: service_healthy}
 
@@ -83,9 +83,8 @@ services:
       LTW_LAKE: /data/lake
       LTW_PAYLOADS: /data/payloads
     volumes:
-      - ./data/lake:/data/lake
-      - ./data/payloads:/data/payloads
-      - ./collector/config.yaml:/app/collector/config.yaml:ro
+      - ${LTW_DATA_DIR:-./data}/lake:/data/lake
+      - ${LTW_DATA_DIR:-./data}/payloads:/data/payloads
     depends_on:
       postgres: {condition: service_healthy}
       streams: {condition: service_completed_successfully}
@@ -101,7 +100,7 @@ services:
       PG_DSN: postgresql://ltw_app:${LTW_APP_PASSWORD:-ltw_dev_app}@postgres:5432/ltw
       LTW_LAKE: /data/lake
     volumes:
-      - ./data/lake:/data/lake:ro
+      - ${LTW_DATA_DIR:-./data}/lake:/data/lake:ro
     depends_on:
       postgres: {condition: service_healthy}
 
