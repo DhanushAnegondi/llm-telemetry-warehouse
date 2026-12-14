@@ -138,3 +138,5 @@ s3 sha256 8d7c089ad7b346a2
 RED pairs-only: E       ZeroDivisionError: division by zero 1 failed, 5 passed in 0.06s 
 GREEN pairs-only: 42 passed in 5.20s
 mutant calibrate: 'if labels' -> 'if True': 1 failed, 5 passed in 0.06s
+opus pair calls logged before the fix: 0
+pairs-only CLI crashed before any API call (ZeroDivisionError in the prevalence printout, 0 calls, $0); fixed, launched once

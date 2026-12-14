@@ -91,7 +91,7 @@ def cmd_calibrate(a) -> int:
         return 2
     jv, system = judge_version(a.rubric, a.model)
     pair_system, pair_sha = load_prompt("pair-r1")
-    for k in cal.ITEMS:
+    for k in cal.ITEMS if labels else ():
         rate = sum(r[k] for r in labels) / len(labels)
         low = not cal.PREVALENCE[0] <= rate <= cal.PREVALENCE[1]
         print(f"{k}: human pass rate {rate:.3f}" + (" LOW PREVALENCE" if low else ""))
