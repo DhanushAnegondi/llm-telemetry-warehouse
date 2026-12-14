@@ -1,0 +1,74 @@
+M3.1 step 2 month replay, run_id 2026-12-14-M3.1, head 6e0adc7
+== attempt 0 (brief's --root data/raw/wildchat): sent nothing
+$ OTEL_EXPORTER_OTLP_ENDPOINT=http://127.0.0.1:4318 uv run python -m traffic --month 2024-02 --root data/raw/wildchat --run r-2024-02-a --speed 2000
+    raise ValueError("replay got no turns: expected at least one turn of the month")
+ValueError: replay got no turns: expected at least one turn of the month
+exit=1
+cause: src/traffic/wildchat.py:94 globs <root>/wildchat/*.parquet; --root must be data/raw (as make replay)
+== attempt 1
+$ OTEL_EXPORTER_OTLP_ENDPOINT=http://127.0.0.1:4318 /usr/bin/time -v uv run python -m traffic --month 2024-02 --root data/raw --run r-2024-02-a --speed 2000
+start 2026-12-14T21:54:48Z end 2026-12-14T22:15:50Z
+Failed to export spans batch code: 400, reason: Bad Request
+run=r-2024-02-a turns_sent=89336 spans_dropped=0 export_failures=498
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 21:01.58
+	Maximum resident set size (kbytes): 1276456
+exit=1
+speed 2000x chosen: 1000x is the only measured speed (M2.0); 2000x kept pace (21:01 wall for 29 d / 2000 = 20:53)
+export_failures=498 -> exit 1 (D-018). Collector logged nothing at its default level; HTTP 400 cause unverified
+== lander crash (poison message, stream offset 589)
+ltw-lander status=exited restarts=6 exit=0 started=2026-12-14T22:04:54.285449477Z finished=2026-12-14T22:04:55.372712556Z
+UnicodeEncodeError tracebacks in lander log: 6
+  File "/app/src/telemetry/__main__.py", line 30, in <module>
+  File "/app/src/telemetry/__main__.py", line 24, in main
+  File "/app/src/telemetry/lander.py", line 216, in main
+  File "/app/src/telemetry/lander.py", line 145, in run_lander
+  File "/app/src/telemetry/otlp.py", line 231, in decode
+  File "/app/src/telemetry/otlp.py", line 231, in <genexpr>
+  File "/app/src/telemetry/otlp.py", line 130, in _text_bytes
+  File "/app/src/telemetry/otlp.py", line 130, in <genexpr>
+  File "/app/src/telemetry/otlp.py", line 128, in _text_bytes
+  File "/app/src/telemetry/otlp.py", line 128, in <genexpr>
+  File "/app/src/telemetry/otlp.py", line 130, in _text_bytes
+  File "/app/src/telemetry/otlp.py", line 130, in <genexpr>
+  File "/app/src/telemetry/otlp.py", line 127, in _text_bytes
+UnicodeEncodeError: 'utf-8' codec can't encode character '\ud83d' in position 1346: surrogates not a
+repro on host: json.loads(json.dumps('hi \ud83d')) -> str with lone surrogate; .encode() -> UnicodeEncodeError (src/telemetry/otlp.py:127)
+== stream and ledgers at stop
+name	messages	type
+otlp_spans	1535	stream
+$ select count(*) commits, sum(n_in) n_in, sum(n_dlq) n_dlq, sum(spans_decoded) decoded, sum(spans_landed) landed, sum(spans_dup) dup, sum(spans_invalid) invalid, max(last_offset) hi, min(committed_at) first_commit, max(committed_at) last_commit from ops.stream_commit
+ commits | n_in | n_dlq | decoded | landed | dup | invalid | hi  |         first_commit         |         last_commit          
+---------+------+-------+---------+--------+-----+---------+-----+------------------------------+------------------------------
+      18 |  588 |     0 |   62225 |  62225 |   0 |       0 | 588 | 2026-12-14 21:55:28.97657+00 | 2026-12-14 22:04:24.61812+00
+(1 row)
+
+$ select round(sum(spans_landed) / extract(epoch from max(committed_at) - min(committed_at))::numeric, 1) lander_spans_per_s_between_first_and_last_commit from ops.stream_commit
+ lander_spans_per_s_between_first_and_last_commit 
+--------------------------------------------------
+                                            116.2
+(1 row)
+
+$ select source, count(*) traces, sum(n_calls) calls, min(start_at) lo, max(start_at) hi, sum(cost_usd) cost from mart.trace group by 1 order by 1
+  source   | traces | calls |              lo               |              hi               |       cost        
+-----------+--------+-------+-------------------------------+-------------------------------+-------------------
+ assistant |    150 |   150 | 2026-12-14 21:55:18.512686+00 | 2026-12-14 22:02:18.726805+00 |    0.037787500000
+ traffic   |  30956 | 30956 | 2024-02-01 00:00:33+00        | 2024-02-14 00:32:30+00        | 1216.256755000000
+(2 rows)
+
+$ select severity, check_id, subject, at, left(message, 90) from ops.alert order by at
+ severity |     check_id      |   subject    |              at               |                                     msg                                      
+----------+-------------------+--------------+-------------------------------+------------------------------------------------------------------------------
+ info     | unroutable        | otlp_spans   | 2026-12-14 21:54:27.89196+00  | unroutable otlp_spans: no baseline reading yet
+ page     | stream_lag_s      | otlp_spans   | 2026-12-14 21:55:28.232823+00 | stream_lag_s otlp_spans: inf above 300
+ page     | pii_leak_hits     | lander       | 2026-12-14 21:56:28.568564+00 | pii_leak_hits lander: 62 above 0
+ info     | output_tokens_p95 | assistant-v1 | 2026-12-14 21:59:29.652209+00 | output_tokens_p95 assistant-v1: no baseline to compare 1024 (day 2026-12-14)
+ page     | stream_lag_s      | otlp_spans   | 2026-12-14 22:09:33.398377+00 | stream_lag_s otlp_spans: 308.48 above 300
+(5 rows)
+
+== PII: lander_pii_hits (Collector misses masked by the lander)
+ops.metric lander_pii_hits sum 408 over 18 flushes; pii_leak_hits page alert above
+$ uv run python -I <scratch>/pii_classes.py data/payloads content_json  (collector/config.yaml patterns, counts only)
+payload files 343
+pattern matches at rest: 0 (no 'pattern' line). payload rows 36340, rows with lander pii_hits > 0: 33, hits 408
+reading: the store holds masked text; the Collector missed 408 matches that the lander's own scan caught.
+cause unverified: Collector regex runs on JSON-escaped text (\uXXXX), lander on decoded text.
