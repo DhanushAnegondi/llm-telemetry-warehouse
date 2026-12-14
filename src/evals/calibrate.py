@@ -71,22 +71,57 @@ def pick_pairs(rows: list[dict], n: int, seed: str) -> list[tuple[dict, dict]]:
     return [tuple(by_prompt[p][:2]) for p in random.Random(seed).sample(prompts, n)]
 
 
-def draw_labels(rows: list[dict], exclude: set[str], n: int, seed: str) -> list[dict]:
+def draw_labels(rows: list[dict], earlier: list[dict], n: int, seed: str) -> list[dict]:
     """A label set drawn like scripts/build_labels.py (stratified on helpfulness), from the rows
-    whose item_id is not in `exclude`, so label sets never share an item."""
+    that share neither item nor prompt with `earlier` label rows: no sibling response leaks."""
     # repo-root data tooling, not packaged: imported only by the `labels` command
     from scripts.build_labels import item as label_row
     from scripts.build_labels import stratified_sample
 
-    fresh = [r for r in rows if label_row(r)["item_id"] not in exclude]
+    ids, prompts = {r["item_id"] for r in earlier}, {r["prompt"] for r in earlier}
+    fresh = [r for r in rows if label_row(r)["item_id"] not in ids and r["prompt"] not in prompts]
     return [label_row(r) for r in stratified_sample(fresh, n, seed)]
+
+
+def sensitivity(
+    calls: list[dict], labels: list[dict], drop: set[str], rubric: str, label_set: str
+) -> dict:
+    """Kappa per model and rubric item from logged point verdicts (no API call), leaving out the
+    labels whose prompt is in `drop`."""
+    keep = {r["item_id"]: r for r in labels if r["prompt"] not in drop}
+    by_model: dict[str, dict] = defaultdict(dict)
+    for c in calls:
+        if (c["kind"], c.get("rubric"), c.get("label_set")) == ("point", rubric, label_set):
+            if c["item_id"] in keep:
+                by_model[c["model"]][c["item_id"]] = c["verdict"]
+    return {
+        m: {
+            k: {
+                "n": len(got),
+                "kappa": kappa([v[k] for v in got.values()], [keep[i][k] for i in got]),
+            }
+            for k in ITEMS
+        }
+        for m, got in sorted(by_model.items())
+    }
 
 
 def run_all(fn, args: list, workers: int) -> list:
     """Map fn over args on a pool. A budget or fingerprint stop cancels the rest and raises;
     any other failure of one call is kept as that call's result."""
+    stop = threading.Event()  # set by the first budget or fingerprint stop, seen by every worker
+
+    def guarded(*a):
+        if stop.is_set():
+            raise BudgetExceeded("stopped: another call hit a budget or fingerprint stop")
+        try:
+            return fn(*a)
+        except (BudgetExceeded, FingerprintMismatch):
+            stop.set()
+            raise
+
     with ThreadPoolExecutor(max_workers=workers) as pool:
-        futures = [pool.submit(fn, *a) for a in args]
+        futures = [pool.submit(guarded, *a) for a in args]
         out = []
         for f in futures:
             try:
@@ -137,10 +172,11 @@ def calibrate(
 
     def both_orders(x: dict, y: dict):
         sys_ = systems["pair"]
+        key = f"{x.get('item_id')}|{y.get('item_id')}"
         first, j1 = prefer(x["prompt"], x["response"], y["response"], jv, client, budget, sys_)
-        logged("pair", "xy", j1)
+        logged("pair", f"{key}:xy", j1, {"better": first})
         second, j2 = prefer(x["prompt"], y["response"], x["response"], jv, client, budget, sys_)
-        logged("pair", "yx", j2)
+        logged("pair", f"{key}:yx", j2, {"better": second})
         return first, second
 
     items, failed = {}, []

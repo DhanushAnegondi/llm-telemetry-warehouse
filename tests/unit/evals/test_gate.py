@@ -1,3 +1,5 @@
+import json
+
 import pytest
 
 from evals.gate import Run, gate
@@ -62,3 +64,65 @@ def test_scores_from_another_fingerprint_are_refused():
 def test_a_baseline_that_is_not_done_is_refused():
     with pytest.raises(ValueError, match="done"):
         gate(run([True] * 200, status="running"), run([True] * 200), FP, KAPPA)
+
+
+def test_run_budget_holds_each_reservation_until_its_call_settles():
+    # 8 concurrent generation calls each reserve 0.30 of a 1.00 cap; all checks happen before any
+    # call settles. 3 fit (0.90), 5 are refused. Each settled call costs 500,000 Haiku output
+    # tokens * 0.50 / MTok = 0.25, so spent = 0.75 and nothing stays reserved.
+    import threading
+    from concurrent.futures import ThreadPoolExecutor
+    from decimal import Decimal
+
+    from evals.gate import RunBudget
+    from evals.judge import BudgetExceeded
+
+    budget = RunBudget("1.00")
+    all_checked = threading.Barrier(8)
+
+    def call(_):
+        try:
+            budget.check(Decimal("0.30"))
+        except BudgetExceeded:
+            all_checked.wait()
+            return "refused"
+        all_checked.wait()
+        budget.add({"input_tokens": 0, "output_tokens": 500_000})
+        return "ran"
+
+    with ThreadPoolExecutor(8) as pool:
+        got = list(pool.map(call, range(8)))
+    assert sorted(got) == ["ran"] * 3 + ["refused"] * 5
+    assert (budget.spent, budget.reserved) == (Decimal("0.75"), Decimal(0))
+
+
+def test_run_budget_release_frees_a_call_that_never_settled():
+    from decimal import Decimal
+
+    from evals.gate import RunBudget
+
+    budget = RunBudget("1.00")
+    budget.check(Decimal("0.60"))
+    budget.release()  # the call raised before add
+    budget.check(Decimal("0.60"))
+    assert (budget.spent, budget.reserved) == (Decimal(0), Decimal("0.60"))
+
+
+def test_turns_keep_the_prior_user_and_assistant_turns_in_order():
+    from evals.gate import turns
+
+    def m(role, *texts):
+        return {"role": role, "parts": [{"type": "text", "content": t} for t in texts]}
+
+    msgs = [
+        m("system", "be brief"),
+        m("user", "hi"),
+        m("assistant", "hello", " there"),
+        {"role": "assistant", "parts": [{"type": "tool_call", "name": "x"}]},
+        m("user", "and now?"),
+    ]
+    assert turns(json.dumps(msgs)) == [
+        {"role": "user", "content": "hi"},
+        {"role": "assistant", "content": "hello there"},
+        {"role": "user", "content": "and now?"},
+    ]

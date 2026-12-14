@@ -45,13 +45,28 @@ def parquet_bytes(items: list[Item]) -> bytes:
     return buf.getvalue().to_pybytes()
 
 
+def max_version(conn, dataset: str) -> int:
+    """Highest version ever registered, deleted rows included, so a number is never reused."""
+    (v,) = conn.execute(
+        "select coalesce(max(version), 0) from eval.dataset_version where dataset = %s",
+        (dataset,),
+    ).fetchone()
+    return v
+
+
 def freeze(
-    items: list[Item], dataset: str, root: Path, meta: dict, pats: list[re.Pattern[str]]
+    items: list[Item],
+    dataset: str,
+    root: Path,
+    meta: dict,
+    pats: list[re.Pattern[str]],
+    floor: int = 0,
 ) -> DatasetVersion:
     """Write a new version, or return the latest one when its file hash is the same.
 
     meta carries `sampler` and `source_window` for the manifest. Files are written once:
-    a temp directory, then a rename to v{n}; an existing v{n} is never touched.
+    a temp directory, then a rename to v{n}; an existing v{n} is never touched. floor is
+    max_version(): the new number is above every registered one. path is relative to root.
     """
     if not items:
         raise ValueError("refusing to freeze an empty dataset")
@@ -64,11 +79,11 @@ def freeze(
     base = Path(root) / "datasets" / dataset
     versions = sorted(int(p.name[1:]) for p in base.glob("v*") if p.name[1:].isdigit())
     last = versions[-1] if versions else None
-    if last is not None:
+    if last is not None and last >= floor:
         manifest = json.loads((base / f"v{last}" / "manifest.json").read_text())
         if manifest["sha256"] == digest:
-            return DatasetVersion(dataset, last, digest, str(base / f"v{last}"), len(items))
-    version = (last or 0) + 1
+            return DatasetVersion(dataset, last, digest, _rel(dataset, last), len(items))
+    version = max(last or 0, floor) + 1
     final = base / f"v{version}"
     if final.exists():
         raise FileExistsError(f"{final} exists: versions are immutable")
@@ -85,7 +100,11 @@ def freeze(
     }
     (tmp / "manifest.json").write_text(json.dumps(manifest, indent=1, sort_keys=True) + "\n")
     tmp.rename(final)
-    return DatasetVersion(dataset, version, digest, str(final), len(items))
+    return DatasetVersion(dataset, version, digest, _rel(dataset, version), len(items))
+
+
+def _rel(dataset: str, version: int) -> str:
+    return f"datasets/{dataset}/v{version}/items.parquet"
 
 
 def record(conn, dv: DatasetVersion, meta: dict) -> None:

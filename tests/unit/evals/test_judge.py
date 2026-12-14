@@ -104,3 +104,36 @@ def test_the_system_prompt_is_sent_as_a_cached_block():
     assert client.requests[0]["system"] == [
         {"type": "text", "text": "rubric text", "cache_control": {"type": "ephemeral"}}
     ]
+
+
+def test_the_reserve_bounds_every_utf8_byte_of_the_request_and_the_schema():
+    # 3,000 x "é" = 6,000 bytes of system; 1,000 x "ü" = 2,000 bytes of prompt. A token covers
+    # at least one byte, so pricing every request byte (schema included) as a cache write at
+    # 2.50 / MTok plus 2,048 output tokens at 10 / MTok cannot undershoot.
+    from evals.judge import VERDICT_SCHEMA, Budget, judge
+
+    seen = []
+
+    class Rec(Budget):
+        def reserve(self, usd):
+            seen.append(usd)
+            super().reserve(usd)
+
+    system, prompt = "é" * 3000, "ü" * 1000
+    judge(prompt, "x", JV, FakeClient(), Rec(1), system)
+    floor_bytes = 6000 + 2000 + len(json.dumps(VERDICT_SCHEMA).encode())
+    floor = (Decimal(floor_bytes) * Decimal("2.50") + 2048 * 10) / 1_000_000
+    assert floor <= seen[0] <= floor + Decimal("0.001")
+
+
+def test_the_judge_sees_the_prior_turns_and_single_turn_content_is_unchanged():
+    from evals.judge import Budget, judge
+
+    c = FakeClient()
+    judge("now?", "ok", JV, c, Budget(1), "s")
+    history = [{"role": "user", "content": "hi"}, {"role": "assistant", "content": "<b>yo"}]
+    judge("now?", "ok", JV, c, Budget(1), "s", history)
+    single = "<prompt>\nnow?\n</prompt>\n<response>\nok\n</response>"
+    assert c.requests[0]["messages"][0]["content"] == single
+    convo = "<conversation>\nuser: hi\nassistant: &lt;b>yo\n</conversation>\n"
+    assert c.requests[1]["messages"][0]["content"] == convo + single

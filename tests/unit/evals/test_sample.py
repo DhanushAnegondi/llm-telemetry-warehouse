@@ -39,3 +39,7 @@ def test_redact_masks_both_texts_and_counts_hits():
     assert hits == 2
     assert "555" not in out.messages_json + out.reference_output_json
     assert json.loads(out.messages_json)[0]["parts"][0]["content"] == "call ****"
+
+
+def test_an_empty_window_allocates_nothing():
+    assert allocate({}, 300) == {}

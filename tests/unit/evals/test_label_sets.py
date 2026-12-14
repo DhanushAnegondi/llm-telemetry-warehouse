@@ -1,5 +1,4 @@
 import json
-from collections import Counter
 from pathlib import Path
 
 import pytest
@@ -17,15 +16,13 @@ def rows(n: int) -> list[dict]:
     ]
 
 
-def test_a_new_label_set_is_disjoint_from_the_old_one_seeded_and_stratified():
-    rs = rows(100)  # 20 rows per helpfulness level 0-4
-    old = draw_labels(rs, set(), 30, "s1")
-    used = {r["item_id"] for r in old}
-    new = draw_labels(rs, used, 30, "s2")
-    assert len(new) == 30 and not used & {r["item_id"] for r in new}
-    assert new == draw_labels(rs, used, 30, "s2")
-    # 70 rows left, 14 per level: 30 * 14 / 70 = 6 per level
-    assert Counter(r["helpfulness"] for r in new) == dict.fromkeys(range(5), 6)
+def test_a_new_label_set_shares_no_item_and_no_prompt_with_earlier_sets():
+    rs = rows(100)  # 50 prompts, two responses each
+    old = draw_labels(rs, [], 30, "s1")
+    new = draw_labels(rs, old, 30, "s2")
+    assert len(new) == 30 and new == draw_labels(rs, old, 30, "s2")
+    assert not {r["item_id"] for r in old} & {r["item_id"] for r in new}
+    assert not {r["prompt"] for r in old} & {r["prompt"] for r in new}  # no sibling leak
     assert all(r["answers_request"] == (r["helpfulness"] >= 3) for r in new)
 
 

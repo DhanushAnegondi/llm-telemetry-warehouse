@@ -466,3 +466,17 @@ def test_sdk_own_spans_are_off(global_spans, make, sdk_spans):
     client = make(api_key="test-key", http_client=http)
     client.messages.create(model="claude-haiku-5-5", max_tokens=8, messages=[])
     assert len(global_spans.get_finished_spans()) == sdk_spans
+
+
+def test_prior_turns_are_sent_before_the_prompt(tmp_path, spans):
+    client = FakeClient(text_msg())
+    history = [{"role": "user", "content": "hi"}, {"role": "assistant", "content": "hello"}]
+    agent.answer(
+        "and now?",
+        "assistant-v1",
+        client,
+        tmp_path / "u.jsonl",
+        producer=spans.producer,
+        history=history,
+    )
+    assert client.calls[0]["messages"] == [*history, {"role": "user", "content": "and now?"}]

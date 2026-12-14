@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pyarrow as pa
 import pyarrow.compute as pc
-import pyarrow.dataset as pds
+import pyarrow.parquet as pq
 
 from evals import Item
 from telemetry.pii import scan
@@ -23,6 +23,8 @@ from mart.trace
 where payload_kept and language = 'English' and start_at >= %s and start_at < %s
 order by start_at, trace_id
 """
+LANDED = "select file_id, path from ops.landing_file where kind = 'payloads' order by file_id"
+PAYLOAD_COLS = ["stream_offset", "trace_id", "span_id", "attr", "content_json"]
 
 
 def turn_bucket(turn: int | None) -> str:
@@ -72,6 +74,8 @@ def sample(conn, payloads: Path, n: int, seed: str, window: tuple[str, str]) -> 
     cur.execute(CANDIDATES, window)
     cols = [d.name for d in cur.description]
     rows = [dict(zip(cols, r, strict=True)) for r in cur.fetchall()]
+    if not rows:
+        return []
     strata: dict[str, list[dict]] = defaultdict(list)
     for r in rows:
         strata[stratum(r)].append(r)
@@ -81,15 +85,16 @@ def sample(conn, payloads: Path, n: int, seed: str, window: tuple[str, str]) -> 
     ]
     chosen.sort(key=lambda r: (r["start_at"], bytes(r["trace_id"])))
     ids = pa.array([bytes(r["trace_id"]) for r in chosen], pa.binary(16))
-    table = pds.dataset(
-        Path(payloads) / "payloads", format="parquet", partitioning="hive"
-    ).to_table(
-        columns=["stream_offset", "trace_id", "attr", "content_json"],
-        filter=pc.field("trace_id").isin(ids) & pc.field("attr").isin([IN, OUT]),
-    )
+    wanted = pc.field("trace_id").isin(ids) & pc.field("attr").isin([IN, OUT])
+    found = []  # only landed files: a .tmp or unlisted file in the directory is never read
+    for file_id, path in conn.execute(LANDED).fetchall():
+        table = pq.read_table(Path(payloads) / path, columns=PAYLOAD_COLS, filters=wanted)
+        found += [p | {"file_id": file_id} for p in table.to_pylist()]
+    # shortcut: no span start in payload rows; (offset, file, span_id) is already a total order
+    found.sort(key=lambda p: (p["stream_offset"], p["file_id"], p["span_id"]))
     first_in: dict[bytes, tuple[int, str]] = {}
     last_out: dict[bytes, tuple[int, str]] = {}
-    for p in sorted(table.to_pylist(), key=lambda p: p["stream_offset"]):
+    for p in found:
         if p["attr"] == IN:
             first_in.setdefault(p["trace_id"], (p["stream_offset"], p["content_json"]))
         else:

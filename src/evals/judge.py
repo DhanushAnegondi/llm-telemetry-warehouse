@@ -12,6 +12,9 @@ from dataclasses import dataclass, replace
 from decimal import Decimal
 from pathlib import Path
 
+from assistant import agent
+from telemetry.cost import Price
+
 MODEL = "claude-sonnet-5-5"
 OPUS = "claude-opus-5-5"
 RUBRIC_VERSION = "r2"  # r1 kept for the record: kappa 0.28 / 0.16 / 0.31
@@ -25,6 +28,7 @@ PRICES = {
     OPUS: {"input": Decimal(4), "write": Decimal(5), "read": Decimal("0.20"), "output": 20},
 }
 MTOK = Decimal(1_000_000)
+PRICE_KEYS = ("input", "output", "read", "write")  # telemetry.cost.Price order
 
 VERDICT_SCHEMA = {
     "type": "object",
@@ -123,22 +127,24 @@ def envelope(tag: str, text: str) -> str:
 
 
 def ask(content: str, schema: dict, jv: JudgeVersion, client, budget: Budget, system: str):
-    reserve = (
-        Decimal(len(system) + len(content)) / 2 * PRICES[jv.model]["input"]
-    ) / MTOK + Decimal(jv.params["max_tokens"] * PRICES[jv.model]["output"]) / MTOK
+    req = {
+        "model": jv.model,
+        "max_tokens": jv.params["max_tokens"],
+        "system": [{"type": "text", "text": system, "cache_control": {"type": "ephemeral"}}],
+        "output_config": {
+            "effort": jv.params["effort"],
+            "format": {"type": "json_schema", "schema": schema},
+        },
+        "messages": [{"role": "user", "content": content}],
+    }
+    p = PRICES[jv.model]
+    price = Price(0, "anthropic", jv.model, 0, 0, None, *(p[k] for k in PRICE_KEYS))
+    body = json.dumps(req, ensure_ascii=False)
+    reserve = agent.reserve_usd(len(body.encode()), jv.params["max_tokens"], price)
     budget.reserve(reserve)
     started = time.monotonic()
     try:
-        resp = client.messages.create(
-            model=jv.model,
-            max_tokens=jv.params["max_tokens"],
-            system=[{"type": "text", "text": system, "cache_control": {"type": "ephemeral"}}],
-            output_config={
-                "effort": jv.params["effort"],
-                "format": {"type": "json_schema", "schema": schema},
-            },
-            messages=[{"role": "user", "content": content}],
-        )
+        resp = client.messages.create(**req)
     except BaseException:
         budget.settle(reserve, Decimal(0))
         raise
@@ -166,8 +172,20 @@ def ask(content: str, schema: dict, jv: JudgeVersion, client, budget: Budget, sy
     return data, Judgment({}, data["rationale"], cost, usage, time.monotonic() - started, resp.id)
 
 
-def judge(prompt: str, response: str, jv: JudgeVersion, client, budget: Budget, system: str):
+def judge(
+    prompt: str,
+    response: str,
+    jv: JudgeVersion,
+    client,
+    budget: Budget,
+    system: str,
+    history=(),
+):
+    """history: the earlier turns of a multi-turn item, shown before the prompt."""
     content = envelope("prompt", prompt) + "\n" + envelope("response", response)
+    if history:
+        convo = "\n".join(f"{t['role']}: {t['content']}" for t in history)
+        content = envelope("conversation", convo) + "\n" + content
     data, meta = ask(content, VERDICT_SCHEMA, jv, client, budget, system)
     return replace(meta, verdict={k: data[k] for k in ITEMS})
 

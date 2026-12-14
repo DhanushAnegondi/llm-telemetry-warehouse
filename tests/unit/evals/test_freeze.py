@@ -39,3 +39,18 @@ def test_an_item_with_a_pii_hit_is_refused(tmp_path):
     with pytest.raises(ValueError, match="leak"):
         freeze([item(1, "mail me at jo@example.com")], "t", tmp_path, META, PATS)
     assert not (tmp_path / "datasets/t/v1").exists()
+
+
+def test_the_path_is_relative_to_the_evals_root_and_names_the_items_file(tmp_path):
+    dv = freeze([item(1, "hello there")], "t", tmp_path, META, PATS)
+    assert dv.path == "datasets/t/v1/items.parquet"
+    assert sha(tmp_path / dv.path) == dv.sha256
+
+
+def test_a_registered_version_number_is_never_reused(tmp_path):
+    # v1..v3 registered (v3 deleted, its directory gone): the next number is 4, not 1
+    a = freeze([item(1, "hello there")], "t", tmp_path, META, PATS, floor=3)
+    assert (a.version, a.path) == (4, "datasets/t/v4/items.parquet")
+    assert freeze([item(1, "hello there")], "t", tmp_path, META, PATS, floor=4) == a
+    # same file as v4, but v5 was registered since: a new number, never v4 again
+    assert freeze([item(1, "hello there")], "t", tmp_path, META, PATS, floor=5).version == 6
