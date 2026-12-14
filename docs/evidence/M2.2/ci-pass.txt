@@ -1,0 +1,34 @@
+## make ci success (ci-result.json)
+{
+  "sha": "ff6896b6d6b93d0ef067d2f22216ac54298bc82a",
+  "dirty": false,
+  "state": "success",
+  "steps": [
+    {
+      "name": "format",
+      "exit": 0,
+      "seconds": 0.1
+    },
+    {
+      "name": "lint",
+      "exit": 0,
+      "seconds": 0.1
+    },
+    {
+      "name": "unit",
+      "exit": 0,
+      "seconds": 9.5,
+      "passed": 227,
+      "failed": 0,
+      "skipped": 2
+    },
+    {
+      "name": "integration",
+      "exit": 0,
+      "seconds": 35.6,
+      "passed": 131,
+      "failed": 0,
+      "skipped": 0
+    }
+  ]
+}

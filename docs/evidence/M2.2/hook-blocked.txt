@@ -1,0 +1,14 @@
+## hook with a lint error: expect push blocked
+1 | import os
+  |        ^^
+help: Remove unused import: `os`
+  |
+  - import os
+  |
+
+Found 1 error.
+[*] 1 fixable with `--fix`.
+CI FAILURE (ci-result.json)
+make: *** [Makefile:67: ci] Error 1
+local CI failed: push blocked
+hook exit=1

@@ -1,0 +1,3 @@
+GET repo 200
+GET statuses 200
+POST status 403 Resource not accessible by personal access token

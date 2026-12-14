@@ -1,0 +1,42 @@
+219 passed, 2 skipped in 9.37s
+== integration: uv run pytest tests/integration -q --ignore=tests/integration/test_daily.py
+........................................................................ [ 54%]
+...........................................................              [100%]
+131 passed in 34.39s
+CI SUCCESS (ci-result.json)
+ci_exit=0
+{
+  "sha": "bc51ab52622434c1a2bfc5231a5987767c59bcd0",
+  "dirty": false,
+  "state": "success",
+  "steps": [
+    {
+      "name": "format",
+      "exit": 0,
+      "seconds": 0.1
+    },
+    {
+      "name": "lint",
+      "exit": 0,
+      "seconds": 0.0
+    },
+    {
+      "name": "unit",
+      "exit": 0,
+      "seconds": 10.9,
+      "passed": 219,
+      "failed": 0,
+      "skipped": 2
+    },
+    {
+      "name": "integration",
+      "exit": 0,
+      "seconds": 35.3,
+      "passed": 131,
+      "failed": 0,
+      "skipped": 0
+    }
+  ]
+}
+post_status: GitHub returned 403: token lacks the commit-status write permission
+post_exit=1

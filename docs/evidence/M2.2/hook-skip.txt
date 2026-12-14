@@ -1,0 +1,3 @@
+## SKIP_LOCAL_CI=1
+WARNING: SKIP_LOCAL_CI=1, local CI skipped; no local-ci status posted
+hook exit=0
