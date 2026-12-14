@@ -214,6 +214,8 @@ def run_prompt(
     before = budget.spent
 
     def one(item: Item):
+        # shortcut: generation and judge see the last user turn only; pass the earlier turns
+        # once agent.answer takes a message list (multi-turn WildChat items lose context now)
         prompt = last_user_text(item.messages_json)
         try:
             text = agent.answer(prompt, prompt_version, client, log, budget, producer=producer).text

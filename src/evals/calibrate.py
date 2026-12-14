@@ -268,7 +268,7 @@ def record(conn, report: dict, label_set: str, run_at) -> None:
 def section(r: dict) -> str:
     pos, use = r["position"], r["usage"]
     lines = [
-        f"### {r['label_set']}, rubric {r['rubric_version']} (measured {r['run_at']})",
+        f"## {r['label_set']}, rubric {r['rubric_version']} (measured {r['run_at']})",
         "",
         f"Judge `{r['judge_model']}` (model id as returned by the API on every call), rubric"
         f" `{r['rubric_version']}`, params `{json.dumps(r['params'], sort_keys=True)}`.",
@@ -292,6 +292,12 @@ def section(r: dict) -> str:
             f" | {v['judge_pass_rate']:.3f} | {v['human_pass_rate']:.3f} | {v['low_prevalence']}"
             f" | {v['passed']} |"
         )
+    gated = [k for k, v in r["items"].items() if v["passed"]]
+    lines += [
+        "",
+        f"Gate under this fingerprint: items with kappa >= {MIN_KAPPA}:"
+        + (f" {', '.join(gated)}." if gated else " none, so the D-010 gate fails closed."),
+    ]
     lines += ["", "Judge passes / items per human score 0-4 (a pass means a human score >= 3):", ""]
     for k, v in r["items"].items():
         b = v.get("judge_pass_by_human_score")

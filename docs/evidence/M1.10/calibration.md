@@ -6,8 +6,9 @@ Target: kappa >= 0.7 per rubric item (design section 10), fixed before any run. 
 |---|---|---|---|---|---|---|
 | hs2-val-300-s1 | r1 | `a41f4932a4ba` | 0.284 [0.191, 0.378] | 0.155 [0.083, 0.226] | 0.305 [0.149, 0.454] | $2.3792 |
 | hs2-val-300-s1 | r2 | `a09d26077de6` | 0.312 [0.225, 0.401] | 0.172 [0.106, 0.239] | 0.384 [0.204, 0.549] | $1.5492 |
+| hs2-val-300-s2 | r2 | `a09d26077de6` | 0.253 [0.171, 0.339] | 0.141 [0.092, 0.194] | 0.346 [0.182, 0.500] | $1.5762 |
 
-### hs2-val-300-s1, rubric r1 (measured 2026-12-14T21:02:40+00:00)
+## hs2-val-300-s1, rubric r1 (measured 2026-12-14T21:02:40+00:00)
 
 Judge `claude-sonnet-5-5` (model id as returned by the API on every call), rubric `r1`, params `{"effort": "low", "max_tokens": 2048}`.
 Fingerprint `a41f4932a4ba935b8c4edf21618d6557aa2297cf63bfe68a245c701717f55949`; judge prompt sha256 `e8f4744dd88e5763c2bfbe391c44abac763e909165ee20831555b4d9e6983c35`; pairwise prompt sha256 `e9fc2383fa3d20575bcd8d1014e878aa228d96ac6abee5b79e0c4f4cdfaced06`.
@@ -21,6 +22,8 @@ Commit `44da0fab052f05613f868462eda1e32b42d34926`; command `python -m evals cali
 | answers_request | 299 | 0.284 | [0.191, 0.378] | 0.635 | 0.478 | 0.716 | False | False |
 | correct | 299 | 0.155 | [0.083, 0.226] | 0.502 | 0.308 | 0.732 | False | False |
 | coherent | 299 | 0.305 | [0.149, 0.454] | 0.863 | 0.849 | 0.933 | True | False |
+
+Gate under this fingerprint: items with kappa >= 0.7: none, so the D-010 gate fails closed.
 
 Judge passes / items per human score 0-4 (a pass means a human score >= 3):
 
@@ -62,7 +65,7 @@ Judge passes / items per human score 0-4 (a pass means a human score >= 3):
 
 - c4772c7fc225626f6ea0e3591aa482da: ValueError: judge stopped with refusal
 
-### hs2-val-300-s1, rubric r2 (measured 2026-12-14T21:10:33+00:00)
+## hs2-val-300-s1, rubric r2 (measured 2026-12-14T21:10:33+00:00)
 
 Judge `claude-sonnet-5-5` (model id as returned by the API on every call), rubric `r2`, params `{"effort": "low", "max_tokens": 2048}`.
 Fingerprint `a09d26077de67756128954acda55d4f35be0a41be735063f3cca04123d90fccf`; judge prompt sha256 `138bd022f7bb65491f80c4ad5ff6ab460c3ef68dcf979a3514382e6654d5ffe9`; pairwise prompt sha256 `None`.
@@ -76,6 +79,8 @@ Commit `7bf9ec1f6e967f6b714ae8b63b09acd918213f0f`; command `python -m evals cali
 | answers_request | 299 | 0.312 | [0.225, 0.401] | 0.639 | 0.441 | 0.716 | False | False |
 | correct | 299 | 0.172 | [0.106, 0.239] | 0.502 | 0.281 | 0.732 | False | False |
 | coherent | 299 | 0.384 | [0.204, 0.549] | 0.896 | 0.883 | 0.933 | True | False |
+
+Gate under this fingerprint: items with kappa >= 0.7: none, so the D-010 gate fails closed.
 
 Judge passes / items per human score 0-4 (a pass means a human score >= 3):
 
@@ -115,3 +120,60 @@ the r1 run on hs2-val-300-s1, so its result stands.
 ### Failed judge calls
 
 - c4772c7fc225626f6ea0e3591aa482da: ValueError: judge stopped with refusal
+
+## hs2-val-300-s2, rubric r2 (measured 2026-12-14T21:12:41+00:00)
+
+Judge `claude-sonnet-5-5` (model id as returned by the API on every call), rubric `r2`, params `{"effort": "low", "max_tokens": 2048}`.
+Fingerprint `a09d26077de67756128954acda55d4f35be0a41be735063f3cca04123d90fccf`; judge prompt sha256 `138bd022f7bb65491f80c4ad5ff6ab460c3ef68dcf979a3514382e6654d5ffe9`; pairwise prompt sha256 `None`.
+Labels: 300 HelpSteer2 validation rows, binary at >= 3 (D-010); 2 judge calls failed and are left out.
+Commit `be506ee82f623e01d81a913280609bdfad0e62ad`; command `python -m evals calibrate --labels data/labels/hs2-val-300-s2.jsonl --rubric r2 --out docs/evidence/M1.10 --budget 3`; anthropic 2.21.0; seed `hs2-val-300-s2`; CIs are 95% percentile bootstrap, 9999 resamples.
+
+### Agreement with human labels (Cohen's kappa, judge vs human)
+
+| Item | n | kappa | 95% CI | raw agreement | judge pass | human pass | low prevalence | passed (kappa >= 0.7) |
+|---|---|---|---|---|---|---|---|---|
+| answers_request | 298 | 0.253 | [0.171, 0.339] | 0.594 | 0.399 | 0.718 | False | False |
+| correct | 298 | 0.141 | [0.092, 0.194] | 0.450 | 0.235 | 0.765 | False | False |
+| coherent | 298 | 0.346 | [0.182, 0.500] | 0.872 | 0.852 | 0.933 | True | False |
+
+Gate under this fingerprint: items with kappa >= 0.7: none, so the D-010 gate fails closed.
+
+Judge passes / items per human score 0-4 (a pass means a human score >= 3):
+
+- answers_request: 0: 1/22, 1: 2/27, 2: 10/35, 3: 37/89, 4: 69/125
+- correct: 0: 0/18, 1: 2/25, 2: 1/27, 3: 16/87, 4: 51/141
+- coherent: 0: 1/1, 1: 3/3, 2: 3/16, 3: 48/60, 4: 199/218
+
+2x2 tables (judge / human):
+
+- answers_request: TT 106, TF 13, FT 108, FF 71
+- correct: TT 67, TF 3, FT 161, FF 67
+- coherent: TT 247, TF 7, FT 31, FF 13
+
+`coherent`: humans mark 20 of 298 responses incoherent. With a positive rate this high, chance agreement p_e is close to 1, so a few disagreements on the rare negatives move kappa a lot and its CI is wide. Kappa here can show whether the judge finds those 20 negatives (it agreed on 13); it cannot show judge quality on typical, coherent responses, and raw agreement is inflated by prevalence. Read both, never one alone.
+
+### Length bias
+
+(judge pass rate - human pass rate) in the top verbosity tertile minus the same in the bottom tertile (tertiles by HelpSteer2 verbosity, then response length). Positive = the judge favours long responses more than humans do.
+
+| Item | length bias | 95% CI |
+|---|---|---|
+| answers_request | -0.244 | [-0.393, -0.097] |
+| correct | -0.216 | [-0.358, -0.072] |
+| coherent | -0.051 | [-0.159, +0.048] |
+
+### Position bias
+
+Not measured in this run: the pairwise prompt and judge model are those of
+the r1 run on hs2-val-300-s1, so its result stands.
+
+### Cost and latency
+
+- calls 298, input tokens 547138, output tokens 47588, cache read 0
+- spent $1.5762 of the $3.0 cap; mean $0.00527 per call
+- latency p50 1.99 s, p95 2.80 s
+
+### Failed judge calls
+
+- 538b8a49924f70d9919608ee2cb35c8d: ValueError: judge stopped with refusal
+- 15fa5e31033bd423fc249148563bf0f4: ValueError: judge stopped with refusal

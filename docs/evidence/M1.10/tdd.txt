@@ -117,3 +117,4 @@ KILLED blocked run status | 1 failed, 2 passed in 1.92s
 KILLED exit 3 on a swapped judge | 1 failed, 2 passed in 1.62s
 KILLED interfaces 13 keys | 1 failed, 2 passed in 1.73s
 KILLED reuse needs status done (unit of find_baseline) | 1 failed, 1 passed in 1.77s
+labels s2 redrawn under the same name (seed = stem): identical = yes; sha256 595d052020498454
