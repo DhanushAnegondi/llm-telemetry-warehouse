@@ -1,0 +1,19 @@
+spike: S-5
+command: uv run python scripts/spikes/s5_sdk_ids_offsets.py
+start: 2026-12-14T20:18:31Z
+root span id 766bcb24c6b1ffac
+expected      766bcb24c6b1ffac
+leaf span id  3b03170bd5ac40e3
+expected      3b03170bd5ac40e3
+leaf parent is root True
+sdk attributes kept {'gen_ai.input.messages': ({'role': 'user', 'parts': ({'type': 'text', 'content': 'hi there'},)},), 'gen_ai.request.model': 'gpt-3.5-turbo-0125'}
+sdk warnings []
+encoded attribute kinds {'gen_ai.input.messages': 'array_value', 'gen_ai.request.model': 'string_value'}
+http status 200
+messages with our trace id 1
+headers {'x-stream-offset': 2} offset type LongLong
+PASS ids equal formula
+PASS attribute is array_value
+PASS x-stream-offset int header
+end: 2026-12-14T20:18:35Z
+exit: 0

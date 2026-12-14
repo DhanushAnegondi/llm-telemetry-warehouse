@@ -1,0 +1,93 @@
+import os
+import urllib.error
+import urllib.request
+
+import pika
+from opentelemetry.proto.collector.trace.v1.trace_service_pb2 import ExportTraceServiceRequest
+from opentelemetry.proto.common.v1.common_pb2 import (
+    AnyValue,
+    ArrayValue,
+    KeyValue,
+    KeyValueList,
+)
+from opentelemetry.proto.resource.v1.resource_pb2 import Resource
+from opentelemetry.proto.trace.v1.trace_pb2 import ResourceSpans, ScopeSpans, Span
+
+RMQ_URL = os.environ.get("SPIKE_RMQ_URL", "amqp://ltw:ltw_dev_rabbit@127.0.0.1:55672/%2F")
+OTLP_HTTP = "http://127.0.0.1:4318/v1/traces"
+STREAM = "otlp_spans"
+
+
+def any_value(v):
+    if isinstance(v, bool):
+        return AnyValue(bool_value=v)
+    if isinstance(v, int):
+        return AnyValue(int_value=v)
+    if isinstance(v, float):
+        return AnyValue(double_value=v)
+    if isinstance(v, str):
+        return AnyValue(string_value=v)
+    if isinstance(v, list):
+        return AnyValue(array_value=ArrayValue(values=[any_value(x) for x in v]))
+    if isinstance(v, dict):
+        return AnyValue(kvlist_value=KeyValueList(values=key_values(v)))
+    raise TypeError(type(v))
+
+
+def key_values(d):
+    return [KeyValue(key=k, value=any_value(v)) for k, v in d.items()]
+
+
+def make_span(trace_id, span_id, name, attrs, ts_ns=0, parent=b"", kind=Span.SPAN_KIND_CLIENT):
+    return Span(
+        trace_id=trace_id,
+        span_id=span_id,
+        parent_span_id=parent,
+        name=name,
+        kind=kind,
+        start_time_unix_nano=ts_ns,
+        end_time_unix_nano=ts_ns,
+        attributes=key_values(attrs),
+    )
+
+
+def request(spans, service="spike"):
+    resource = Resource(attributes=key_values({"service.name": service}))
+    return ExportTraceServiceRequest(
+        resource_spans=[ResourceSpans(resource=resource, scope_spans=[ScopeSpans(spans=spans)])]
+    )
+
+
+def spans_of(body):
+    req = ExportTraceServiceRequest.FromString(body)
+    return [s for rs in req.resource_spans for ss in rs.scope_spans for s in ss.spans]
+
+
+def post(req, timeout=30):
+    http = urllib.request.Request(
+        OTLP_HTTP, req.SerializeToString(), {"Content-Type": "application/x-protobuf"}
+    )
+    try:
+        with urllib.request.urlopen(http, timeout=timeout) as resp:
+            return resp.status
+    except urllib.error.HTTPError as e:
+        return e.code
+    except OSError as e:
+        return type(e).__name__
+
+
+def read_stream(queue=STREAM, since=None, idle=3.0):
+    conn = pika.BlockingConnection(pika.URLParameters(RMQ_URL))
+    ch = conn.channel()
+    ch.basic_qos(prefetch_count=20)
+    offset = "first" if since is None else since
+    out = []
+    for method, props, body in ch.consume(
+        queue, arguments={"x-stream-offset": offset}, inactivity_timeout=idle
+    ):
+        if method is None:
+            break
+        out.append((props.headers, body))
+        ch.basic_ack(method.delivery_tag)
+    conn.close()
+    return out

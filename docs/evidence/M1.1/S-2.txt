@@ -1,0 +1,26 @@
+spike: S-2
+command: uv run python scripts/spikes/s2_restart.py
+start: 2026-12-14T20:19:03Z
+ltw-rabbitmq
+ Container ltw-rabbitmq Running 
+ Container ltw-rabbitmq Waiting 
+ Container ltw-rabbitmq Healthy 
+components: - name: batch | module: go.opentelemetry.io/collector/processor/batchprocessor v0.167.0 | stability: | logs: Deprecated
+components: - name: queue_batch | module: go.opentelemetry.io/collector/processor/queuebatchprocessor v0.167.0 | stability: | logs: Beta
+A steady state: messages 3 -> 5, spans accepted 5
+A messages grew True
+B sending took 10.6s; http statuses {200: 40}
+B accepted 40 received_once 40
+B lost 0 duplicated 0
+B waited 16.3s from first send
+collector log lines mentioning rabbit: 197
+  2026-12-14T20:19:16.577Z	info	rabbitmq@v0.167.0/client.go:114	Received connection error, will retry restoring unhealthy connection	{"resource": {"service.instance.id": "3a970103-d21a-4e73-af0a-1d48d1e30e64", "service.name": "otelcol-contrib", "service.version"
+  2026-12-14T20:19:16.579Z	info	internal/retry_sender.go:138	Exporting failed. Will retry the request after interval.	{"resource": {"service.instance.id": "3a970103-d21a-4e73-af0a-1d48d1e30e64", "service.name": "otelcol-contrib", "service.version": "0.167.0"}, "
+  2026-12-14T20:19:16.580Z	info	rabbitmq@v0.167.0/client.go:114	Received connection error, will retry restoring unhealthy connection	{"resource": {"service.instance.id": "3a970103-d21a-4e73-af0a-1d48d1e30e64", "service.name": "otelcol-contrib", "service.version"
+  2026-12-14T20:19:16.580Z	info	internal/retry_sender.go:138	Exporting failed. Will retry the request after interval.	{"resource": {"service.instance.id": "3a970103-d21a-4e73-af0a-1d48d1e30e64", "service.name": "otelcol-contrib", "service.version": "0.167.0"}, "
+  2026-12-14T20:19:16.580Z	info	rabbitmq@v0.167.0/client.go:114	Received connection error, will retry restoring unhealthy connection	{"resource": {"service.instance.id": "3a970103-d21a-4e73-af0a-1d48d1e30e64", "service.name": "otelcol-contrib", "service.version"
+  2026-12-14T20:19:16.581Z	info	internal/retry_sender.go:138	Exporting failed. Will retry the request after interval.	{"resource": {"service.instance.id": "3a970103-d21a-4e73-af0a-1d48d1e30e64", "service.name": "otelcol-contrib", "service.version": "0.167.0"}, "
+  2026-12-14T20:19:16.581Z	info	rabbitmq@v0.167.0/client.go:114	Received connection error, will retry restoring unhealthy connection	{"resource": {"service.instance.id": "3a970103-d21a-4e73-af0a-1d48d1e30e64", "service.name": "otelcol-contrib", "service.version"
+  2026-12-14T20:19:16.582Z	info	internal/retry_sender.go:138	Exporting failed. Will retry the request after interval.	{"resource": {"service.instance.id": "3a970103-d21a-4e73-af0a-1d48d1e30e64", "service.name": "otelcol-contrib", "service.version": "0.167.0"}, "
+end: 2026-12-14T20:19:30Z
+exit: 0

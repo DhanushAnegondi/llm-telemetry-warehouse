@@ -1,0 +1,97 @@
+command: make up (from empty state: docker compose down -v first)
+2026-12-14T20:20:09Z
+docker compose up -d --wait --build
+ Image ltw-app:dev Building 
+#1 [internal] load local bake definitions
+#1 reading from stdin 561B done
+#1 DONE 0.0s
+
+#2 [internal] load build definition from Dockerfile
+#2 transferring dockerfile: 269B done
+#2 DONE 0.0s
+
+#3 [internal] load metadata for docker.io/library/python:3.12-slim
+#3 DONE 0.0s
+
+#4 [internal] load build context
+#4 transferring context: 102B done
+#4 DONE 0.0s
+
+#5 [1/4] FROM docker.io/library/python:3.12-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016
+#5 resolve docker.io/library/python:3.12-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016 0.0s done
+#5 DONE 0.0s
+
+#6 [2/4] RUN pip install --no-cache-dir pika==1.5.1 && useradd -u 1000 -m app
+#6 CACHED
+
+#7 [3/4] WORKDIR /app
+#7 CACHED
+
+#8 [4/4] COPY src ./src
+#8 CACHED
+
+#9 exporting to image
+#9 exporting layers done
+#9 exporting manifest sha256:2d94cac388111ed7284f6646e16e1fc9db4d71790d0eade3cafaba9a95ff1ff2 done
+#9 exporting config sha256:c3e614940ec4538e101efd43710efd37acddcb3a3b6c09d9eadd7a7096061838 done
+#9 exporting attestation manifest sha256:960a00d07e68118fe4a01dd6f5cab5865884935e7bc4ddf0212371d4fdd88e00 0.0s done
+#9 exporting manifest list sha256:d1c208b62fd39140ed0989b222f319d28de8b73a643da778d14bb4eed0de4c91 done
+#9 naming to docker.io/library/ltw-app:dev done
+#9 unpacking to docker.io/library/ltw-app:dev 0.0s done
+#9 DONE 0.1s
+
+#10 resolving provenance for metadata file
+#10 DONE 0.0s
+ Image ltw-app:dev Built 
+ Network ltw_default Creating 
+ Network ltw_default Created 
+ Volume ltw_grafana-data Creating 
+ Volume ltw_grafana-data Created 
+ Volume ltw_pgdata Creating 
+ Volume ltw_pgdata Created 
+ Volume ltw_rabbitmq-data Creating 
+ Volume ltw_rabbitmq-data Created 
+ Container ltw-grafana Creating 
+ Container ltw-rabbitmq Creating 
+ Container ltw-postgres Creating 
+ Container ltw-grafana Created 
+ Container ltw-rabbitmq Created 
+ Container ltw-streams Creating 
+ Container ltw-postgres Created 
+ Container ltw-streams Created 
+ Container ltw-collector Creating 
+ Container ltw-collector Created 
+ Container ltw-rabbitmq Starting 
+ Container ltw-grafana Starting 
+ Container ltw-postgres Starting 
+ Container ltw-grafana Started 
+ Container ltw-rabbitmq Started 
+ Container ltw-rabbitmq Waiting 
+ Container ltw-postgres Started 
+ Container ltw-rabbitmq Healthy 
+ Container ltw-streams Starting 
+ Container ltw-streams Started 
+ Container ltw-streams Waiting 
+ Container ltw-streams Exited 
+ Container ltw-collector Starting 
+ Container ltw-collector Started 
+ Container ltw-postgres Waiting 
+ Container ltw-rabbitmq Waiting 
+ Container ltw-streams Waiting 
+ Container ltw-collector Waiting 
+ Container ltw-grafana Waiting 
+ Container ltw-collector Healthy 
+ Container ltw-grafana Healthy 
+ Container ltw-streams Exited 
+ Container ltw-rabbitmq Healthy 
+ Container ltw-postgres Healthy 
+curl -fsS http://127.0.0.1:13133/
+{"status":"Server available","upSince":"2026-12-14T20:20:21.661589741Z","uptime":"395.066567ms"}exit=0
+docker compose ps -a
+NAME            IMAGE                                          COMMAND                  SERVICE     CREATED          STATUS                    PORTS
+ltw-collector   otel/opentelemetry-collector-contrib:0.167.0   "/otelcol-contrib --…"   collector   13 seconds ago   Up Less than a second     127.0.0.1:4317-4318->4317-4318/tcp, 127.0.0.1:13133->13133/tcp, 55679/tcp
+ltw-grafana     grafana/grafana-oss:12.3.1                     "/run.sh"                grafana     13 seconds ago   Up 12 seconds (healthy)   127.0.0.1:3300->3000/tcp
+ltw-postgres    postgres:17.12                                 "docker-entrypoint.s…"   postgres    13 seconds ago   Up 12 seconds (healthy)   127.0.0.1:55432->5432/tcp
+ltw-rabbitmq    rabbitmq:4.4.1-management                      "docker-entrypoint.s…"   rabbitmq    13 seconds ago   Up 12 seconds (healthy)   4369/tcp, 5671/tcp, 15671/tcp, 15691-15692/tcp, 25672/tcp, 127.0.0.1:55672->5672/tcp, 127.0.0.1:15673->15672/tcp
+ltw-streams     ltw-app:dev                                    "python -m telemetry…"   streams     13 seconds ago   Exited (0) 1 second ago   
+2026-12-14T20:20:22Z

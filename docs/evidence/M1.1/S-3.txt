@@ -1,0 +1,22 @@
+spike: S-3
+command: uv run python -W ignore scripts/spikes/s3_message_size.py
+start: 2026-12-14T20:20:46Z
+broker max_message_size 16777216 bytes (16.0 MiB), half 8388608
+day 2024-02-17: turns 2604 spans 5208 total 30578900 bytes
+leaf bytes p50 5802 p99 110256 max 352640
+window 256 spans: largest consecutive 3735626, largest any-128-turns 10368641
+window 128 spans: largest consecutive 2207221, largest any-64-turns 7083507
+window  64 spans: largest consecutive 1327238, largest any-32-turns 4506529
+window  32 spans: largest consecutive 753065, largest any-16-turns 2709202
+largest real 256-span batch serialized: 3736356 bytes = 22.3% of limit
+post through Collector: http 200 in 0.03s
+landed message bytes on otlp_spans: [1695463]
+publish 16773120 bytes: accepted
+publish 16777217 bytes: refused ChannelClosedByBroker (406, 'PRECONDITION_FAILED - message size 16777217 is larger than configured max size 16777216')
+PASS largest real batch < limit / 2
+batch of 256 spans worst case 10368641 bytes fits half limit: False
+batch of 128 spans worst case 7083507 bytes fits half limit: True
+batch of 64 spans worst case 4506529 bytes fits half limit: True
+batch of 32 spans worst case 2709202 bytes fits half limit: True
+end: 2026-12-14T20:20:54Z
+exit: 0

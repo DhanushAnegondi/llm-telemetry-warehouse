@@ -1,0 +1,22 @@
+spike: S-1
+command: uv run python scripts/spikes/s1_redaction.py
+start: 2026-12-14T20:18:27Z
+http status 200
+spans found on otlp_spans 1
+[{'key': 'gen_ai.input.messages', 'value': {'arrayValue': {'values': [{'kvlistValue': {'values': [{'key': 'role', 'value': {'stringValue': 'user'}}, {'key': 'parts', 'value': {'arrayValue': {'values': [{'kvlistValue': {'values': [{'key': 'type', 'value': {'stringValue': 'text'}}, {'key': 'content', 'value': {'stringValue': 'mail jane.doe@example.com or call +1 415-555-0132'}}]}}]}}}]}}]}}}, {'key': 'app.note', 'value': {'stringValue': 'plain string ****'}}, {'key': 'app.keep', 'value': {'stringValue': 'hello world'}}, {'key': 'x.map', 'value': {'kvlistValue': {'values': [{'key': 'content', 'value': {'stringValue': 'mail jane.doe@example.com'}}]}}}, {'key': 'x.strs', 'value': {'arrayValue': {'values': [{'stringValue': 'mail jane.doe@example.com'}]}}}, {'key': 'gen_ai.usage.input_tokens', 'value': {'intValue': '105'}}, {'key': 'redaction.masked.count', 'value': {'intValue': '1'}}]
+LEAK gen_ai.input.messages array_value
+clean app.note string_value
+clean app.keep string_value
+LEAK x.map kvlist_value
+LEAK x.strs array_value
+clean gen_ai.usage.input_tokens int_value
+clean redaction.masked.count int_value
+FAIL email absent
+FAIL phone absent
+PASS mask present
+PASS messages still array
+PASS plain string masked
+PASS clean string kept
+PASS int kept
+end: 2026-12-14T20:18:31Z
+exit: 1
