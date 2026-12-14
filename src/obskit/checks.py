@@ -2,6 +2,9 @@ import math
 from collections.abc import Sequence
 from dataclasses import dataclass
 
+FLOAT_SLACK_PCT = 1e-9
+WILSON_Z_95 = 1.96
+
 
 @dataclass(frozen=True, slots=True)
 class Result:
@@ -64,7 +67,7 @@ def vs_baseline(
         message = f"{check_id} {subject}: no baseline to compare {value:g}"
         return Result(check_id, subject, 0.0, max_increase_pct, True, message)
     change_pct = (value - mean) * 100 / mean
-    ok = change_pct <= max_increase_pct
+    ok = change_pct <= max_increase_pct + FLOAT_SLACK_PCT
     message = (
         f"{check_id} {subject}: {value:g} is {change_pct:+.1f}% against baseline mean {mean:g}"
         f" (limit +{max_increase_pct:g}%)"
@@ -72,7 +75,8 @@ def vs_baseline(
     return Result(check_id, subject, change_pct, max_increase_pct, ok, message)
 
 
-def _wilson(passes: int, total: int, z: float) -> tuple[float, float]:
+def _wilson(passes: int, total: int) -> tuple[float, float]:
+    z = WILSON_Z_95
     p = passes / total
     denom = 1 + z * z / total
     centre = (p + z * z / (2 * total)) / denom
@@ -80,14 +84,12 @@ def _wilson(passes: int, total: int, z: float) -> tuple[float, float]:
     return centre - half, centre + half
 
 
-def band(
-    subject: str, passes: int, total: int, history: Sequence[tuple[int, int]], z: float = 1.96
-) -> Result:
+def band(subject: str, passes: int, total: int, history: Sequence[tuple[int, int]]) -> Result:
     check_id = "judge_pass_band"
     past_total = sum(t for _, t in history)
     if past_total == 0 or total == 0:
         return Result(check_id, subject, 0.0, 0.0, True, f"{check_id} {subject}: no band yet")
-    low, high = _wilson(sum(p for p, _ in history), past_total, z)
+    low, high = _wilson(sum(p for p, _ in history), past_total)
     rate = passes / total
     ok = low <= rate <= high
     edge = low if rate < (low + high) / 2 else high
@@ -104,8 +106,8 @@ def lag(subject: str, backlog: int, last_commit_age_s: float | None, max_s: floa
     return _within("stream_lag_s", subject, age_s, max_s)
 
 
-def leak_hits(subject: str, hits: int, max_hits: int = 0) -> Result:
-    return _within("pii_leak_hits", subject, float(hits), float(max_hits))
+def leak_hits(subject: str, hits: int) -> Result:
+    return _within("pii_leak_hits", subject, float(hits), 0.0)
 
 
 def payload_bytes(subject: str, total_bytes: int, max_bytes: int) -> Result:
