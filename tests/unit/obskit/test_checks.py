@@ -1,5 +1,6 @@
 import ast
 import math
+import sys
 from pathlib import Path
 
 import pytest
@@ -118,6 +119,12 @@ def test_cost_130_against_baseline_mean_100_is_plus_30_and_the_boundary_is_ok():
     assert fields(r) == ("cost_vs_baseline", "chat", 30.0, 30.0, True)
 
 
+def test_float_costs_at_exactly_plus_30_percent_are_ok():
+    assert vs_baseline("cost_vs_baseline", "chat", 1.3, [1.0, 1.0, 1.0], 30.0).ok
+    assert vs_baseline("cost_vs_baseline", "chat", 0.26, [0.1, 0.2, 0.3], 30.0).ok
+    assert not vs_baseline("cost_vs_baseline", "chat", 1.3001, [1.0, 1.0, 1.0], 30.0).ok
+
+
 def test_cost_above_plus_30_percent_is_not_ok():
     r = vs_baseline("cost_vs_baseline", "chat", 131.0, [90.0, 100.0, 110.0], 30.0)
     assert fields(r) == ("cost_vs_baseline", "chat", pytest.approx(31.0), 30.0, False)
@@ -201,8 +208,8 @@ def test_payload_oldest_days_21_ok_22_not_empty_store_ok():
     assert payload_oldest_days("store", None, 21.0).ok
 
 
-def test_obskit_imports_only_stdlib_psycopg_httpx_and_itself():
-    allowed = set(__import__("sys").stdlib_module_names) | {"psycopg", "httpx", "obskit"}
+def test_obskit_imports_only_stdlib_psycopg_and_itself():
+    allowed = set(sys.stdlib_module_names) | {"psycopg", "obskit"}
     found = set()
     for path in Path(obskit.__file__).parent.glob("*.py"):
         for node in ast.walk(ast.parse(path.read_text())):

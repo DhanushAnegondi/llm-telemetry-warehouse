@@ -62,20 +62,22 @@ def alert(conn: psycopg.Connection, a: Alert, webhook_url: str | None = None) ->
     return True
 
 
-def notify(url: str, a: Alert) -> None:
+def notify(url: str, a: Alert) -> bool:
     if not url.startswith(("http://", "https://")):
         log.warning("webhook not delivered: url must be http or https")
-        return
-    req = urllib.request.Request(
-        url,
-        data=json.dumps(asdict(a)).encode(),
-        headers={"Content-Type": "application/json", "Idempotency-Key": a.dedup_key},
-        method="POST",
-    )
+        return False
     try:
+        req = urllib.request.Request(
+            url,
+            data=json.dumps(asdict(a)).encode(),
+            headers={"Content-Type": "application/json", "Idempotency-Key": a.dedup_key},
+            method="POST",
+        )
         urllib.request.urlopen(req, timeout=WEBHOOK_TIMEOUT_S).close()
-    except (OSError, http.client.HTTPException) as exc:
+    except (OSError, ValueError, http.client.HTTPException) as exc:
         log.warning("webhook not delivered: %s", type(exc).__name__)
+        return False
+    return True
 
 
 def resolve(conn: psycopg.Connection, dedup_key: str) -> bool:

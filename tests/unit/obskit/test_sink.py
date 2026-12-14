@@ -6,7 +6,7 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 
 import pytest
 
-from obskit import Alert, Result, alert, record, resolve
+from obskit import Alert, Result, alert, notify, record, resolve
 
 
 def make_alert(key="k1", severity="page"):
@@ -130,8 +130,23 @@ def test_unreachable_webhook_does_not_break_the_caller(pg):
     assert alert(pg, make_alert(), dead) is True
 
 
-def test_non_http_webhook_is_refused_without_raising(pg):
-    assert alert(pg, make_alert(), "file:///etc/passwd") is True
+def test_non_http_webhook_is_refused_and_logged_without_raising(pg, caplog):
+    with caplog.at_level(logging.WARNING, logger="obskit"):
+        assert alert(pg, make_alert(), "file:///etc/passwd") is True
+    assert "url must be http or https" in caplog.text
+
+
+@pytest.mark.parametrize("bad", ["http://a..b/T0SECRET", "http://[bad/T0SECRET"])
+def test_malformed_webhook_url_is_not_delivered_and_the_alert_row_stays(pg, caplog, bad):
+    with caplog.at_level(logging.WARNING, logger="obskit"):
+        assert alert(pg, make_alert(), bad) is True
+        assert notify(bad, make_alert("k2")) is False
+    assert pg.execute("select count(*) from ops.alert").fetchone() == (1,)
+    assert "webhook not delivered" in caplog.text and "T0SECRET" not in caplog.text
+
+
+def test_notify_returns_true_when_the_hook_accepts(hook):
+    assert notify(url(hook), make_alert()) is True
 
 
 def test_webhook_carries_the_dedup_key_as_idempotency_key(pg, hook):

@@ -1,0 +1,7 @@
+KILLED checks.py 'max_increase_pct + FLOAT_SLACK_PCT' | FAILED tests/unit/obskit/test_checks.py::test_float_costs_at_exactly_plus_30_percent_are_ok
+KILLED checks.py 'WILSON_Z_95 = 1.96' | FAILED tests/unit/obskit/test_checks.py::test_band_of_70_in_100_is_wilson_0_6041_to_0_7811
+KILLED checks.py 'float(hits), 0.0)' | FAILED tests/unit/obskit/test_checks.py::test_leak_hits_zero_is_ok_one_is_not
+KILLED sink.py '(OSError, ValueError, http.client.HTTPException)' | FAILED tests/unit/obskit/test_sink.py::test_malformed_webhook_url_is_not_delivered_and_the_alert_row_stays[htt
+KILLED sink.py '    return True\n\n\ndef resolve' | FAILED tests/unit/obskit/test_sink.py::test_notify_returns_true_when_the_hook_accepts
+KILLED sink.py 'if not url.startswith(("http://", "https://")):' | FAILED tests/unit/obskit/test_sink.py::test_non_http_webhook_is_refused_and_logged_without_raising
+KILLED sink.py 'log.warning("webhook not delivered: url must be http or htt | FAILED tests/unit/obskit/test_sink.py::test_non_http_webhook_is_refused_and_logged_without_raising
