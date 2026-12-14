@@ -1,0 +1,145 @@
+M3.1 step 1 reset, run_id 2026-12-14-M3.1
+### BEFORE
+== state 2026-12-14T21:54:03Z head 87d3de7
+== stream
+name	messages	type
+otlp_spans	56	stream
+$ select count(*) commits, sum(n_in) n_in, sum(n_dlq) n_dlq, sum(spans_decoded) decoded, sum(spans_landed) landed, sum(spans_dup) dup, sum(spans_invalid) invalid, min(first_offset) lo, max(last_offset) hi from ops.stream_commit
+ commits | n_in | n_dlq | decoded | landed | dup | invalid | lo | hi 
+---------+------+-------+---------+--------+-----+---------+----+----
+       6 |   56 |     0 |    5227 |   5221 |   3 |       3 |  0 | 55
+(1 row)
+
+$ select kind, source, count(*) files, sum(rows) rows, min(event_hour) lo, max(event_hour) hi, count(eor_ns) eor from ops.landing_file group by 1, 2 order by 1, 2
+   kind   |  source   | files | rows |           lo           |           hi           | eor 
+----------+-----------+-------+------+------------------------+------------------------+-----
+ payloads | assistant |     3 |    9 | 2024-02-17 06:00:00+00 | 2024-02-17 06:00:00+00 |   3
+ payloads | traffic   |    26 | 2886 | 2024-02-17 00:00:00+00 | 2024-02-17 23:00:00+00 |   1
+ spans    | assistant |     3 |    6 | 2024-02-17 06:00:00+00 | 2024-02-17 06:00:00+00 |   3
+ spans    | traffic   |    29 | 5215 | 2024-02-17 00:00:00+00 | 2024-02-17 23:00:00+00 |   1
+(4 rows)
+
+$ select source, model, count(*) traces, sum(n_calls) calls, sum(cost_usd) cost from mart.trace group by 1, 2 order by 1, 2
+  source   |       model        | traces | calls |      cost       
+-----------+--------------------+--------+-------+-----------------
+ assistant | unknown            |      1 |     0 |  0.000000000000
+ traffic   | gpt-3.5-turbo-0125 |    819 |   819 |  0.765252000000
+ traffic   | gpt-3.5-turbo-0613 |     85 |    85 |  0.176279500000
+ traffic   | gpt-4-1106-preview |   1700 |  1700 | 71.754040000000
+(4 rows)
+
+$ select 'hourly' t, count(*) n, sum(calls) calls, sum(cost_usd) cost from mart.cost_hourly union all select 'daily', count(*), sum(calls), sum(cost_usd) from mart.cost_daily
+   t    |  n  | calls |      cost       
+--------+-----+-------+-----------------
+ hourly | 470 |  2604 | 72.695571500000
+ daily  |  95 |  2604 | 72.695571500000
+(2 rows)
+
+$ select 'ref.price' t, count(*) from ref.price union all select 'eval.dataset_version', count(*) from eval.dataset_version union all select 'eval.run', count(*) from eval.run union all select 'eval.judgment', count(*) from eval.judgment union all select 'eval.calibration', count(*) from eval.calibration union all select 'eval.judge_version', count(*) from eval.judge_version union all select 'schema_migrations', count(*) from public.schema_migrations union all select 'ops.job_watermark', count(*) from ops.job_watermark union all select 'ops.metric', count(*) from ops.metric union all select 'ops.alert', count(*) from ops.alert union all select 'ops.dq_result', count(*) from ops.dq_result
+          t           | count 
+----------------------+-------
+ ref.price            |     7
+ eval.dataset_version |     0
+ eval.run             |     0
+ eval.judgment        |     0
+ eval.calibration     |    15
+ eval.judge_version   |     4
+ schema_migrations    |     8
+ ops.job_watermark    |     3
+ ops.metric           |   478
+ ops.alert            |     5
+ ops.dq_result        |    19
+(11 rows)
+
+== files
+66
+### evidence copy (outside repo: scratchpad/m31-before)
+pg_dump exit=0 bytes=1004412
+tar exit=0
+payload files: 29
+$ docker compose --profile pipeline stop lander modeler monitor
+ Container ltw-lander Stopping 
+ Container ltw-modeler Stopping 
+ Container ltw-modeler Stopped 
+ Container ltw-lander Stopped 
+exit=0
+$ rabbitmqctl delete_queue otlp_spans
+Queue was successfully deleted with 0 ready messages
+exit=0
+$ docker compose up --no-deps streams
+ltw-streams  |   conn = pika.BlockingConnection(pika.URLParameters(url))
+ltw-streams  | declared otlp_spans max-age 7D max-bytes 20000000000
+[Kltw-streams exited with code 0
+exit=0
+name	messages	type	arguments
+otlp_spans	0	stream	[{"x-queue-type","stream"},{"x-max-age","7D"},{"x-max-length-bytes",20000000000}]
+$ find data/lake data/payloads -mindepth 1 -delete
+exit=0
+$ truncate
+TRUNCATE TABLE
+exit=0
+$ make run
+exit=0
+ Container ltw-postgres Healthy 
+ Container ltw-lander Healthy 
+ Container ltw-modeler Healthy 
+ Container ltw-streams Exited 
+ Container ltw-rabbitmq Healthy 
+$ docker compose --profile pipeline up -d monitor
+ Container ltw-postgres Healthy 
+ Container ltw-monitor Starting 
+ Container ltw-monitor Started 
+exit=0
+### AFTER
+== state 2026-12-14T21:54:25Z head 87d3de7
+== stream
+name	messages	type
+otlp_spans	0	stream
+$ select count(*) commits, sum(n_in) n_in, sum(n_dlq) n_dlq, sum(spans_decoded) decoded, sum(spans_landed) landed, sum(spans_dup) dup, sum(spans_invalid) invalid, min(first_offset) lo, max(last_offset) hi from ops.stream_commit
+ commits | n_in | n_dlq | decoded | landed | dup | invalid | lo | hi 
+---------+------+-------+---------+--------+-----+---------+----+----
+       0 |      |       |         |        |     |         |    |   
+(1 row)
+
+$ select kind, source, count(*) files, sum(rows) rows, min(event_hour) lo, max(event_hour) hi, count(eor_ns) eor from ops.landing_file group by 1, 2 order by 1, 2
+ kind | source | files | rows | lo | hi | eor 
+------+--------+-------+------+----+----+-----
+(0 rows)
+
+$ select source, model, count(*) traces, sum(n_calls) calls, sum(cost_usd) cost from mart.trace group by 1, 2 order by 1, 2
+ source | model | traces | calls | cost 
+--------+-------+--------+-------+------
+(0 rows)
+
+$ select 'hourly' t, count(*) n, sum(calls) calls, sum(cost_usd) cost from mart.cost_hourly union all select 'daily', count(*), sum(calls), sum(cost_usd) from mart.cost_daily
+   t    | n | calls | cost 
+--------+---+-------+------
+ hourly | 0 |       |     
+ daily  | 0 |       |     
+(2 rows)
+
+$ select 'ref.price' t, count(*) from ref.price union all select 'eval.dataset_version', count(*) from eval.dataset_version union all select 'eval.run', count(*) from eval.run union all select 'eval.judgment', count(*) from eval.judgment union all select 'eval.calibration', count(*) from eval.calibration union all select 'eval.judge_version', count(*) from eval.judge_version union all select 'schema_migrations', count(*) from public.schema_migrations union all select 'ops.job_watermark', count(*) from ops.job_watermark union all select 'ops.metric', count(*) from ops.metric union all select 'ops.alert', count(*) from ops.alert union all select 'ops.dq_result', count(*) from ops.dq_result
+          t           | count 
+----------------------+-------
+ ref.price            |     7
+ eval.dataset_version |     0
+ eval.run             |     0
+ eval.judgment        |     0
+ eval.calibration     |    15
+ eval.judge_version   |     4
+ schema_migrations    |     8
+ ops.job_watermark    |     1
+ ops.metric           |     6
+ ops.alert            |     0
+ ops.dq_result        |     0
+(11 rows)
+
+== files
+0
+ltw-monitor	Up 1 second	ltw-app:dev
+ltw-lander	Up 3 seconds	ltw-app:dev
+ltw-modeler	Up 3 seconds	ltw-app:dev
+ltw-postgres	Up 54 minutes (healthy)	postgres:17.12
+ltw-grafana	Up About an hour (healthy)	grafana/grafana-oss:12.3.1
+ltw-collector	Up 2 hours	otel/opentelemetry-collector-contrib:0.167.0
+ltw-rabbitmq	Up 2 hours (healthy)	rabbitmq:4.4.1-management
