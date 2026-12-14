@@ -50,6 +50,11 @@ shard holding 2024-02 rows (filter `timestamp` in [2024-02-01, 2024-03-01) UTC):
 - Rebuilt usage (cl100k_base, cookbook count, no system prompt): gpt-4-1106-preview input 216,724,131 / output
   32,548,475 (February event time; 216,914,659 / 32,577,618 counted the 65 January turns too, M1.2); gpt-3.5-turbo-0613 5,832,768 / 3,081,751; gpt-3.5-turbo-0125 14,826,086 / 4,429,492 tokens. Calls whose
   rebuilt input exceeds the model context window: 0. Output tokens per call p50 414, p90 866, p95 1,018, p99 1,514.
+- **Corrected by M1.2 fix1 (turn event time, shards 11-13; docs/evidence/M1.2/usage_totals.txt):** the replay
+  month is 89,336 calls: gpt-4-1106-preview 66,537 (input 219,393,461 / output 32,782,956), gpt-3.5-turbo-0613 7,536
+  (5,832,768 / 3,081,751), gpt-3.5-turbo-0125 15,263 (15,225,553 / 4,459,992). The probe above filtered on the
+  conversation timestamp (its last turn) and missed 499 February turns of conversations that end in March. Longest
+  conversation span 34 d 2.3 h. These figures supersede the call and token counts above.
 - Probe peak RSS 2.06 GB, 43 s wall (whole shard in memory): M1.2 reads row groups, not the shard.
 
 Sizing (est): 1x = one replay month + one live run. Span metadata about 600 bytes per span in Parquet: 107 MB per
