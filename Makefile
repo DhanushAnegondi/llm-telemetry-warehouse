@@ -2,7 +2,7 @@ COMPOSE := docker compose
 
 up:
 	$(COMPOSE) up -d --wait --build
-	curl -fsS http://127.0.0.1:13133/
+	curl -fsS --retry 10 --retry-connrefused --retry-delay 1 http://127.0.0.1:13133/
 
 down:
 	$(COMPOSE) down
