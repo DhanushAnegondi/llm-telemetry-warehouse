@@ -65,3 +65,52 @@ E         Use -v to get more diff
 == 4 GREEN
 $ uv run pytest tests/unit/genai tests/unit/assistant tests/unit/traffic -q
 70 passed in 1.32s
+
+== 5 and 6 RED (prompt_version not exempt; Collector \d \s ASCII, lander Unicode)
+$ uv run pytest tests/unit/telemetry/test_pii.py tests/integration/test_collector_redaction.py -q
+FAILED tests/unit/telemetry/test_pii.py::test_lander_masks_digits_and_spaces_like_the_collector[line_separator_is_not_a_space]
+FAILED tests/unit/telemetry/test_pii.py::test_the_space_class_is_unicode_zs_plus_ascii_tab_newline_form_feed_return
+ERROR tests/integration/test_collector_redaction.py::test_collector_masks_content_and_keeps_the_conversation_id_and_prompt_version
+ERROR tests/integration/test_collector_redaction.py::test_collector_and_lander_mask_the_same_text[ascii]
+ERROR tests/integration/test_collector_redaction.py::test_collector_and_lander_mask_the_same_text[arabic_indic_digits]
+ERROR tests/integration/test_collector_redaction.py::test_collector_and_lander_mask_the_same_text[nbsp_separator]
+ERROR tests/integration/test_collector_redaction.py::test_collector_and_lander_mask_the_same_text[line_separator_is_not_a_space]
+ERROR tests/integration/test_collector_redaction.py::test_collector_and_lander_mask_the_same_text[iso_timestamp]
+ERROR tests/integration/test_collector_redaction.py::test_collector_and_lander_mask_the_same_text[hex_hash_digit_run]
+ERROR tests/integration/test_collector_redaction.py::test_collector_and_lander_mask_the_same_text[dotted_version]
+2 failed, 11 passed, 8 errors in 1.81s
+(collector test fixed: str.splitlines split the file exporter's JSON line at U+2028; rerun)
+$ uv run pytest tests/unit/telemetry/test_pii.py tests/integration/test_collector_redaction.py -q
+E       AssertionError: assert 'call ****' == 'call 555\u2028123\u20284567'
+E       AssertionError: assert {'\t', '\n', ..., '\x1c', ...} == {'\t', '\n', ...' ', '-', ...}
+E       AssertionError: assert 'assistant-****' == 'assistant-2026121501'
+E       AssertionError: assert 'call ٥٥٥-١٢٣-٤٥٦٧' == 'call ****'
+E       AssertionError: assert 'call 555\xa0123\xa04567' == 'call ****'
+E       AssertionError: assert 'call ****' == 'call 555\u2028123\u20284567'
+FAILED tests/unit/telemetry/test_pii.py::test_lander_masks_digits_and_spaces_like_the_collector[line_separator_is_not_a_space]
+FAILED tests/unit/telemetry/test_pii.py::test_the_space_class_is_unicode_zs_plus_ascii_tab_newline_form_feed_return
+FAILED tests/integration/test_collector_redaction.py::test_collector_masks_content_and_keeps_the_conversation_id_and_prompt_version
+FAILED tests/integration/test_collector_redaction.py::test_collector_and_lander_mask_the_same_text[arabic_indic_digits]
+FAILED tests/integration/test_collector_redaction.py::test_collector_and_lander_mask_the_same_text[nbsp_separator]
+FAILED tests/integration/test_collector_redaction.py::test_collector_and_lander_mask_the_same_text[line_separator_is_not_a_space]
+6 failed, 15 passed in 1.63s
+== 5 GREEN (app.prompt_version in ignored_keys)
+$ uv run pytest tests/integration/test_collector_redaction.py::test_collector_masks_content_and_keeps_the_conversation_id_and_prompt_version -q
+1 passed in 1.04s
+== 6 GREEN (config \p{Nd} and [\t\n\f\r\p{Zs}.-]; pii.py translates the two tokens for Python re)
+$ uv run pytest tests/unit/telemetry/test_pii.py tests/integration/test_collector_redaction.py -q
+21 passed in 1.87s
+$ docker run --rm -e RABBITMQ_DEFAULT_USER=x -e RABBITMQ_DEFAULT_PASS=y -v "$PWD/collector/config.yaml:/c.yaml:ro" otel/opentelemetry-collector-contrib:0.167.0 validate --config=/c.yaml
+exit=0
+validate prints nothing on success; the scratch Collector (ltw-scratch-<pid>, own network, file
+exporter, removed after) ran the same pattern and masked the Arabic-Indic and NBSP cases, so RE2
+compiled and applied \p{Nd} and \p{Zs}.
+Item 5 token-boundary decisions (pattern unchanged):
+- iso_timestamp 2024-02-14T10:23:45.123456Z kept: its digit groups (4-2-2, 2-2-2, 6) never form 3-3-4.
+- hex_hash_digit_run masked: a \b boundary would also stop masking a phone right after a JSON
+  escape (\n555-...: n is a word char) and RE2 has no lookbehind; ids that carry hashes are
+  ignored_keys, so over-masking free text is the safe side. Keep.
+- dotted_version v123.456.7890 masked: the same shape as a dotted US phone number; no simple rule
+  tells them apart. Keep.
+Item 6 parity: the space class is written [\t\n\f\r\p{Zs}.-], not [\s\p{Zs}]: Python \s also
+matches \v, \x1c-\x1f, \x85, U+2028, U+2029 and RE2 \s does not (case line_separator_is_not_a_space).

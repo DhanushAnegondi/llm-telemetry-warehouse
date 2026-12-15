@@ -25,9 +25,10 @@ processors:
       - gen_ai.response.id
       - gen_ai.tool.call.id
       - app.replay_run
+      - app.prompt_version
     blocked_values:
       - '[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}'
-      - '(\+?\d{1,3}(?:[\s.-]|\\{1,2}[nrt])?)?\(?\d{3}\)?(?:[\s.-]|\\{1,2}[nrt])?\d{3}(?:[\s.-]|\\{1,2}[nrt])?\d{4}'
+      - '(\+?\p{Nd}{1,3}(?:[\t\n\f\r\p{Zs}.-]|\\{1,2}[nrt])?)?\(?\p{Nd}{3}\)?(?:[\t\n\f\r\p{Zs}.-]|\\{1,2}[nrt])?\p{Nd}{3}(?:[\t\n\f\r\p{Zs}.-]|\\{1,2}[nrt])?\p{Nd}{4}'
   batch:
     send_batch_size: 128
     send_batch_max_size: 128
