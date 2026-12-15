@@ -1,0 +1,136 @@
+M3.1 steps 3 (close) and 4 (oracle), run_id 2026-12-14-M3.1-r2
+git head c36a076a33a2f90585fee3e4c6b585c4ede5f948
+start 2026-12-14T23:15:22Z
+== step 3 close
+$ select source, kind, count(*) files, sum(rows) rows, count(eor_ns) eor_files, max(landed_at) last_landed from ops.landing_file group by 1, 2 order by 1, 2
+  source   |   kind   | files |  rows  | eor_files |          last_landed          
+-----------+----------+-------+--------+-----------+-------------------------------
+ assistant | payloads |    15 |    450 |         1 | 2026-12-14 23:00:21.957204+00
+ assistant | spans    |    15 |    301 |         1 | 2026-12-14 23:00:21.957204+00
+ traffic   | payloads |   735 | 102746 |         1 | 2026-12-14 23:14:09.586816+00
+ traffic   | spans    |   735 | 178673 |         1 | 2026-12-14 23:14:09.586816+00
+(4 rows)
+
+$ select source, kind, path, rows, landed_at from ops.landing_file where eor_ns is not null order by 1, 2
+  source   |   kind   |                                                    path                                                    | rows |           landed_at           
+-----------+----------+------------------------------------------------------------------------------------------------------------+------+-------------------------------
+ assistant | payloads | payloads/source=assistant/event_date=2026-12-14/hour=23/otlp_spans-000000000000399-000000000000430.parquet |   12 | 2026-12-14 23:00:21.957204+00
+ assistant | spans    | spans/source=assistant/event_date=2026-12-14/hour=23/otlp_spans-000000000000399-000000000000430.parquet    |    9 | 2026-12-14 23:00:21.957204+00
+ traffic   | payloads | payloads/source=traffic/event_date=2024-02-29/hour=23/otlp_spans-000000000001442-000000000001495.parquet   |  228 | 2026-12-14 23:14:09.586816+00
+ traffic   | spans    | spans/source=traffic/event_date=2024-02-29/hour=23/otlp_spans-000000000001442-000000000001495.parquet      |  429 | 2026-12-14 23:14:09.586816+00
+(4 rows)
+
+$ docker logs ltw-modeler 2>&1 | grep "still_open=0" | tail -1
+modeler pass files=17 written=0 restated=0 still_open=0 late_spans=0 span_conflicts=0 calls_without_usage=0 bad_usage_calls=0
+$ docker logs ltw-modeler 2>&1 | tail -1
+modeler pass files=17 written=0 restated=0 still_open=0 late_spans=0 span_conflicts=0 calls_without_usage=0 bad_usage_calls=0
+$ with sent(source, turns_sent) as (values ('traffic', 89336), ('assistant', 150)) select s.source, s.turns_sent, count(t.trace_id) traces, sum(t.n_calls) calls, count(t.trace_id) - s.turns_sent diff from sent s left join mart.trace t on t.source = s.source group by 1, 2 order by 1
+  source   | turns_sent | traces | calls | diff 
+-----------+------------+--------+-------+------
+ assistant |        150 |    150 |   150 |    0
+ traffic   |      89336 |  89336 | 89336 |    0
+(2 rows)
+
+$ select count(*) commits, sum(n_in) n_in, sum(n_dlq) n_dlq, sum(spans_decoded) decoded, sum(spans_landed) landed, sum(spans_dup) dup, sum(spans_invalid) invalid, sum(spans_decoded) - sum(spans_landed) - sum(spans_dup) - sum(spans_invalid) identity_gap, max(last_offset) hi from ops.stream_commit
+ commits | n_in | n_dlq | decoded | landed | dup | invalid | identity_gap |  hi  
+---------+------+-------+---------+--------+-----+---------+--------------+------
+      41 | 1494 |     0 |  178974 | 178974 |   0 |       0 |            0 | 1495
+(1 row)
+
+$ docker exec ltw-rabbitmq rabbitmqctl -q list_queues name messages
+name	messages
+otlp_spans	1496
+stream tail = 1496 messages = offsets 0..1495; ledger hi 1495: lander at the tail
+$ select name, labels->>'consumer' consumer, count(*) passes, sum(value) total from ops.metric where name in ('lander_pii_hits', 'content_not_json', 'attr_type_errors') and labels ? 'consumer' group by 1, 2 order by 1
+       name       | consumer | passes | total 
+------------------+----------+--------+-------
+ attr_type_errors | lander   |     41 |     0
+ content_not_json | lander   |     41 |     0
+ lander_pii_hits  | lander   |     41 |     0
+(3 rows)
+
+$ select name, count(*) passes, sum(value) total from ops.metric where name in ('late_spans', 'span_conflicts', 'calls_without_usage', 'bad_usage_calls') and labels = '{}' group by 1 order by 1
+        name         | passes | total 
+---------------------+--------+-------
+ bad_usage_calls     |     49 |     0
+ calls_without_usage |     49 |     0
+ late_spans          |     49 |     0
+ span_conflicts      |     49 |     0
+(4 rows)
+
+$ uv run python /tmp/claude-1000/-home-user-Downloads-Vertical/cf5a6817-807b-4410-991b-36dd8edb24ec/scratchpad/lakecount.py data/lake data/payloads   (scratch script: sums attrs_json app.content.surrogates_replaced over span files and pii_hits over payload files, counts only)
+source=assistant span_rows=301 surrogates_replaced_sum=0 spans_with_surrogates=0 payload_rows=450 pii_hits_sum=0
+source=traffic span_rows=178673 surrogates_replaced_sum=0 spans_with_surrogates=0 payload_rows=102746 pii_hits_sum=0
+spans: traffic 178673 = 89336 x 2 + 1 end marker; assistant 301 = 150 x 2 + 1 end marker; total 178974 = spans_decoded
+verdict: n_dlq 0, lander_pii_hits 0, surrogates_replaced 0, content_not_json 0.
+surrogates_replaced 0 is expected: fix-writepath.txt section 1 found 0 lone surrogates in the 89,336 Feb turns;
+the r1 crash came from Collector redaction splitting an ensure_ascii escape pair, and content is now UTF-8 JSON.
+$ select severity, check_id, subject, at, message from ops.alert order by at
+ severity |     check_id      |     subject      |              at               |                                      message                                       
+----------+-------------------+------------------+-------------------------------+------------------------------------------------------------------------------------
+ info     | unroutable        | otlp_spans       | 2026-12-14 22:51:11.751626+00 | unroutable otlp_spans: no baseline reading yet
+ info     | stream_lag_s      | otlp_spans       | 2026-12-14 22:51:11.751626+00 | stream_lag_s otlp_spans: no commit yet
+ info     | output_tokens_p95 | wildchat-unknown | 2026-12-14 22:54:14.607339+00 | output_tokens_p95 wildchat-unknown: no baseline to compare 1183.8 (day 2024-02-01)
+ info     | output_tokens_p95 | assistant-v1     | 2026-12-14 22:57:15.780134+00 | output_tokens_p95 assistant-v1: no baseline to compare 930 (day 2026-12-14)
+(4 rows)
+
+
+== step 4 oracle 2026-12-14T23:16:09Z
+$ /usr/bin/time -f 'wall=%e s rss=%M kB' uv run python oracle/invoice.py --no-write
+window: [2024-02-01T00:00:00+00:00, 2024-03-01T00:00:00+00:00)
+scanned: 2/14 shards, 52/840 row groups, 40354 matching conversations
+provider,model,calls,input_tokens,output_tokens,cached_input_tokens,cost_usd,price_source
+openai,gpt-4-1106-preview,66537,219393461,32782956,0,3177.42329,oa-5
+openai,gpt-3.5-turbo-0613,7536,5832768,3081751,0,14.912654,oa-3
+openai,gpt-3.5-turbo-0125,15263,15225553,4459992,0,14.3027645,oa-6
+totals: calls=89336 input_tokens=240451782 output_tokens=40324699 cost_usd=3206.6387085
+other_models: none (0 calls)
+runtime_s: 19.30
+peak_rss_mb: 233.8
+wall=19.44 s rss=239392 kB
+exit=0
+expected (brief): calls 89336, input 240451782, output 40324699, cost 3206.6387085 -> totals line matches all four
+$ with oracle(model, calls, input_tokens, output_tokens, cost_usd) as (
+  values ('gpt-4-1106-preview', 66537, 219393461::numeric, 32782956::numeric, 3177.42329::numeric),
+         ('gpt-3.5-turbo-0613', 7536, 5832768, 3081751, 14.912654),
+         ('gpt-3.5-turbo-0125', 15263, 15225553, 4459992, 14.3027645)
+), tr as (
+  select model, sum(n_calls) calls, sum(input_tokens) input_tokens, sum(output_tokens) output_tokens, sum(cost_usd) cost_usd
+  from mart.trace where source = 'traffic' group by model
+), hr as (
+  select model, sum(calls) calls, sum(input_tokens) input_tokens, sum(output_tokens) output_tokens, sum(cost_usd) cost_usd
+  from mart.cost_hourly where source = 'traffic' group by model
+)
+select o.model,
+  o.calls, t.calls - o.calls d_calls_trace, h.calls - o.calls d_calls_hourly,
+  t.input_tokens - o.input_tokens d_in_trace, h.input_tokens - o.input_tokens d_in_hourly,
+  t.output_tokens - o.output_tokens d_out_trace, h.output_tokens - o.output_tokens d_out_hourly,
+  t.cost_usd - o.cost_usd d_cost_trace, h.cost_usd - o.cost_usd d_cost_hourly
+from oracle o full join tr t using (model) full join hr h using (model)
+order by 1
+       model        | calls | d_calls_trace | d_calls_hourly | d_in_trace | d_in_hourly | d_out_trace | d_out_hourly |  d_cost_trace  | d_cost_hourly  
+--------------------+-------+---------------+----------------+------------+-------------+-------------+--------------+----------------+----------------
+ gpt-3.5-turbo-0125 | 15263 |             0 |              0 |          0 |           0 |           0 |            0 | 0.000000000000 | 0.000000000000
+ gpt-3.5-turbo-0613 |  7536 |             0 |              0 |          0 |           0 |           0 |            0 | 0.000000000000 | 0.000000000000
+ gpt-4-1106-preview | 66537 |             0 |              0 |          0 |           0 |           0 |            0 | 0.000000000000 | 0.000000000000
+(3 rows)
+
+$ select count(*) traces, sum(n_calls) calls, sum(input_tokens) input_tokens, sum(output_tokens) output_tokens, sum(cost_usd) cost_usd, sum(cost_usd) - 3206.6387085 d_cost from mart.trace where source = 'traffic'
+ traces | calls | input_tokens | output_tokens |     cost_usd      |     d_cost     
+--------+-------+--------------+---------------+-------------------+----------------
+  89336 | 89336 |    240451782 |      40324699 | 3206.638708500000 | 0.000000000000
+(1 row)
+
+$ select sum(calls) calls, sum(input_tokens) input_tokens, sum(output_tokens) output_tokens, sum(cost_usd) cost_usd, sum(cost_usd) - 3206.6387085 d_cost from mart.cost_hourly where source = 'traffic'
+ calls | input_tokens | output_tokens |     cost_usd      |     d_cost     
+-------+--------------+---------------+-------------------+----------------
+ 89336 |    240451782 |      40324699 | 3206.638708500000 | 0.000000000000
+(1 row)
+
+$ select min(start_at), max(start_at), count(*) filter (where start_at < '2024-02-01') pre_feb from mart.trace where source = 'traffic'
+          min           |          max           | pre_feb 
+------------------------+------------------------+---------
+ 2024-02-01 00:00:33+00 | 2024-02-29 23:59:58+00 |       0
+(1 row)
+
+verdict: every per-model difference (calls, input, output, cost) is 0 in mart.trace and in sum(mart.cost_hourly)

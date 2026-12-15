@@ -1,22 +1,29 @@
-M3.1 step 3 live agent, run_id 2026-12-14-M3.1, head 6e0adc7
-before: data/assistant/usage.jsonl absent (ls: No such file)
-$ ANTHROPIC_API_KEY=<from .env> OTEL_EXPORTER_OTLP_ENDPOINT=http://127.0.0.1:4318 uv run python -m assistant --n 150 --budget-usd 1.50 --prompt-version assistant-v1
-start 2026-12-14T21:55:17Z end 2026-12-14T22:02:22Z (ran beside the month replay, own source)
-prompt lines: 150; stopped on max_tokens: 16
-answers=134 stopped=no spent_usd=0.037788 send=SendStats(sent=134, spans_dropped=0, export_failures=0)
-wall_s=425.00
+M3.1 step 2 live agent, run_id 2026-12-14-M3.1-r2
+git head c36a076a33a2f90585fee3e4c6b585c4ede5f948
+file written 2026-12-14T23:00:24Z; run start 2026-12-14T22:53:10Z
+old data/assistant/usage.jsonl moved to data/assistant/usage.r1-2026-12-14T2202Z.jsonl before the run
+ANTHROPIC_API_KEY exported from .env by grep|cut into the process env, never echoed
+$ OTEL_EXPORTER_OTLP_ENDPOINT=http://127.0.0.1:4318 /usr/bin/time -v uv run python -m assistant --n 150 --budget-usd 1.50 --prompt-version assistant-v1
+start 2026-12-14T22:53:10Z
+prompt 3/150 stopped: stop_reason max_tokens
+prompt 16/150 stopped: stop_reason max_tokens
+prompt 19/150 stopped: stop_reason max_tokens
+prompt 78/150 stopped: stop_reason max_tokens
+prompt 89/150 stopped: stop_reason max_tokens
+prompt 90/150 stopped: stop_reason max_tokens
+prompt 95/150 stopped: stop_reason max_tokens
+prompt 96/150 stopped: stop_reason max_tokens
+prompt 100/150 stopped: stop_reason max_tokens
+prompt 106/150 stopped: stop_reason max_tokens
+prompt 132/150 stopped: stop_reason max_tokens
+prompt 143/150 stopped: stop_reason max_tokens
+prompt 145/150 stopped: stop_reason max_tokens
+traces=150 answers=137 stopped=13 answer_calls=137 budget_stop=no spent_usd=0.037722 send=SendStats(sent=150, spans_dropped=0, export_failures=0)
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 7:01.68
+	Maximum resident set size (kbytes): 192788
+	Exit status: 0
 exit=0
+end 2026-12-14T23:00:12Z
 $ wc -l data/assistant/usage.jsonl
-150
-$ usage totals from the log (provider usage block)
-responses 150 distinct ids 150 models ['claude-haiku-5-5'] traces 150
-{'cache_creation_input_tokens': 1980, 'cache_read_input_tokens': 295020, 'input_tokens': 17908, 'output_tokens': 65598}
-$ mart.trace source assistant
-      model       | traces | calls | max_calls_per_trace |      cost      |              lo               |              hi               
-------------------+--------+-------+---------------------+----------------+-------------------------------+-------------------------------
- claude-haiku-5-5 |    150 |   150 |                   1 | 0.037787500000 | 2026-12-14 21:55:18.512686+00 | 2026-12-14 22:02:21.781486+00
-(1 row)
-
-note: 0 traces with 2 calls (no tool round trip in 150 prompts); late_child needs one (n_calls 2)
-note: send=SendStats(sent=134) counts answers; the 16 max_tokens traces were exported too (150 in mart)
-hand check (cl-4 rates /MTok: in 0.10, cache read 0.01, cache write 0.125, out 0.50): 17908*0.10 + 295020*0.01 + 1980*0.125 + 65598*0.50 = 37787.5 /1e6 = 0.0377875 USD = mart.trace sum
+150 data/assistant/usage.jsonl
+prompt lines with calls=1: 137; stopped on max_tokens: 13

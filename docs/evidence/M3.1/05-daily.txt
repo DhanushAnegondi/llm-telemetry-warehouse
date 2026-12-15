@@ -1,8 +1,175 @@
-M3.1 step 5 (assistant day only; traffic days blocked: lander stopped at offset 589), run_id 2026-12-14-M3.1
-$ PG_DSN=postgresql://ltw_app:<app password>@127.0.0.1:55432/ltw make daily DAY=2026-12-14 SOURCE=assistant
-spark 4.3.0 tz UTC ansi true files 16
-gold run-763-1a1c0b1bc57d rows=150 traces=150 seconds=19.0
-load-daily day=2026-12-14 source=assistant upserted=1 deleted=0
-wall_s=28.81
+M3.1 step 5 daily, run_id 2026-12-14-M3.1-r2
+git head c36a076a33a2f90585fee3e4c6b585c4ede5f948
+start 23:16:16Z (first day); file written 2026-12-14T23:32:03Z
+PG_DSN = scripts/drills/devenv.py app_dsn('ltw') (ltw_app role), exported without printing
+$ for d in 01..29: /usr/bin/time -f "wall_s=%e" make daily DAY=2024-02-$d SOURCE=traffic   (one at a time; Spark INFO lines dropped)
+== DAY=2024-02-01 start 23:16:16Z
+load-daily day=2024-02-01 source=traffic upserted=61 deleted=0
+wall_s=23.74
 exit=0
-traffic days: not run (no end_of_run marker landed for source traffic; 12 days due per daily_stale)
+== DAY=2024-02-02 start 23:16:39Z
+load-daily day=2024-02-02 source=traffic upserted=56 deleted=0
+wall_s=24.56
+exit=0
+== DAY=2024-02-03 start 23:17:04Z
+load-daily day=2024-02-03 source=traffic upserted=78 deleted=0
+wall_s=24.81
+exit=0
+== DAY=2024-02-04 start 23:17:29Z
+load-daily day=2024-02-04 source=traffic upserted=64 deleted=0
+wall_s=23.36
+exit=0
+== DAY=2024-02-05 start 23:17:52Z
+load-daily day=2024-02-05 source=traffic upserted=53 deleted=0
+wall_s=32.38
+exit=0
+== DAY=2024-02-06 start 23:18:24Z
+load-daily day=2024-02-06 source=traffic upserted=59 deleted=0
+wall_s=26.29
+exit=0
+== DAY=2024-02-07 start 23:18:51Z
+load-daily day=2024-02-07 source=traffic upserted=55 deleted=0
+wall_s=29.29
+exit=0
+== DAY=2024-02-08 start 23:19:20Z
+load-daily day=2024-02-08 source=traffic upserted=50 deleted=0
+wall_s=25.43
+exit=0
+== DAY=2024-02-09 start 23:19:45Z
+load-daily day=2024-02-09 source=traffic upserted=83 deleted=0
+wall_s=33.71
+exit=0
+== DAY=2024-02-10 start 23:20:19Z
+load-daily day=2024-02-10 source=traffic upserted=76 deleted=0
+wall_s=40.14
+exit=0
+== DAY=2024-02-11 start 23:20:59Z
+load-daily day=2024-02-11 source=traffic upserted=71 deleted=0
+wall_s=41.05
+exit=0
+== DAY=2024-02-12 start 23:21:40Z
+load-daily day=2024-02-12 source=traffic upserted=81 deleted=0
+wall_s=34.35
+exit=0
+== DAY=2024-02-13 start 23:22:15Z
+load-daily day=2024-02-13 source=traffic upserted=93 deleted=0
+wall_s=29.28
+exit=0
+== DAY=2024-02-14 start 23:22:44Z
+load-daily day=2024-02-14 source=traffic upserted=88 deleted=0
+wall_s=30.78
+exit=0
+== DAY=2024-02-15 start 23:23:15Z
+load-daily day=2024-02-15 source=traffic upserted=88 deleted=0
+wall_s=29.19
+exit=0
+== DAY=2024-02-16 start 23:23:44Z
+load-daily day=2024-02-16 source=traffic upserted=77 deleted=0
+wall_s=28.33
+exit=0
+== DAY=2024-02-17 start 23:24:12Z
+load-daily day=2024-02-17 source=traffic upserted=95 deleted=0
+wall_s=26.43
+exit=0
+== DAY=2024-02-18 start 23:24:39Z
+load-daily day=2024-02-18 source=traffic upserted=94 deleted=0
+wall_s=30.03
+exit=0
+== DAY=2024-02-19 start 23:25:09Z
+load-daily day=2024-02-19 source=traffic upserted=95 deleted=0
+wall_s=29.94
+exit=0
+== DAY=2024-02-20 start 23:25:39Z
+load-daily day=2024-02-20 source=traffic upserted=94 deleted=0
+wall_s=33.84
+exit=0
+== DAY=2024-02-21 start 23:26:13Z
+load-daily day=2024-02-21 source=traffic upserted=106 deleted=0
+wall_s=31.89
+exit=0
+== DAY=2024-02-22 start 23:26:45Z
+load-daily day=2024-02-22 source=traffic upserted=98 deleted=0
+wall_s=33.05
+exit=0
+== DAY=2024-02-23 start 23:27:18Z
+load-daily day=2024-02-23 source=traffic upserted=96 deleted=0
+wall_s=30.49
+exit=0
+== DAY=2024-02-24 start 23:27:48Z
+load-daily day=2024-02-24 source=traffic upserted=93 deleted=0
+wall_s=31.93
+exit=0
+== DAY=2024-02-25 start 23:28:20Z
+load-daily day=2024-02-25 source=traffic upserted=96 deleted=0
+wall_s=31.15
+exit=0
+== DAY=2024-02-26 start 23:28:51Z
+load-daily day=2024-02-26 source=traffic upserted=102 deleted=0
+wall_s=36.42
+exit=0
+== DAY=2024-02-27 start 23:29:28Z
+load-daily day=2024-02-27 source=traffic upserted=106 deleted=0
+wall_s=35.20
+exit=0
+== DAY=2024-02-28 start 23:30:03Z
+load-daily day=2024-02-28 source=traffic upserted=109 deleted=0
+wall_s=34.17
+exit=0
+== DAY=2024-02-29 start 23:30:37Z
+load-daily day=2024-02-29 source=traffic upserted=98 deleted=0
+wall_s=38.29
+exit=0
+days run: 29; exit=0: 29
+$ make daily DAY=2026-12-14 SOURCE=assistant
+== DAY=2026-12-14 SOURCE=assistant start 23:31:21Z
+exit=0
+gold run-1403-1a1c0b1bc57d rows=150 traces=150 seconds=10.8
+load-daily day=2026-12-14 source=assistant upserted=1 deleted=0
+wall_s=14.94
+== parity: mart.cost_daily vs sum(mart.cost_hourly) per (day, source, feature, tenant, prompt_version, model), every measure, except all both ways
+$ with h as (
+  select (hour at time zone 'UTC')::date as day, source, feature, tenant, prompt_version, model,
+    sum(traces) traces, sum(calls) calls, sum(input_tokens) input_tokens, sum(output_tokens) output_tokens,
+    sum(cache_read_tokens) cache_read_tokens, sum(cache_write_tokens) cache_write_tokens,
+    sum(cost_usd) cost_usd, sum(unpriced_calls) unpriced_calls
+  from mart.cost_hourly
+  group by 1, 2, 3, 4, 5, 6
+), d as (
+  select day, source, feature, tenant, prompt_version, model, traces, calls, input_tokens, output_tokens,
+    cache_read_tokens, cache_write_tokens, cost_usd, unpriced_calls
+  from mart.cost_daily
+), only_h as (select * from h except all select * from d),
+   only_d as (select * from d except all select * from h)
+select 'hourly_not_daily' side, count(*) groups from only_h
+union all select 'daily_not_hourly', count(*) from only_d
+union all select 'hourly_groups', count(*) from h
+union all select 'daily_groups', count(*) from d
+       side       | groups 
+------------------+--------
+ hourly_not_daily |      0
+ daily_not_hourly |      0
+ hourly_groups    |   2416
+ daily_groups     |   2416
+(4 rows)
+
+$ select source, count(distinct day) days, sum(traces) traces, sum(calls) calls, sum(cost_usd) cost from mart.cost_daily group by 1 order by 1
+  source   | days | traces | calls |       cost        
+-----------+------+--------+-------+-------------------
+ assistant |    1 |    150 |   150 |    0.037721500000
+ traffic   |   29 |  89336 | 89336 | 3206.638708500000
+(2 rows)
+
+verdict: 0 differing groups of 2416
+== mutation check: the same query with cost_usd + 1e-12 on day 2024-02-17 of the daily side (query only, no data change)
+10c10
+<     cache_read_tokens, cache_write_tokens, cost_usd, unpriced_calls
+---
+>     cache_read_tokens, cache_write_tokens, cost_usd + case when day = date '2024-02-17' then 0.000000000001 else 0 end, unpriced_calls
+------------------+--------
+ hourly_not_daily |     95
+ daily_not_hourly |     95
+ hourly_groups    |   2416
+ daily_groups     |   2416
+(4 rows)
+
+goes red: 95 groups each side = the 95 groups of 2024-02-17

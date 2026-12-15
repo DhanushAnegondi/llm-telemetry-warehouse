@@ -1,15 +1,18 @@
-M3.1 step 6 at the stop point (partial month), run_id 2026-12-14-M3.1
-$ PG_DSN=<app dsn> LTW_LAKE=data/lake LTW_PAYLOADS=data/payloads LTW_DATA=data make dq
+M3.1 step 6 checks, run_id 2026-12-14-M3.1-r2
+git head c36a076a33a2f90585fee3e4c6b585c4ede5f948
+start 2026-12-14T23:32:06Z (first dq run); file written 2026-12-14T23:34:36Z
+== dq run 1: PG_DSN, LTW_LAKE, LTW_PAYLOADS, LTW_DATA set (brief's list)
+$ make dq
 DQ_CHECKS_DIR=dq/checks uv run python -m dqkit
 pass error assistant_usage 0
 pass warn bad_usage 0
-fail warn daily_stale 12
+pass warn daily_stale 0
 pass error drill_priced 0
 skip error eval_version_immutable 0 LTW_EVALS is not set
 pass error event_time_range 0
 pass error hourly_equals_traces 0
-fail error hourly_vs_daily 785
-skip error invoice_month 0 no mart.cost_daily rows for source traffic in 2024-02
+pass error hourly_vs_daily 0
+pass error invoice_month 0
 pass error judge_fingerprint 0
 pass warn landing_orphans 0
 pass warn mixed_model_traces 0
@@ -21,15 +24,88 @@ pass warn trace_too_long 0
 pass error trace_vs_gold 0
 pass error unpriced_calls 0
 make: *** [Makefile:51: dq] Error 1
+Command exited with non-zero status 2
+wall_s=59.19
 exit=2
-hourly_vs_daily 785: traffic days due without a daily run (blocked), see per-source query below
-invoice_month skip: data/invoice/openai-2024-02.csv present (M3.2 oracle), no traffic daily rows yet
-eval_version_immutable skip: LTW_EVALS not set (no dataset version exists yet, eval.dataset_version 0)
-$ per source: hourly groups, groups with no daily row, groups that differ
- assistant | groups 1 | no_daily 0 | differ 0
- traffic   | groups 885 | no_daily 885 | differ 885
+== dq run 2: same plus LTW_EVALS=$PWD/data/evals (interfaces section 15 names it, no default)
+$ make dq
+DQ_CHECKS_DIR=dq/checks uv run python -m dqkit
+pass error assistant_usage 0
+pass warn bad_usage 0
+pass warn daily_stale 0
+pass error drill_priced 0
+skip error eval_version_immutable 0 eval.dataset_version has no live versions
+pass error event_time_range 0
+pass error hourly_equals_traces 0
+pass error hourly_vs_daily 0
+pass error invoice_month 0
+pass error judge_fingerprint 0
+pass warn landing_orphans 0
+pass warn mixed_model_traces 0
+pass warn orphan_rate 0
+pass error payload_leak 0
+pass error price_scd2 0
+pass error trace_multi_source 0
+pass warn trace_too_long 0
+pass error trace_vs_gold 0
+pass error unpriced_calls 0
+make: *** [Makefile:51: dq] Error 1
+Command exited with non-zero status 2
+wall_s=57.49
+exit=2
+result: 18 of 19 checks pass in both runs, 0 fail. eval_version_immutable (error) is skipped:
+run 1 because LTW_EVALS was unset, run 2 because eval.dataset_version holds no version yet (the gate's
+freeze in step 8 creates the first one; that check is rerun alone in 08-gate.txt). dqkit exits 1 on an
+error-severity skip (make reports exit 2).
+== monitor
 $ docker compose --profile pipeline run --rm --no-deps monitor python -m telemetry monitor --once
-{"event": "alert", "check_id": "unroutable", "subject": "otlp_spans", "severity": "info", "owner": "
-monitor checks=15 alerts_new=1
+start 2026-12-14T23:34:20Z
+{"event": "alert", "check_id": "unroutable", "subject": "otlp_spans", "severity": "info", "owner": "broker", "message": "unroutable otlp_spans: no baseline reading yet", "dedup_key": "unroutable:otlp_spans:info"}
+monitor checks=18 alerts_new=1
 exit=0
-failing monitor checks after the pass: stream_lag_s 1026.12 (page), pii_leak_hits 408 (page)
+$ select distinct on (name, labels->>'subject') name, labels->>'subject' subject, round(value::numeric,3) value, labels->>'ok' ok, labels->>'threshold' threshold, at from ops.metric where labels ? 'ok' order by name, labels->>'subject', at desc
+         name          |     subject      |  value  |  ok   | threshold |              at               
+-----------------------+------------------+---------+-------+-----------+-------------------------------
+ attr_type_errors      | ops.metric       |   0.000 | true  | 0.0       | 2026-12-14 23:34:31.341355+00
+ calls_without_usage   | ops.metric       |   0.000 | true  | 0.0       | 2026-12-14 23:34:31.341355+00
+ content_not_json      | ops.metric       |   0.000 | true  | 0.0       | 2026-12-14 23:34:31.341355+00
+ cost_vs_baseline      | assistant        |   0.000 | true  | 30.0      | 2026-12-14 23:34:31.341355+00
+ cost_vs_baseline      | wildchat-gpt35   |  63.933 | false | 30.0      | 2026-12-14 23:34:31.341355+00
+ cost_vs_baseline      | wildchat-gpt4    |  38.149 | false | 30.0      | 2026-12-14 23:34:31.341355+00
+ modeler_pass_s        | ops.metric       |   0.430 | true  | 30.0      | 2026-12-14 23:34:31.341355+00
+ orphan_span_rate      | assistant        |   0.000 | true  | 0.1       | 2026-12-14 23:34:31.341355+00
+ orphan_span_rate      | traffic          |   0.000 | true  | 0.1       | 2026-12-14 23:34:31.341355+00
+ output_tokens_p95     | assistant-v1     |   0.000 | true  | 50.0      | 2026-12-14 23:34:31.341355+00
+ output_tokens_p95     | wildchat-unknown |   1.350 | true  | 50.0      | 2026-12-14 22:56:15.28877+00
+ payload_oldest_days   | payloads         |   0.028 | true  | 21.0      | 2026-12-14 23:34:31.341355+00
+ pii_leak_hits         | lander           |   0.000 | true  | 0.0       | 2026-12-14 23:34:31.341355+00
+ span_conflicts        | ops.metric       |   0.000 | true  | 0.0       | 2026-12-14 23:34:31.341355+00
+ stream_lag_s          | otlp_spans       |   0.000 | true  | 300.0     | 2026-12-14 23:34:31.341355+00
+ stream_missing        | otlp_spans       |   0.000 | true  | 0.0       | 2026-12-14 23:34:31.341355+00
+ trace_close_lag_p95_s | assistant        | 232.407 | true  | 600.0     | 2026-12-14 23:34:31.341355+00
+ trace_close_lag_p95_s | traffic          |  22.667 | true  | 600.0     | 2026-12-14 23:34:31.341355+00
+ unroutable            | otlp_spans       |   0.000 | true  | 0.0       | 2026-12-14 23:34:31.341355+00
+(19 rows)
+
+$ select severity, check_id, subject, at, message from ops.alert order by at
+ severity |     check_id      |     subject      |              at               |                                                     message                                                      
+----------+-------------------+------------------+-------------------------------+------------------------------------------------------------------------------------------------------------------
+ info     | unroutable        | otlp_spans       | 2026-12-14 22:51:11.751626+00 | unroutable otlp_spans: no baseline reading yet
+ info     | stream_lag_s      | otlp_spans       | 2026-12-14 22:51:11.751626+00 | stream_lag_s otlp_spans: no commit yet
+ info     | output_tokens_p95 | wildchat-unknown | 2026-12-14 22:54:14.607339+00 | output_tokens_p95 wildchat-unknown: no baseline to compare 1183.8 (day 2024-02-01)
+ info     | output_tokens_p95 | assistant-v1     | 2026-12-14 22:57:15.780134+00 | output_tokens_p95 assistant-v1: no baseline to compare 930 (day 2026-12-14)
+ info     | cost_vs_baseline  | wildchat-gpt35   | 2026-12-14 23:17:23.555605+00 | cost_vs_baseline wildchat-gpt35: no baseline to compare 0.04213 (day 2024-02-02)
+ warn     | cost_vs_baseline  | wildchat-gpt35   | 2026-12-14 23:20:24.856478+00 | cost_vs_baseline wildchat-gpt35: 1.29616 is +145.4% against baseline mean 0.528121 (limit +30%) (day 2024-02-09)
+ warn     | cost_vs_baseline  | wildchat-gpt35   | 2026-12-14 23:22:25.80171+00  | cost_vs_baseline wildchat-gpt35: 1.82471 is +30.1% against baseline mean 1.40292 (limit +30%) (day 2024-02-12)
+ warn     | cost_vs_baseline  | wildchat-gpt4    | 2026-12-14 23:23:26.353617+00 | cost_vs_baseline wildchat-gpt4: 114.763 is +35.2% against baseline mean 84.8983 (limit +30%) (day 2024-02-14)
+ warn     | cost_vs_baseline  | wildchat-gpt4    | 2026-12-14 23:25:27.282969+00 | cost_vs_baseline wildchat-gpt4: 162.409 is +85.9% against baseline mean 87.3523 (limit +30%) (day 2024-02-18)
+ warn     | cost_vs_baseline  | wildchat-gpt4    | 2026-12-14 23:29:29.024824+00 | cost_vs_baseline wildchat-gpt4: 155.617 is +32.6% against baseline mean 117.397 (limit +30%) (day 2024-02-26)
+ warn     | cost_vs_baseline  | wildchat-gpt35   | 2026-12-14 23:31:29.989493+00 | cost_vs_baseline wildchat-gpt35: 1.66485 is +63.9% against baseline mean 1.01557 (limit +30%) (day 2024-02-29)
+ warn     | cost_vs_baseline  | wildchat-gpt4    | 2026-12-14 23:31:29.989493+00 | cost_vs_baseline wildchat-gpt4: 170.413 is +38.1% against baseline mean 123.354 (limit +30%) (day 2024-02-29)
+ info     | cost_vs_baseline  | assistant        | 2026-12-14 23:32:30.432172+00 | cost_vs_baseline assistant: no baseline to compare 0.0377215 (day 2026-12-14)
+ info     | unroutable        | otlp_spans       | 2026-12-14 23:34:22.199154+00 | unroutable otlp_spans: no baseline reading yet
+(14 rows)
+
+alerts named: 7 cost_vs_baseline warns are real day-over-7-day-mean swings in WildChat Feb spend, raised by the
+running monitor as each daily landed (design: > +30% warn); they are data, not a defect. No page alert.
+unroutable info repeats on every one-shot pass: a fresh process has no earlier broker reading to diff.

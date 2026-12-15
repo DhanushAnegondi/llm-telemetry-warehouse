@@ -1,0 +1,329 @@
+M3.1 step 7 drills, run_id 2026-12-14-M3.1-r2
+git head c36a076a33a2f90585fee3e4c6b585c4ede5f948
+start 2026-12-14T23:34:41Z (first drill); file written 2026-12-15T00:08:22Z
+env: PG_DSN = devenv app_dsn('ltw'), LTW_LAKE, LTW_PAYLOADS, LTW_DATA; LTW_AMQP_URL = devenv AMQP from lander_crash attempt 2 on
+
+== 1. late_child: FAIL 4/5 (drill check defect, pipeline correct)
+$ make drill NAME=late_child
+start 2026-12-14T23:34:41Z
+uv run python -m scripts.drills late_child 
+drill late_child: Late child span
+PASS late_child revision: want 2 got 2
+PASS late_child n_calls: want 2 got 2
+PASS late_child cost_usd_both_calls: want 0.00030 got 0.000300000000
+PASS late_child late_spans: want 1 got 1
+FAIL late_child cost_hourly_calls: want 2 got 0
+FAIL late_child: 4/5 checks
+make: *** [Makefile:77: drill] Error 1
+exit=2
+end 2026-12-14T23:36:27Z
+root cause: the drill exports service.name 'drill'; src/telemetry/otlp.py:190-191 files any name outside SOURCES
+as 'other' (ops.landing_file source check allows traffic|assistant|other). scripts/drills/late_child.py:111
+sums mart.cost_hourly where source = 'drill', so it reads 0. Real rows:
+$ select source, hour, revision, n_calls, cost_usd from mart.trace where source = 'other'
+ source |          hour          | revision | n_calls |    cost_usd    
+--------+------------------------+----------+---------+----------------
+ other  | 2026-12-14 23:00:00+00 |        2 |       2 | 0.000300000000
+(1 row)
+
+$ select hour, source, calls, cost_usd from mart.cost_hourly where source = 'other'
+          hour          | source | calls |    cost_usd    
+------------------------+--------+-------+----------------
+ 2026-12-14 23:00:00+00 | other  |     2 | 0.000300000000
+(1 row)
+
+the hour the drill wanted holds calls 2 under source 'other': the pipeline restated the late child; only the
+check's filter is wrong. Owner: pipeline-tester (scripts/drills). Not patched here.
+
+== 2. price: attempt 1 FAIL (crash), attempt 2 PASS 5/5 with the modeler service stopped
+$ make drill NAME=price   (attempt 1)
+start 2026-12-14T23:36:46Z
+uv run python -m scripts.drills price 
+CREATE TABLE AS
+COPY 1
+INSERT 0 0
+modeler: lock held by another runner
+modeler: lock held by another runner
+Traceback (most recent call last):
+    modeler(drill=True)
+    subprocess.run([*cmd, *extra], check=True, cwd=ROOT, env=env)
+subprocess.CalledProcessError: Command '['/home/user/Downloads/Vertical/llm-telemetry-warehouse/.venv/bin/python3', '-m', 'telemetry', 'modeler', '--reprice', '--from', '2024-02-01', '--to', '2024-03-01']' returned non-zero exit status 4.
+During handling of the above exception, another exception occurred:
+Traceback (most recent call last):
+    sys.exit(main())
+    return report(a.name, mod.run(a))
+    modeler()
+    subprocess.run([*cmd, *extra], check=True, cwd=ROOT, env=env)
+subprocess.CalledProcessError: Command '['/home/user/Downloads/Vertical/llm-telemetry-warehouse/.venv/bin/python3', '-m', 'telemetry', 'modeler', '--reprice', '--from', '2024-02-01', '--to', '2024-03-01']' returned non-zero exit status 4.
+drill price: Mid-month price change
+make: *** [Makefile:77: drill] Error 1
+exit=2
+end 2026-12-14T23:36:47Z
+root cause: modeler --reprice takes pg_try_advisory_lock(hashtext('modeler')) (src/telemetry/modeler.py:240);
+the running ltw-modeler loop holds it, exit 4. The drill neither stops the loop nor waits; the runbook drill
+table does not say to stop it. The undo in finally failed the same way, so nothing was repriced:
+after attempt 1: ref.price 7 rows (INSERT 0 0: the audit row from earlier drills is kept by the reset),
+mart.trace traffic drill_priced 0, cost 3206.6387085, max revision 1.
+attempt 2 (operator variant, not the drill as written):
+start 2026-12-14T23:47:08Z
+$ docker compose --profile pipeline stop modeler
+ Container ltw-modeler Stopping 
+ Container ltw-modeler Stopped 
+ltw-modeler status=exited exit=0
+$ make drill NAME=price
+uv run python -m scripts.drills price 
+CREATE TABLE AS
+COPY 1
+INSERT 0 0
+modeler pass files=735 written=38477 restated=38477 still_open=0 late_spans=0 span_conflicts=0 calls_without_usage=0 bad_usage_calls=0
+modeler pass files=735 written=38477 restated=38477 still_open=0 late_spans=0 span_conflicts=0 calls_without_usage=0 bad_usage_calls=0
+drill price: Mid-month price change
+PASS price days_from_the_15th_repriced: want > 0 got 15
+PASS price days_before_the_15th_unchanged: want [] got []
+PASS price days_from_the_15th_at_the_drill_rate: want [] got []
+PASS price undo_restores_every_day: want [] got []
+PASS price drill_priced_after_undo: want 0 got 0
+PASS price: 5/5 checks
+exit=0
+$ docker compose --profile pipeline start modeler
+ Container ltw-modeler Starting 
+ Container ltw-modeler Started 
+ltw-modeler status=running started=2026-12-14T23:47:44.326024557Z
+end 2026-12-14T23:47:44Z
+
+== 3. lander_crash: FAIL on all 3 attempts (03-05 harness crash, 03-08 and 03-09 7/8 kill_mid_write)
+$ uv run python oracle/invoice.py --no-write --start 2024-03-05T00:00:00Z --end 2024-03-06T00:00:00Z
+totals: calls=4539 input_tokens=9353758 output_tokens=2002649 cost_usd=134.7743225
+-- attempt 1, 2024-03-05
+start 2026-12-14T23:48:02Z
+$ make drill NAME=lander_crash ARGS=--day 2024-03-05 --clean-cost 134.7743225
+uv run python -m scripts.drills lander_crash --day 2024-03-05 --clean-cost 134.7743225
+Traceback (most recent call last):
+    sys.exit(main())
+    return report(a.name, mod.run(a))
+    rep, base, traces, lag, cost = replay_drill(
+    deadline, got = time.monotonic() + timeout_s, probe()
+KeyError: 'LTW_AMQP_URL'
+drill lander_crash: Lander crash mid-file
+make: *** [Makefile:77: drill] Error 1
+exit=2
+end 2026-12-14T23:50:17Z
+cause: operator error, LTW_AMQP_URL not exported (runbook lists it); scripts/drills/common.py:136 reads
+os.environ['LTW_AMQP_URL'] directly while devenv.py:16 has a default. The replay and kill had run; observed
+after settle (not a drill check): 03-05 traces 4539 = oracle calls, cost 134.7743225 = clean cost, n_dlq 0.
+$ uv run python oracle/invoice.py --no-write --start 2024-03-08T00:00:00Z --end 2024-03-09T00:00:00Z
+totals: calls=4236 input_tokens=7908905 output_tokens=1759978 cost_usd=112.4325705
+-- attempt 2, 2024-03-08
+start 2026-12-14T23:50:38Z
+$ make drill NAME=lander_crash ARGS=--day 2024-03-08 --clean-cost 112.4325705
+uv run python -m scripts.drills lander_crash --day 2024-03-08 --clean-cost 112.4325705
+drill lander_crash: Lander crash mid-file
+FAIL kill not mid-write: no .tmp and no unmanifested file after the kill
+PASS lander_crash day_empty_before_drill: want 0 got 0
+PASS lander_crash fault_injected: want True got True
+PASS lander_crash trace_count_equals_turns_sent: want 4236 got 4236
+PASS lander_crash spans_dropped: want 0 got 0
+PASS lander_crash stream_backlog: want 0 got 0
+PASS lander_crash cost_usd_equals_clean_run: want 112.4325705 got 112.432570500000
+FAIL lander_crash kill_mid_write: want > 0 got 0
+PASS lander_crash landing_orphans_lists_unmanifested_files: want [] got []
+FAIL lander_crash: 7/8 checks
+make: *** [Makefile:77: drill] Error 1
+exit=2
+end 2026-12-14T23:52:49Z
+$ uv run python oracle/invoice.py --no-write --start 2024-03-09T00:00:00Z --end 2024-03-10T00:00:00Z
+totals: calls=4439 input_tokens=10144442 output_tokens=1973019 cost_usd=130.751847
+-- attempt 3, 2024-03-09
+start 2026-12-14T23:53:05Z
+$ make drill NAME=lander_crash ARGS=--day 2024-03-09 --clean-cost 130.751847
+uv run python -m scripts.drills lander_crash --day 2024-03-09 --clean-cost 130.751847
+drill lander_crash: Lander crash mid-file
+FAIL kill not mid-write: no .tmp and no unmanifested file after the kill
+PASS lander_crash day_empty_before_drill: want 0 got 0
+PASS lander_crash fault_injected: want True got True
+PASS lander_crash trace_count_equals_turns_sent: want 4439 got 4439
+PASS lander_crash spans_dropped: want 0 got 0
+PASS lander_crash stream_backlog: want 0 got 0
+PASS lander_crash cost_usd_equals_clean_run: want 130.751847 got 130.751847000000
+FAIL lander_crash kill_mid_write: want > 0 got 0
+PASS lander_crash landing_orphans_lists_unmanifested_files: want [] got []
+FAIL lander_crash: 7/8 checks
+make: *** [Makefile:77: drill] Error 1
+exit=2
+end 2026-12-14T23:55:20Z
+same SAW twice (kill_mid_write 0): stopped. Recovery checks pass on both days (traces = turns_sent, cost =
+clean run to the 1e-7, backlog 0). Cause (hypothesis, unverified): the kill fires at a fixed --after 20 s and
+the lander writes a file only at a flush, a short window, so a SIGKILL rarely lands inside a write.
+Owner: pipeline-tester (kill timing), not a lander defect shown by this run.
+
+== 4. pg_down 2024-03-06: FAIL (harness crash after restore)
+start 2026-12-14T23:55:27Z
+$ make drill NAME=pg_down ARGS=--day 2024-03-06
+uv run python -m scripts.drills pg_down --day 2024-03-06
+Traceback (most recent call last):
+    sys.exit(main())
+    return report(a.name, mod.run(a))
+    rep, base, traces, lag, _ = replay_drill(
+    with dev_conn() as conn:
+    return psycopg.connect(dsn, autocommit=True, connect_timeout=5)
+psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 55432 failed: server closed the connection unexpectedly
+	This probably means the server terminated abnormally
+	before or while processing the request.
+drill pg_down: Postgres down
+make: *** [Makefile:77: drill] Error 1
+exit=2
+end 2026-12-14T23:57:03Z
+cause: Postgres restarted at 23:57:03.00 (docker start); the drill's dev_conn (scripts/drills/common.py:153)
+connected in the same second, before the server accepted connections. No readiness wait after restore.
+side effect: ltw-monitor exited 1 during the outage (src/telemetry/monitor.py:344 psycopg.connect at
+startup has no retry; restart policy no) and stayed down until the operator ran docker start ltw-monitor
+at 23:57:33Z. The lander retried with backoff (transient OperationalError ... retry in 1..32 s) and recovered.
+$ uv run python oracle/invoice.py --no-write --start 2024-03-06T00:00:00Z --end 2024-03-07T00:00:00Z
+totals: calls=4742 input_tokens=8442387 output_tokens=1896600 cost_usd=116.989292
+observed after settle (operator queries, not drill checks):
+$ select count(*) traces, sum(n_calls) calls, sum(cost_usd) cost, sum(cost_usd) - 116.989292 d_cost_vs_oracle from mart.trace where source = 'traffic' and start_at >= '2024-03-06' and start_at < '2024-03-07'
+ traces | calls |       cost       | d_cost_vs_oracle 
+--------+-------+------------------+------------------
+   4742 |  4742 | 116.989292000000 |   0.000000000000
+(1 row)
+
+not retried: the brief gives extra attempts to lander_crash only, and the race would repeat.
+
+== 5. rmq_restart 2024-03-07: PASS 5/5
+start 2026-12-15T00:05:35Z
+$ make drill NAME=rmq_restart ARGS=--day 2024-03-07
+uv run python -m scripts.drills rmq_restart --day 2024-03-07
+drill rmq_restart: RabbitMQ restart
+PASS rmq_restart day_empty_before_drill: want 0 got 0
+PASS rmq_restart fault_injected: want True got True
+PASS rmq_restart trace_count_equals_turns_sent: want 4363 got 4363
+PASS rmq_restart spans_dropped: want 0 got 0
+PASS rmq_restart stream_backlog: want 0 got 0
+PASS rmq_restart: 5/5 checks
+exit=0
+end 2026-12-15T00:07:55Z
+
+== containers after the drills
+/ltw-rabbitmq status=running restarts=0 started=2026-12-15T00:05:56.340353932Z
+/ltw-collector status=running restarts=0 started=2026-12-14T22:50:59.545939617Z
+/ltw-postgres status=running restarts=0 started=2026-12-14T23:57:03.001840804Z
+/ltw-lander status=running restarts=0 started=2026-12-14T23:53:56.03055697Z
+/ltw-modeler status=running restarts=0 started=2026-12-14T23:47:44.326024557Z
+/ltw-monitor status=running restarts=0 started=2026-12-14T23:57:33.572283342Z
+$ select count(*) commits, sum(n_dlq) n_dlq, sum(spans_decoded) - sum(spans_landed) - sum(spans_dup) - sum(spans_invalid) identity_gap, max(last_offset) hi from ops.stream_commit
+ commits | n_dlq | identity_gap |  hi  
+---------+-------+--------------+------
+      51 |     0 |            0 | 1856
+(1 row)
+
+name	messages
+otlp_spans	1857
+
+summary: late_child FAIL 4/5, price PASS 5/5 (attempt 2, modeler stopped; attempt 1 crash), lander_crash FAIL 7/8,
+pg_down FAIL (harness crash, pipeline recovered), rmq_restart PASS 5/5
+
+== appendix: verbatim logs of the three runs whose traceback frames were trimmed above
+-- drill_price.log
+start 2026-12-14T23:36:46Z
+uv run python -m scripts.drills price 
+CREATE TABLE AS
+COPY 1
+INSERT 0 0
+modeler: lock held by another runner
+modeler: lock held by another runner
+Traceback (most recent call last):
+  File "/home/user/Downloads/Vertical/llm-telemetry-warehouse/scripts/drills/price.py", line 74, in run
+    modeler(drill=True)
+  File "/home/user/Downloads/Vertical/llm-telemetry-warehouse/scripts/drills/price.py", line 54, in modeler
+    subprocess.run([*cmd, *extra], check=True, cwd=ROOT, env=env)
+  File "/usr/lib/python3.12/subprocess.py", line 571, in run
+    raise CalledProcessError(retcode, process.args,
+subprocess.CalledProcessError: Command '['/home/user/Downloads/Vertical/llm-telemetry-warehouse/.venv/bin/python3', '-m', 'telemetry', 'modeler', '--reprice', '--from', '2024-02-01', '--to', '2024-03-01']' returned non-zero exit status 4.
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "<frozen runpy>", line 198, in _run_module_as_main
+  File "<frozen runpy>", line 88, in _run_code
+  File "/home/user/Downloads/Vertical/llm-telemetry-warehouse/scripts/drills/__main__.py", line 33, in <module>
+    sys.exit(main())
+             ^^^^^^
+  File "/home/user/Downloads/Vertical/llm-telemetry-warehouse/scripts/drills/__main__.py", line 29, in main
+    return report(a.name, mod.run(a))
+                          ^^^^^^^^^^
+  File "/home/user/Downloads/Vertical/llm-telemetry-warehouse/scripts/drills/price.py", line 77, in run
+    modeler()
+  File "/home/user/Downloads/Vertical/llm-telemetry-warehouse/scripts/drills/price.py", line 54, in modeler
+    subprocess.run([*cmd, *extra], check=True, cwd=ROOT, env=env)
+  File "/usr/lib/python3.12/subprocess.py", line 571, in run
+    raise CalledProcessError(retcode, process.args,
+subprocess.CalledProcessError: Command '['/home/user/Downloads/Vertical/llm-telemetry-warehouse/.venv/bin/python3', '-m', 'telemetry', 'modeler', '--reprice', '--from', '2024-02-01', '--to', '2024-03-01']' returned non-zero exit status 4.
+drill price: Mid-month price change
+make: *** [Makefile:77: drill] Error 1
+exit=2
+end 2026-12-14T23:36:47Z
+-- drill_lander_crash_0305.log
+start 2026-12-14T23:48:02Z
+$ make drill NAME=lander_crash ARGS=--day 2024-03-05 --clean-cost 134.7743225
+uv run python -m scripts.drills lander_crash --day 2024-03-05 --clean-cost 134.7743225
+Traceback (most recent call last):
+  File "<frozen runpy>", line 198, in _run_module_as_main
+  File "<frozen runpy>", line 88, in _run_code
+  File "/home/user/Downloads/Vertical/llm-telemetry-warehouse/scripts/drills/__main__.py", line 33, in <module>
+    sys.exit(main())
+             ^^^^^^
+  File "/home/user/Downloads/Vertical/llm-telemetry-warehouse/scripts/drills/__main__.py", line 29, in main
+    return report(a.name, mod.run(a))
+                          ^^^^^^^^^^
+  File "/home/user/Downloads/Vertical/llm-telemetry-warehouse/scripts/drills/lander_crash.py", line 59, in run
+    rep, base, traces, lag, cost = replay_drill(
+                                   ^^^^^^^^^^^^^
+  File "/home/user/Downloads/Vertical/llm-telemetry-warehouse/scripts/drills/common.py", line 155, in replay_drill
+    lag = wait_until(lambda: backlog(conn), 0, args.settle)
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/user/Downloads/Vertical/llm-telemetry-warehouse/scripts/drills/common.py", line 116, in wait_until
+    deadline, got = time.monotonic() + timeout_s, probe()
+                                                  ^^^^^^^
+  File "/home/user/Downloads/Vertical/llm-telemetry-warehouse/scripts/drills/common.py", line 155, in <lambda>
+    lag = wait_until(lambda: backlog(conn), 0, args.settle)
+                             ^^^^^^^^^^^^^
+  File "/home/user/Downloads/Vertical/llm-telemetry-warehouse/scripts/drills/common.py", line 136, in backlog
+    s = Stream(os.environ["LTW_AMQP_URL"])
+               ~~~~~~~~~~^^^^^^^^^^^^^^^^
+  File "<frozen os>", line 685, in __getitem__
+KeyError: 'LTW_AMQP_URL'
+drill lander_crash: Lander crash mid-file
+make: *** [Makefile:77: drill] Error 1
+exit=2
+end 2026-12-14T23:50:17Z
+-- drill_pg_down.log
+start 2026-12-14T23:55:27Z
+$ make drill NAME=pg_down ARGS=--day 2024-03-06
+uv run python -m scripts.drills pg_down --day 2024-03-06
+Traceback (most recent call last):
+  File "<frozen runpy>", line 198, in _run_module_as_main
+  File "<frozen runpy>", line 88, in _run_code
+  File "/home/user/Downloads/Vertical/llm-telemetry-warehouse/scripts/drills/__main__.py", line 33, in <module>
+    sys.exit(main())
+             ^^^^^^
+  File "/home/user/Downloads/Vertical/llm-telemetry-warehouse/scripts/drills/__main__.py", line 29, in main
+    return report(a.name, mod.run(a))
+                          ^^^^^^^^^^
+  File "/home/user/Downloads/Vertical/llm-telemetry-warehouse/scripts/drills/pg_down.py", line 9, in run
+    rep, base, traces, lag, _ = replay_drill(
+                                ^^^^^^^^^^^^^
+  File "/home/user/Downloads/Vertical/llm-telemetry-warehouse/scripts/drills/common.py", line 153, in replay_drill
+    with dev_conn() as conn:
+         ^^^^^^^^^^
+  File "/home/user/Downloads/Vertical/llm-telemetry-warehouse/scripts/drills/common.py", line 76, in dev_conn
+    return psycopg.connect(dsn, autocommit=True, connect_timeout=5)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/user/Downloads/Vertical/llm-telemetry-warehouse/.venv/lib/python3.12/site-packages/psycopg/connection.py", line 126, in connect
+    raise last_ex.with_traceback(None)
+psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 55432 failed: server closed the connection unexpectedly
+	This probably means the server terminated abnormally
+	before or while processing the request.
+drill pg_down: Postgres down
+make: *** [Makefile:77: drill] Error 1
+exit=2
+end 2026-12-14T23:57:03Z

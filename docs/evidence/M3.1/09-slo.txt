@@ -1,0 +1,220 @@
+M3.1 step 9 SLO table, run_id 2026-12-14-M3.1-r2
+git head c36a076a33a2f90585fee3e4c6b585c4ede5f948
+start 2026-12-15T00:33:50Z
+SLO source: docs/design.md section 1 (Freshness, Query latency, Correctness rows; Cost ceiling and RTO/RPO rows
+are requirements, listed after the SLOs). State measured after the drills and the gate.
+
+| # | SLO | Target | Measured | Command | Verdict |
+|---|---|---|---|---|---|
+| 1 | Freshness, trace completion to mart.trace (live agent) | p95 < 600 s | p95 232.4 s, max 239.6 s, 150 traces | M1 | PASS |
+| 2 | Query latency, Grafana panels over mart.* | p95 < 2 s | p95 80.8 ms, max 98.6 ms, 13 panels x 20 runs, Feb range | M2 | PASS |
+| 3 | 0 duplicate spans in silver reads | 0 | 0 of 223,621 manifested span rows; dq trace_vs_gold pass | M3 | PASS |
+| 4 | Month within 2% of invoice | abs diff <= 2% | 0.000%: 3206.6387085 = oracle 3206.6387085, every model 0 | M4 | PASS |
+| 5 | Leaf-only cost | cost = sum of leaf calls | dq trace_vs_gold pass, calls/tokens/cost per model = oracle | M3, M4 | PASS |
+| R1 | Cost ceiling, Claude spend per gate run | < $15 (guard) | fresh gate 18.616514 (v1 7.904305 + planted 10.712209) | M5 | FAIL |
+| R2 | RPO 0 inside stream retention, RTO = rerun | 0 lost | 0 lost on 5 fault days (each day = oracle calls and cost) | M6 | PASS (observed; 3 of 5 drills FAIL on harness, 07-drills.txt) |
+
+SLO PASS 5 of 5; requirement R1 FAIL, R2 PASS as observed.
+
+== M1 freshness (live definition: closed_at - end_at, design section 11)
+$ select source, count(*) traces, round(percentile_cont(0.95) within group (order by extract(epoch from closed_at - end_at))::numeric, 1) close_lag_p95_s, round(max(extract(epoch from closed_at - end_at))::numeric, 1) max_s, max(revision) max_rev from mart.trace where source = 'assistant' group by 1
+  source   | traces | close_lag_p95_s | max_s | max_rev 
+-----------+--------+-----------------+-------+---------
+ assistant |    150 |           232.4 | 239.6 |       1
+(1 row)
+
+monitor metric trace_close_lag_p95_s (replay definition closed_at - landed_at for traffic), latest:
+$ select distinct on (labels->>'subject') labels->>'subject' subject, round(value::numeric, 2) value, labels->>'threshold' threshold, at from ops.metric where name = 'trace_close_lag_p95_s' and labels ? 'ok' order by labels->>'subject', at desc
+  subject  | value  | threshold |              at               
+-----------+--------+-----------+-------------------------------
+ assistant | 221.22 | 600.0     | 2026-12-15 00:00:36.004399+00
+ other     |  41.54 | 600.0     | 2026-12-15 00:33:49.942224+00
+ traffic   |  25.95 | 600.0     | 2026-12-15 00:33:49.942224+00
+(3 rows)
+
+
+== M2 Grafana panel p95: each panel's rawSql from grafana/dashboards/ltw-ai12.json, $__timeFrom()/$__timeTo() replaced
+by the dashboard's own default range, run as ltw_reader (the datasource user) with psql \timing, output to /dev/null.
+Scope: database plus psql round trip inside the container; Grafana render time is not included.
+$ uv run python /tmp/claude-1000/-home-user-Downloads-Vertical/cf5a6817-807b-4410-991b-36dd8edb24ec/scratchpad/panels_sql.py grafana/dashboards/ltw-ai12.json 2024-02-01T00:00:00Z 2024-03-01T00:00:00Z 20 > panels_feb.sql
+$ docker exec -i ltw-postgres psql -U ltw_reader -d ltw -v ON_ERROR_STOP=1 < panels_feb.sql > panels_feb.out; panels_stats.py panels_feb.out
+panel  1 n=20 p50_ms=6.4 p95_ms=6.9 max_ms=8.1
+panel  2 n=20 p50_ms=15.9 p95_ms=25.9 max_ms=26.0
+panel  3 n=20 p50_ms=3.8 p95_ms=5.3 max_ms=5.5
+panel  4 n=20 p50_ms=3.0 p95_ms=3.4 max_ms=4.3
+panel  5 n=20 p50_ms=0.6 p95_ms=0.8 max_ms=1.1
+panel  6 n=20 p50_ms=2.3 p95_ms=2.6 max_ms=2.6
+panel  7 n=20 p50_ms=0.6 p95_ms=0.7 max_ms=0.7
+panel  8 n=20 p50_ms=0.5 p95_ms=0.6 max_ms=0.6
+panel  9 n=20 p50_ms=82.3 p95_ms=91.8 max_ms=98.6
+panel 10 n=20 p50_ms=63.4 p95_ms=74.7 max_ms=80.0
+panel 11 n=20 p50_ms=20.1 p95_ms=22.4 max_ms=22.6
+panel 12 n=20 p50_ms=0.3 p95_ms=0.8 max_ms=1.2
+panel 13 n=20 p50_ms=0.1 p95_ms=0.1 max_ms=0.5
+all panels n=260 p95_ms=80.8 max_ms=98.6 (nearest-rank p95)
+same, last 24 h (2026-12-14T00:30Z..2026-12-15T00:30Z), where panels 12 (eval.judgment, 5,433 rows) and 13 (ops.alert) hold data:
+panel  1 n=20 p50_ms=0.1 p95_ms=0.2 max_ms=1.4
+panel  2 n=20 p50_ms=0.1 p95_ms=0.1 max_ms=0.2
+panel  3 n=20 p50_ms=0.1 p95_ms=0.1 max_ms=0.1
+panel  4 n=20 p50_ms=0.1 p95_ms=0.1 max_ms=0.1
+panel  5 n=20 p50_ms=0.1 p95_ms=0.6 max_ms=0.8
+panel  6 n=20 p50_ms=0.1 p95_ms=0.2 max_ms=0.3
+panel  7 n=20 p50_ms=0.1 p95_ms=0.2 max_ms=0.2
+panel  8 n=20 p50_ms=0.1 p95_ms=0.1 max_ms=0.2
+panel  9 n=20 p50_ms=0.4 p95_ms=0.5 max_ms=1.0
+panel 10 n=20 p50_ms=0.2 p95_ms=0.2 max_ms=0.4
+panel 11 n=20 p50_ms=0.1 p95_ms=0.2 max_ms=0.3
+panel 12 n=20 p50_ms=2.7 p95_ms=4.7 max_ms=6.1
+panel 13 n=20 p50_ms=0.1 p95_ms=0.1 max_ms=0.4
+all panels n=260 p95_ms=2.4 max_ms=6.1 (nearest-rank p95)
+scratch scripts (scratchpad, not committed): panels_sql.py writes \timing on, \o /dev/null and, per panel and run,
+\echo panel N run i plus the substituted SQL; panels_stats.py parses 'Time: x ms' per panel, nearest-rank p95.
+
+== M3 duplicate spans in silver (the manifested files, what daily-inputs reads)
+$ uv run python /tmp/claude-1000/-home-user-Downloads-Vertical/cf5a6817-807b-4410-991b-36dd8edb24ec/scratchpad/dupspans.py data/lake   (reads ops.landing_file kind spans, counts rows and distinct (trace_id, span_id))
+manifested span files=875 rows=223621 distinct (trace_id, span_id)=223621 duplicates=0
+
+== M4 invoice (Feb scope; the March drill days are outside the month)
+$ with oracle(model, calls, input_tokens, output_tokens, cost_usd) as (
+  values ('gpt-4-1106-preview', 66537, 219393461::numeric, 32782956::numeric, 3177.42329::numeric),
+         ('gpt-3.5-turbo-0613', 7536, 5832768, 3081751, 14.912654),
+         ('gpt-3.5-turbo-0125', 15263, 15225553, 4459992, 14.3027645)
+), tr as (
+  select model, sum(n_calls) calls, sum(input_tokens) input_tokens, sum(output_tokens) output_tokens, sum(cost_usd) cost_usd
+  from mart.trace where source = 'traffic' and start_at < '2024-03-01' group by model
+), hr as (
+  select model, sum(calls) calls, sum(input_tokens) input_tokens, sum(output_tokens) output_tokens, sum(cost_usd) cost_usd
+  from mart.cost_hourly where source = 'traffic' and hour < '2024-03-01' group by model
+)
+select o.model,
+  o.calls, t.calls - o.calls d_calls_trace, h.calls - o.calls d_calls_hourly,
+  t.input_tokens - o.input_tokens d_in_trace, h.input_tokens - o.input_tokens d_in_hourly,
+  t.output_tokens - o.output_tokens d_out_trace, h.output_tokens - o.output_tokens d_out_hourly,
+  t.cost_usd - o.cost_usd d_cost_trace, h.cost_usd - o.cost_usd d_cost_hourly
+from oracle o full join tr t using (model) full join hr h using (model)
+order by 1
+       model        | calls | d_calls_trace | d_calls_hourly | d_in_trace | d_in_hourly | d_out_trace | d_out_hourly |  d_cost_trace  | d_cost_hourly  
+--------------------+-------+---------------+----------------+------------+-------------+-------------+--------------+----------------+----------------
+ gpt-3.5-turbo-0125 | 15263 |             0 |              0 |          0 |           0 |           0 |            0 | 0.000000000000 | 0.000000000000
+ gpt-3.5-turbo-0613 |  7536 |             0 |              0 |          0 |           0 |           0 |            0 | 0.000000000000 | 0.000000000000
+ gpt-4-1106-preview | 66537 |             0 |              0 |          0 |           0 |           0 |            0 | 0.000000000000 | 0.000000000000
+(3 rows)
+
+$ select sum(cost_usd) mart_cost, round(100 * (sum(cost_usd) - 3206.6387085) / 3206.6387085, 6) pct_vs_invoice from mart.trace where source = 'traffic' and start_at < '2024-03-01'
+     mart_cost     | pct_vs_invoice 
+-------------------+----------------
+ 3206.638708500000 |       0.000000
+(1 row)
+
+
+== M3/M4 dq after drills and gate
+$ make dq
+start 2026-12-15T00:31:21Z
+DQ_CHECKS_DIR=dq/checks uv run python -m dqkit
+pass error assistant_usage 0
+pass warn bad_usage 0
+fail warn daily_stale 6
+pass error drill_priced 0
+pass error eval_version_immutable 0
+pass error event_time_range 0
+pass error hourly_equals_traces 0
+fail error hourly_vs_daily 551
+pass error invoice_month 0
+pass error judge_fingerprint 0
+fail warn landing_orphans 20
+pass warn mixed_model_traces 0
+pass warn orphan_rate 0
+pass error payload_leak 0
+pass error price_scd2 0
+pass error trace_multi_source 0
+pass warn trace_too_long 0
+pass error trace_vs_gold 0
+pass error unpriced_calls 0
+make: *** [Makefile:51: dq] Error 1
+exit=2
+error checks: 15 pass, 1 fail. hourly_vs_daily 551 and the warns daily_stale 6, landing_orphans 20 are all
+explained by the drills, not by the month:
+$ with h as (select (hour at time zone 'UTC')::date as d, source from mart.cost_hourly group by 1, 2) select h.d, h.source from h where not exists (select 1 from mart.cost_daily c where c.day = h.d and c.source = h.source) order by 1, 2
+     d      | source  
+------------+---------
+ 2024-03-05 | traffic
+ 2024-03-06 | traffic
+ 2024-03-07 | traffic
+ 2024-03-08 | traffic
+ 2024-03-09 | traffic
+ 2026-12-14 | other
+(6 rows)
+
+hourly_vs_daily and daily_stale: those 6 (day, source) pairs never had a daily run (5 March drill days, the
+late_child drill trace filed as source other). Parity on the days that were run:
+$ with h as (
+  select (hour at time zone 'UTC')::date as day, source, feature, tenant, prompt_version, model,
+    sum(traces) traces, sum(calls) calls, sum(input_tokens) input_tokens, sum(output_tokens) output_tokens,
+    sum(cache_read_tokens) cache_read_tokens, sum(cache_write_tokens) cache_write_tokens,
+    sum(cost_usd) cost_usd, sum(unpriced_calls) unpriced_calls
+  from mart.cost_hourly
+  where (hour < '2024-03-01' and source = 'traffic') or source = 'assistant'
+  group by 1, 2, 3, 4, 5, 6
+), d as (
+  select day, source, feature, tenant, prompt_version, model, traces, calls, input_tokens, output_tokens,
+    cache_read_tokens, cache_write_tokens, cost_usd, unpriced_calls
+  from mart.cost_daily
+), only_h as (select * from h except all select * from d),
+   only_d as (select * from d except all select * from h)
+select 'hourly_not_daily' side, count(*) groups from only_h
+union all select 'daily_not_hourly', count(*) from only_d
+union all select 'hourly_groups', count(*) from h
+union all select 'daily_groups', count(*) from d
+       side       | groups 
+------------------+--------
+ hourly_not_daily |      0
+ daily_not_hourly |      0
+ hourly_groups    |   2416
+ daily_groups     |   2416
+(4 rows)
+
+landing_orphans: 10 span + 10 payload files of offsets 1710-1736 on 2024-03-06, written before Postgres went
+down in pg_down; the lander retried and committed 1710-1786 as one batch, so the first files have no manifest row:
+$ select kind, first_offset, last_offset, count(*) files, sum(rows) rows from ops.landing_file where first_offset between 1700 and 1740 group by 1, 2, 3 order by 1, 2
+   kind   | first_offset | last_offset | files | rows 
+----------+--------------+-------------+-------+------
+ payloads |         1702 |        1709 |     4 |  504
+ payloads |         1710 |        1786 |    24 | 5656
+ spans    |         1702 |        1709 |     4 |  959
+ spans    |         1710 |        1786 |    24 | 9485
+(4 rows)
+
+
+== M5 cost ceiling
+$ select prompt_version, status, cost_usd from eval.run order by started_at
+    prompt_version    |   status    | cost_usd  
+----------------------+-------------+-----------
+ assistant-v1         | done        |  7.904305
+ assistant-v2-planted | over_budget |  4.227914
+ assistant-v2-planted | done        | 10.712209
+(3 rows)
+
+design section 10: $7.56 est per gate run, guard $15. A fresh gate (no reusable v1) costs 7.904305 + 10.712209 = 18.616514.
+
+== M6 RPO/RTO observed on the replay drill days (traffic, oracle per day)
+$ select (start_at at time zone 'UTC')::date as d, count(*) traces, sum(cost_usd) cost from mart.trace where source = 'traffic' and start_at >= '2024-03-01' group by 1 order by 1
+     d      | traces |       cost       
+------------+--------+------------------
+ 2024-03-05 |   4539 | 134.774322500000
+ 2024-03-06 |   4742 | 116.989292000000
+ 2024-03-07 |   4363 | 121.833751000000
+ 2024-03-08 |   4236 | 112.432570500000
+ 2024-03-09 |   4439 | 130.751847000000
+(5 rows)
+
+oracle 0305: totals: calls=4539 input_tokens=9353758 output_tokens=2002649 cost_usd=134.7743225
+oracle 0306: totals: calls=4742 input_tokens=8442387 output_tokens=1896600 cost_usd=116.989292
+oracle 0308: totals: calls=4236 input_tokens=7908905 output_tokens=1759978 cost_usd=112.4325705
+oracle 0309: totals: calls=4439 input_tokens=10144442 output_tokens=1973019 cost_usd=130.751847
+oracle 0307: drill rmq_restart checked trace_count_equals_turns_sent 4363 = 4363 (07-drills.txt)
+$ select count(*) commits, sum(n_dlq) n_dlq, sum(spans_decoded) - sum(spans_landed) - sum(spans_dup) - sum(spans_invalid) identity_gap from ops.stream_commit
+ commits | n_dlq | identity_gap 
+---------+-------+--------------
+      51 |     0 |            0
+(1 row)
+
