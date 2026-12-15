@@ -497,7 +497,7 @@ alerts through `obskit.sink.alert`: `ops.alert` row (unique dedup_key) + log lin
 | `payload_oldest_days` | `$PAYLOADS` walk | > 21 d (lander expiry not running) | warn |
 | `pii_leak_hits` | patterns over payload files since the last scan and every eval version | > 0 | page |
 | `lander_pii_hits` | `ops.metric` | > 0 (a Collector miss) | page |
-| `attr_type_errors`, `content_not_json`, `span_conflicts`, `calls_without_usage` (non-error calls) | `ops.metric` | > 0 | warn |
+| `attr_type_errors`, `content_not_json`, `span_conflicts`, `calls_without_usage` (non-error calls), `bad_usage_calls` (D-019) | `ops.metric` | > 0 | warn |
 
 DQ checks (`dq/checks`, found via `DQ_CHECKS_DIR`, run by `make dq` and after `load-daily`; `PG_DSN`):
 `hourly_equals_traces.error.sql`, `hourly_vs_daily.error.sql`, `trace_vs_gold.error.py` (cost = sum of leaves, no

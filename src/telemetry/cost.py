@@ -3,6 +3,7 @@ from dataclasses import dataclass
 from decimal import Decimal
 
 MTOK = Decimal(1_000_000)
+INT4_MAX = 2**31 - 1
 
 
 @dataclass(frozen=True)
@@ -43,9 +44,15 @@ def pick_price(
     return max(fits, key=lambda p: p.min_prompt_tokens, default=None)
 
 
+def out_of_range(u: Usage) -> bool:
+    return max(u.input, u.output, u.cache_read, u.cache_write) > INT4_MAX
+
+
 def bad_usage(u: Usage) -> bool:
-    return min(u.input, u.output, u.cache_read, u.cache_write) < 0 or (
-        u.cache_read + u.cache_write > u.input
+    return (
+        min(u.input, u.output, u.cache_read, u.cache_write) < 0
+        or u.cache_read + u.cache_write > u.input
+        or out_of_range(u)
     )
 
 

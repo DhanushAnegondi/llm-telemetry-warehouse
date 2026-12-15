@@ -438,6 +438,28 @@ def test_bad_usage_call_is_unpriced_counted_and_the_pass_completes(db, lake, mon
     assert metrics(conn, "bad_usage_calls") == [("bad_usage_calls", 1.0)]
 
 
+def test_a_count_above_int4_is_bad_usage_and_the_pass_completes(db, lake, monkeypatch):
+    conn, app = db
+    start = "2026-12-15T12:00:00"
+    land(
+        conn,
+        lake,
+        "assistant",
+        "2026-12-15T12:00",
+        1,
+        [
+            span(12, 1, None, "invoke_agent ltw-assistant", start, 5, **AGENT),
+            chat(12, 2, 1, start, HAIKU, "anthropic", 500, 100, **AGENT),
+            chat(12, 3, 1, start, HAIKU, "anthropic", 100, 2**31, **AGENT),
+        ],
+        wm="2026-12-15T13:00",
+    )
+    run(monkeypatch, app, lake)
+    row = "select cost_usd, unpriced_calls, n_calls, max_call_output_tokens from mart.trace"
+    assert conn.execute(row).fetchall() == [(Decimal("0.0001"), 1, 2, 100)]
+    assert metrics(conn, "bad_usage_calls") == [("bad_usage_calls", 1.0)]
+
+
 def test_reprice_touches_only_its_window_and_keeps_every_watermark(db, lake, monkeypatch):
     conn, app = db
     conn.execute(

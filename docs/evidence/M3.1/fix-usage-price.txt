@@ -32,3 +32,43 @@ exit=1
 $ uv run pytest tests/unit/telemetry/test_otlp.py tests/unit/genai tests/unit/assistant tests/unit/traffic -q
 .....................                                                    [100%]
 93 passed in 1.52s
+
+== item 2 (D-019) RED, unchanged code ==
+$ uv run pytest tests/unit/telemetry/test_cost.py tests/unit/telemetry/test_trace.py tests/unit/telemetry/test_monitor.py -q; uv run pytest tests/integration/test_modeler.py tests/integration/test_monitor.py -q -k "int4 or bad_usage"
+E       assert False
+E        +  where False = bad_usage(Usage(input=2147483648, output=0, cache_read=0, cache_write=0))
+E       assert False
+E        +  where False = bad_usage(Usage(input=10, output=2147483648, cache_read=0, cache_write=0))
+E       assert False
+E        +  where False = bad_usage(Usage(input=2147483648, output=5, cache_read=2147483648, cache_write=0))
+E       assert False
+E        +  where False = bad_usage(Usage(input=2147483648, output=5, cache_read=0, cache_write=2147483648))
+E       AssertionError: assert ({'n_calls': ...3648, ...}, 0) == ({'n_calls': ... 100, ...}, 1)
+E         
+E         At index 0 diff: {'n_calls': 2, 'input_tokens': 600, 'output_tokens': 2147483748, 'max_call_output_tokens': 2147483648, 'cost_usd': Decimal('1073.741934'), 'unpriced_calls': 0} != {'n_calls': 2, 'input_tokens': 500, 'output_tokens': 100, 'max_call_output_tokens': 100, 'cost_usd': Decimal('0.0001'), 'unpriced_calls': 1}
+E         Use -v to get more diff
+E       AssertionError: assert [('orphan_spa...n', ...), ...] == [('orphan_spa...n', ...), ...]
+E         
+E         At index 14 diff: ('pii_leak_hits', 'lander', 2.0, 0.0, False, 'page', 'collector') != ('bad_usage_calls', 'ops.metric', 0.0, 0.0, True, 'warn', 'modeler')
+E         Right contains one more item: ('payload_oldest_days', 'payloads', 25.0, 21, False, 'warn', ...)
+E         Use -v to get more diff
+E       StopIteration
+FAILED tests/unit/telemetry/test_cost.py::test_a_count_above_the_int4_range_is_bad_usage_and_unpriced[usage0]
+FAILED tests/unit/telemetry/test_cost.py::test_a_count_above_the_int4_range_is_bad_usage_and_unpriced[usage1]
+FAILED tests/unit/telemetry/test_cost.py::test_a_count_above_the_int4_range_is_bad_usage_and_unpriced[usage2]
+FAILED tests/unit/telemetry/test_cost.py::test_a_count_above_the_int4_range_is_bad_usage_and_unpriced[usage3]
+FAILED tests/unit/telemetry/test_trace.py::test_an_out_of_range_call_is_unpriced_counted_and_keeps_the_row_inside_int4
+FAILED tests/unit/telemetry/test_monitor.py::test_one_iteration_gives_the_exact_results
+FAILED tests/unit/telemetry/test_monitor.py::test_a_bad_usage_call_in_the_window_warns_the_modeler_owner
+7 failed, 28 passed in 0.16s
+E           psycopg.errors.NumericValueOutOfRange: integer out of range
+E       KeyError: 'bad_usage_calls'
+FAILED tests/integration/test_modeler.py::test_a_count_above_int4_is_bad_usage_and_the_pass_completes
+FAILED tests/integration/test_monitor.py::test_a_bad_usage_metric_in_the_window_alerts_once
+2 failed, 1 passed, 15 deselected in 0.51s
+
+== item 2 GREEN ==
+$ uv run pytest tests/unit/telemetry -q
+84 passed, 1 skipped in 0.48s
+$ uv run pytest tests/integration/test_modeler.py tests/integration/test_monitor.py -q
+18 passed in 2.21s

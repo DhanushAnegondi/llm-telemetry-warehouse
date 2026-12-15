@@ -148,3 +148,19 @@ def test_call_without_usage_counts_zero_tokens():
     result = build(spans, [HAIKU])
     want = dict(n_calls=1, n_errors=1, input_tokens=0, cost_usd=Decimal(0))
     assert (subset(result.row, want), result.calls_without_usage) == (want, 1)
+
+
+def test_an_out_of_range_call_is_unpriced_counted_and_keeps_the_row_inside_int4():
+    spans = [span(1, None, "invoke_agent ltw-assistant", 0, **APP)]
+    spans.append(chat(2, 1, 1, 500, 100))
+    spans.append(chat(3, 1, 2, 100, 2**31))
+    result = build(spans, [HAIKU])
+    want = dict(
+        n_calls=2,
+        input_tokens=500,
+        output_tokens=100,
+        max_call_output_tokens=100,
+        cost_usd=Decimal("0.0001"),
+        unpriced_calls=1,
+    )
+    assert (subset(result.row, want), result.bad_usage_calls) == (want, 1)
