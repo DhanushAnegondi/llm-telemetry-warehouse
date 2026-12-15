@@ -30,7 +30,7 @@ packages = ["src/dqkit", "src/telemetry", "src/obskit", "src/traffic", "src/gena
 [tool.ruff]
 line-length = 100
 src = ["src", "tests"]
-extend-exclude = ["*.md"]
+extend-exclude = ["*.md", "docs/evidence"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP", "A", "BLE", "DTZ", "S608"]

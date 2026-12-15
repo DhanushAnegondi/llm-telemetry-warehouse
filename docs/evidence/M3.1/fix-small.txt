@@ -1,0 +1,24 @@
+M3.1 small fixes (78f7312, 23f0529 by python-agent; dd5d83c, ccd9614 by the lead): RED and GREEN. Recorded after the fact for governor C2 by the lead, 2026-12-15T01:49:16Z. RED = the tests at HEAD 19db8b2 run against the code before the fixes (7586cc0): src/assistant/__main__.py src/telemetry/monitor.py sql/monitor/close_lag.sql src/traffic/__main__.py src/traffic/wildchat.py scripts/drills/late_child.py scripts/drills/__main__.py
+
+== RED
+$ git checkout 7586cc0 -- <code files>; uv run pytest tests/unit/assistant/test_assistant_agent.py tests/unit/drills/test_drill_checks.py tests/unit/telemetry/test_monitor.py tests/unit/traffic/test_cli_root.py -q
+FAILED tests/unit/assistant/test_assistant_agent.py::test_main_stops_at_budget
+FAILED tests/unit/assistant/test_assistant_agent.py::test_main_counts_traces_answers_stopped_and_calls_apart
+FAILED tests/unit/drills/test_drill_checks.py::test_late_child_exports_the_second_call_only_after_the_trace_is_closed
+FAILED tests/unit/telemetry/test_monitor.py::test_one_iteration_gives_the_exact_results
+FAILED tests/unit/telemetry/test_monitor.py::test_alerts_are_the_failures_and_the_missing_baselines
+FAILED tests/unit/telemetry/test_monitor.py::test_before_the_first_commit_the_lag_is_info_not_a_page
+FAILED tests/unit/traffic/test_cli_root.py::test_a_root_without_shards_exits_2_and_names_the_folder
+FAILED tests/unit/traffic/test_cli_root.py::test_a_root_that_is_the_shard_folder_itself_exits_2
+8 failed, 63 passed in 1.35s
+
+== GREEN
+$ git checkout HEAD -- <code files>; uv run pytest tests/unit/assistant/test_assistant_agent.py tests/unit/drills/test_drill_checks.py tests/unit/telemetry/test_monitor.py tests/unit/traffic/test_cli_root.py -q
+71 passed in 1.28s
+
+== lander narrowed catch (lead c36a076), test added for governor finding, 2026-12-15T01:49:33Z
+RED: lander.py with the bare 'except Exception' of 617a8ac
+E       Failed: DID NOT RAISE RuntimeError
+1 failed in 1.70s
+GREEN: HEAD
+1 passed in 1.64s

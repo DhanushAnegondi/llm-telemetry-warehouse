@@ -134,3 +134,17 @@ $ select min(start_at), max(start_at), count(*) filter (where start_at < '2024-0
 (1 row)
 
 verdict: every per-model difference (calls, input, output, cost) is 0 in mart.trace and in sum(mart.cost_hourly)
+
+== C5 (governor): stream 1,496 offsets vs n_in 1,494, named (lead, run_id 2026-12-15-M3.1-close)
+$ commits whose n_in differs from last_offset - first_offset + 1
+557|586|29|30   and   1118|1156|38|39
+$ Stream(AMQP).read_range("otlp_spans", lo, hi), list the offsets the broker delivers
+range 557..586: delivered 29 missing offsets [582]
+range 1118..1156: delivered 38 missing offsets [1144]
+The broker never delivers offsets 582 and 1144 to a consumer; the lander counts every delivery it
+gets, so n_in is right and `messages` (tail offset + 1) counts the 2 gaps. No span is lost: traffic
+traces equal turns_sent (89,336) and the oracle difference is 0. The ledger fence needs only
+first_offset > max(last_offset), so a gap is safe. What RabbitMQ stores at those 2 offsets is
+unverified.
+
+Note (governor C7, 2026-12-15T01:49:42Z): the scratch scripts cited above are committed as docs/evidence/M3.1/scripts/ (lakecount.py, panels_sql.py, dupspans.py), unchanged.

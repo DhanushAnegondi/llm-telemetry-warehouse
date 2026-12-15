@@ -218,3 +218,5 @@ $ select count(*) commits, sum(n_dlq) n_dlq, sum(spans_decoded) - sum(spans_land
       51 |     0 |            0
 (1 row)
 
+
+Note (governor C7, 2026-12-15T01:49:42Z): the scratch scripts cited above are committed as docs/evidence/M3.1/scripts/ (lakecount.py, panels_sql.py, dupspans.py), unchanged.

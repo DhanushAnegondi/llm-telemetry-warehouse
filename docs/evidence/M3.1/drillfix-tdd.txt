@@ -1,0 +1,91 @@
+M3.1 drill and monitor fixes: RED, then mutation results. run_id 2026-12-15-M3.1-drillfix (pipeline-tester), copied from the run's scratch files by the lead (governor C2), 2026-12-15T01:48:43Z
+RED files were written 00:37-00:40Z, before the fix commits 7854749..af26132.
+
+== red1.txt (00:37:58)
+E         
+E         At index 0 diff: 'drill' != 'other'
+E         Use -v to get more diff
+
+tests/unit/drills/test_drill_defects.py:41: AssertionError
+=========================== short test summary info ============================
+FAILED tests/unit/drills/test_drill_defects.py::test_late_child_reads_the_hour_under_the_source_the_lander_files_its_service_name_in
+1 failed in 1.05s
+
+== red2.txt (00:38:29)
+E       AssertionError: assert [('run', 'scr...-03-01', '0')] == [('docker', '...ltw-modeler')]
+E         
+E         At index 0 diff: ('run', 'scripts.drill_price', None) != ('docker', 'stop', 'ltw-modeler')
+E         Right contains 2 more items, first extra item: ('run', '2024-03-01', '0')
+E         Use -v to get more diff
+E       AssertionError: assert ('run', 'scri..._price', None) == ('docker', 's...'ltw-modeler')
+E         
+E         At index 0 diff: 'run' != 'docker'
+E         Use -v to get more diff
+E       AssertionError: assert [('run', '2024-03-01', '0')] == [('docker', '...ltw-modeler')]
+E         
+E         At index 0 diff: ('run', '2024-03-01', '0') != ('docker', 'stop', 'ltw-modeler')
+E         Right contains 2 more items, first extra item: ('run', '2024-03-01', '0')
+E         Use -v to get more diff
+FAILED tests/unit/drills/test_drill_defects.py::test_price_stops_the_modeler_loop_before_every_reprice_and_starts_it_after_the_undo
+FAILED tests/unit/drills/test_drill_defects.py::test_price_starts_the_modeler_again_when_the_drill_reprice_fails
+FAILED tests/unit/drills/test_drill_defects.py::test_price_undo_flag_also_runs_with_the_modeler_stopped
+3 failed, 1 passed in 1.06s
+
+== red3.txt (00:39:22)
+E           psycopg.OperationalError: server closed the connection unexpectedly
+E   KeyError: 'LTW_AMQP_URL'
+FAILED tests/unit/drills/test_drill_defects.py::test_the_replay_drill_reconnects_through_a_postgres_that_is_still_starting
+FAILED tests/unit/drills/test_drill_defects.py::test_backlog_reaches_the_broker_through_the_devenv_default_when_the_env_is_unset
+2 failed, 5 passed in 1.24s
+
+== red4.txt (00:39:39)
+E       AssertionError: assert [(('kill', '-...-lander'), 0)] == [(('kill', '-...-lander'), 1)]
+E         
+E         At index 0 diff: (('kill', '-s', 'KILL', 'ltw-lander'), 0) != (('kill', '-s', 'KILL', 'ltw-lander'), 1)
+E         Use -v to get more diff
+FAILED tests/unit/drills/test_drill_defects.py::test_the_lander_kill_waits_for_a_tmp_file_and_then_sends_sigkill
+1 failed, 52 passed in 1.57s
+
+== red5.txt (00:40:04)
+E           psycopg.OperationalError: terminating connection due to administrator command
+E           psycopg.OperationalError: connection refused
+E           psycopg.OperationalError: terminating connection due to administrator command
+FAILED tests/unit/telemetry/test_monitor_loop.py::test_a_postgres_outage_in_a_pass_is_logged_and_the_next_interval_runs_again
+FAILED tests/unit/telemetry/test_monitor_loop.py::test_a_postgres_that_is_down_at_start_is_retried_on_the_next_interval
+FAILED tests/unit/telemetry/test_monitor_loop.py::test_once_reports_a_failed_pass_with_a_non_zero_exit
+3 failed, 1 passed in 0.14s
+
+== GREEN at af26132: uv run pytest tests/unit -q -> 319 passed, 2 skipped (lead rerun in the worktree before the real-stack drills)
+
+== mutants.txt (one line per mutant; error = the mutant made a test hang until timeout, read as killed by hang)
+{"id": "baseline", "exit": 0, "verdict": "green", "tail": "Installed 42 packages in 314ms", "failed": []}
+{"id": "edit-1", "op": "edit", "line": 113, "before": "(LANDED_AS, hour),", "after": "(SOURCE, hour),", "exit": 1, "verdict": "killed", "tail": "1 failed in 2.53s", "failed": ["tests/unit/drills/test_drill_defects.py::test_late_child_reads_the_hour_under_the_source_the_lander_files_its_service_name_in"]}
+{"id": "summary", "mutants": 1, "killed": 1, "survived": 0, "errors": 0}
+{"id": "baseline", "exit": 0, "verdict": "green", "tail": "Installed 42 packages in 357ms", "failed": []}
+{"id": "edit-1", "op": "edit", "line": 73, "before": "    docker(\"start\", \"ltw-modeler\")", "after": "    pass", "exit": 1, "verdict": "killed", "tail": "1 failed, 1 passed in 2.54s", "failed": ["tests/unit/drills/test_drill_defects.py::test_price_stops_the_modeler_loop_before_every_reprice_and_starts_it_after_the_undo"]}
+{"id": "edit-2", "op": "edit", "line": 69, "before": "    docker(\"stop\", \"ltw-modeler\")", "after": "    pass", "exit": 1, "verdict": "killed", "tail": "1 failed, 1 passed in 2.68s", "failed": ["tests/unit/drills/test_drill_defects.py::test_price_stops_the_modeler_loop_before_every_reprice_and_starts_it_after_the_undo"]}
+{"id": "edit-3", "op": "edit", "line": 70, "before": "    try:\n        yield\n    finally:\n        docker(\"start\", \"ltw-modeler\")", "after": "    yield\n    docker(\"start\", \"ltw-modeler\")", "exit": 1, "verdict": "killed", "tail": "1 failed, 2 passed in 2.42s", "failed": ["tests/unit/drills/test_drill_defects.py::test_price_starts_the_modeler_again_when_the_drill_reprice_fails"]}
+{"id": "summary", "mutants": 3, "killed": 3, "survived": 0, "errors": 0}
+{"id": "baseline", "exit": 0, "verdict": "green", "tail": "Installed 42 packages in 279ms", "failed": []}
+{"id": "edit-1", "op": "edit", "line": 84, "before": "if time.monotonic() >= deadline:", "after": "if False:", "exit": -1, "verdict": "error", "tail": "timeout", "failed": []}
+{"id": "edit-2", "op": "edit", "line": 163, "before": "with dev_conn(READY_S) as conn:", "after": "with dev_conn() as conn:", "exit": 1, "verdict": "killed", "tail": "1 failed, 4 passed in 2.74s", "failed": ["tests/unit/drills/test_drill_defects.py::test_the_replay_drill_reconnects_through_a_postgres_that_is_still_starting"]}
+{"id": "edit-3", "op": "edit", "line": 146, "before": "Stream(AMQP)", "after": "Stream(os.environ[\"LTW_AMQP_URL\"])", "exit": 1, "verdict": "killed", "tail": "1 failed, 6 passed in 2.69s", "failed": ["tests/unit/drills/test_drill_defects.py::test_backlog_reaches_the_broker_through_the_devenv_default_when_the_env_is_unset"]}
+{"id": "summary", "mutants": 3, "killed": 2, "survived": 0, "errors": 1}
+{"id": "baseline", "exit": 0, "verdict": "green", "tail": "Installed 42 packages in 630ms", "failed": []}
+{"id": "edit-1", "op": "edit", "line": 57, "before": "while not any(lake.rglob(\"*.tmp\")) and time.monotonic() < deadline:", "after": "while False:", "exit": 1, "verdict": "killed", "tail": "1 failed, 7 passed in 2.66s", "failed": ["tests/unit/drills/test_drill_defects.py::test_the_lander_kill_waits_for_a_tmp_file_and_then_sends_sigkill"]}
+{"id": "edit-2", "op": "edit", "line": 57, "before": "while not any(lake.rglob(\"*.tmp\")) and time.monotonic() < deadline:", "after": "while not any(lake.rglob(\"*.tmp\")):", "exit": -1, "verdict": "error", "tail": "timeout", "failed": []}
+{"id": "edit-3", "op": "edit", "line": 19, "before": "KILL_WAIT_S = 90", "after": "KILL_WAIT_S = 0", "exit": 1, "verdict": "killed", "tail": "1 failed, 7 passed in 2.63s", "failed": ["tests/unit/drills/test_drill_defects.py::test_the_lander_kill_waits_for_a_tmp_file_and_then_sends_sigkill"]}
+{"id": "summary", "mutants": 3, "killed": 2, "survived": 0, "errors": 1}
+{"id": "baseline", "exit": 0, "verdict": "green", "tail": "Installed 42 packages in 252ms", "failed": []}
+{"id": "edit-1", "op": "edit", "line": 362, "before": "                    return 1", "after": "                    return 0", "exit": 1, "verdict": "killed", "tail": "1 failed, 2 passed in 0.25s", "failed": ["monitor:monitor.py:360", "tests/unit/telemetry/test_monitor_loop.py::test_once_reports_a_failed_pass_with_a_non_zero_exit"]}
+{"id": "edit-2", "op": "edit", "line": 359, "before": "except psycopg.OperationalError as exc:", "after": "except KeyError as exc:", "exit": 1, "verdict": "killed", "tail": "1 failed in 0.24s", "failed": ["tests/unit/telemetry/test_monitor_loop.py::test_a_postgres_outage_in_a_pass_is_logged_and_the_next_interval_runs_again"]}
+{"id": "edit-3", "op": "edit", "line": 359, "before": "except psycopg.OperationalError as exc:", "after": "except Exception as exc:", "exit": -1, "verdict": "error", "tail": "timeout", "failed": []}
+{"id": "edit-4", "op": "edit", "line": 366, "before": "            time.sleep(LOOP_S)\n    except KeyboardInterrupt", "after": "            pass\n    except KeyboardInterrupt", "exit": -1, "verdict": "error", "tail": "timeout", "failed": []}
+{"id": "summary", "mutants": 4, "killed": 2, "survived": 0, "errors": 2}
+
+== price PG_DSN default (lead fix bbe31c0, test added for governor C2, 2026-12-15T01:48:54Z)
+RED: scripts/drills/price.py at af26132 (before bbe31c0)
+E   KeyError: 'PG_DSN'
+1 failed in 1.18s
+GREEN: HEAD
+1 passed in 1.11s

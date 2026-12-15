@@ -267,3 +267,14 @@ def test_a_failed_commit_leaves_the_payload_files_and_rows_in_place(conn, tmp_pa
         lander.expire_payloads(CommitFails(conn), ctx(tmp_path).roots, timedelta(days=21))
     assert snapshot(tmp_path) == before
     assert [r[0] for r in manifest(conn)].count("payloads") == 1
+
+
+def test_a_bug_in_decode_stops_the_lander_and_dead_letters_nothing(conn, tmp_path, monkeypatch):
+    def broken(body, offset, pats):
+        raise RuntimeError("bug in decode")
+
+    monkeypatch.setattr(lander.otlp, "decode", broken)
+    with pytest.raises(RuntimeError, match="bug in decode"):
+        run(tmp_path, conn, (MSG_A, MSG_B), stop_after=1)
+    assert conn.execute(LEDGER).fetchall() == []
+    assert conn.execute(ALERTS).fetchall() == []

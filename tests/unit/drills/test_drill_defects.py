@@ -212,3 +212,13 @@ def test_the_lander_kill_waits_a_bounded_time_and_kills_anyway(monkeypatch, tmp_
     monkeypatch.setattr(lander_crash, "KILL_WAIT_S", 0.1, raising=False)
     assert lander_crash.kill() == (1, [], [])
     assert seen == [(("kill", "-s", "KILL", "ltw-lander"), 0)]
+
+
+def test_price_reprice_gets_the_devenv_dsn_when_pg_dsn_is_unset_and_keeps_a_set_one(monkeypatch):
+    seen = []
+    monkeypatch.setattr(price.subprocess, "run", lambda cmd, **kw: seen.append(kw["env"]["PG_DSN"]))
+    monkeypatch.delenv("PG_DSN", raising=False)
+    price.modeler()
+    monkeypatch.setenv("PG_DSN", "postgresql://set-by-caller")
+    price.modeler()
+    assert seen == [devenv.app_dsn("ltw"), "postgresql://set-by-caller"]
