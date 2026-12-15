@@ -13,3 +13,32 @@ FAILED tests/integration/test_lander.py::test_a_parent_span_id_of_the_wrong_leng
 $ uv run pytest tests/unit/telemetry/test_otlp.py tests/integration/test_lander.py -q
 -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
 32 passed, 1 warning in 21.24s
+
+== 2 RED (lander skips on any ValueError; 500-deep content raises RecursionError; no depth cap)
+$ uv run pytest tests/unit/telemetry/test_otlp.py::test_content_nested_deeper_than_100_lands_as_the_raw_string tests/integration/test_lander.py::test_a_value_error_out_of_decode_stops_the_lander_and_dead_letters_nothing tests/integration/test_lander.py::test_content_nested_500_deep_lands_as_raw_string_and_is_counted -q
+E       AssertionError: assert Counter({'spans_decoded': 1}) == {'spans_decod..._not_json': 1}
+E           RecursionError: maximum recursion depth exceeded
+E       Failed: DID NOT RAISE ValueError
+E           RecursionError: maximum recursion depth exceeded
+FAILED tests/unit/telemetry/test_otlp.py::test_content_nested_deeper_than_100_lands_as_the_raw_string[101-counts1-202-content_json1]
+FAILED tests/unit/telemetry/test_otlp.py::test_content_nested_deeper_than_100_lands_as_the_raw_string[500-counts2-1000-content_json2]
+FAILED tests/integration/test_lander.py::test_a_value_error_out_of_decode_stops_the_lander_and_dead_letters_nothing
+FAILED tests/integration/test_lander.py::test_content_nested_500_deep_lands_as_raw_string_and_is_counted
+4 failed, 1 passed in 4.25s
+== 2 GREEN
+$ uv run pytest tests/unit/telemetry/test_otlp.py tests/integration/test_lander.py -q
+37 passed, 1 warning in 22.68s
+depth 100000 probe (json.loads itself raises RecursionError): decode -> {'spans_decoded': 1, 'content_not_json': 1}
+RecursionError at 500 deep comes from _text_bytes (genexpr, 2 frames per level), not json.loads
+(json.loads of 5000 deep parses on CPython 3.12.3); the depth cap guards every walker after parse.
+Exceptions decode() can raise, per case (before -> after):
+- otlp.py:206 DecodeError, parent_span_id not 0 or 8 bytes -> span-level spans_invalid (item 1)
+- otlp.py:155,159 JSONDecodeError (ValueError) -> content fallback, content_not_json (unchanged)
+- otlp.py:149 UnicodeEncodeError (ValueError), lone surrogate -> content fallback (unchanged)
+- RecursionError (not ValueError) from _text_bytes/_mask/json.loads on deep content -> content
+  fallback; MAX_DEPTH 100 makes it deterministic
+- ParseFromString: truncated body, invalid UTF-8 in a string field -> DecodeError (checked:
+  b'\xed\xa0' in a span name raises DecodeError, not ValueError) -> message skip
+- no other ValueError path: json.dumps(extra) keys are str and allow_nan is on; SpanRow does not
+  validate; re.subn, int.from_bytes, base64 do not raise on these inputs. The lander now skips
+  on DecodeError only; any other exception propagates and stops it.

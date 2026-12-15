@@ -212,3 +212,27 @@ def test_a_mask_that_split_a_surrogate_pair_lands_as_content_not_json():
     d = otlp.decode(body, 3, PATS)
     assert d.counts == {"spans_decoded": 1, "content_not_json": 1}
     assert json.loads(d.payloads[0].content_json) == attr
+
+
+@pytest.mark.parametrize(
+    ("depth", "counts", "content_bytes", "content_json"),
+    [
+        (100, {"spans_decoded": 1}, 0, "[" * 100 + "]" * 100),
+        (101, {"spans_decoded": 1, "content_not_json": 1}, 202, '"' + "[" * 101 + "]" * 101 + '"'),
+        (500, {"spans_decoded": 1, "content_not_json": 1}, 1000, '"' + "[" * 500 + "]" * 500 + '"'),
+    ],
+)
+def test_content_nested_deeper_than_100_lands_as_the_raw_string(
+    depth, counts, content_bytes, content_json
+):
+    attr = "[" * depth + "]" * depth
+    body = request(
+        (
+            "assistant",
+            [span(TRACE_A, ROOT_A, "t", H05, H05 + S, {"gen_ai.tool.call.arguments": attr})],
+        )
+    )
+    d = otlp.decode(body, 3, PATS)
+    assert d.counts == counts
+    assert d.spans[0].content_bytes == content_bytes
+    assert d.payloads[0].content_json == content_json

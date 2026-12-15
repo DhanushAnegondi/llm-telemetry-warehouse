@@ -282,3 +282,26 @@ def test_a_bug_in_decode_stops_the_lander_and_dead_letters_nothing(conn, tmp_pat
         run(tmp_path, conn, (MSG_A, MSG_B), stop_after=1)
     assert conn.execute(LEDGER).fetchall() == []
     assert conn.execute(ALERTS).fetchall() == []
+
+
+def test_a_value_error_out_of_decode_stops_the_lander_and_dead_letters_nothing(
+    conn, tmp_path, monkeypatch
+):
+    def broken(body, offset, pats):
+        raise ValueError("bug in decode")
+
+    monkeypatch.setattr(lander.otlp, "decode", broken)
+    with pytest.raises(ValueError, match="bug in decode"):
+        run(tmp_path, conn, (MSG_A, MSG_B), stop_after=1)
+    assert conn.execute(LEDGER).fetchall() == []
+    assert conn.execute(ALERTS).fetchall() == []
+
+
+def test_content_nested_500_deep_lands_as_raw_string_and_is_counted(conn, tmp_path):
+    deep = {"gen_ai.tool.call.arguments": "[" * 500 + "]" * 500}
+    msg = request(("assistant", [span(TRACE_A, ROOT_A, "execute_tool x", H05, H05, deep)]))
+    assert run(tmp_path, conn, (msg,), stop_after=0) == 0
+    assert conn.execute(LEDGER).fetchall() == [(0, 0, 1, 1, 0, 1, 1, 0, 0)]
+    assert conn.execute(ALERTS).fetchall() == []
+    metric = "select value from ops.metric where name = 'content_not_json'"
+    assert conn.execute(metric).fetchall() == [(1,)]

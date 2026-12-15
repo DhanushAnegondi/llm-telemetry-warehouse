@@ -156,7 +156,7 @@ def run_lander(ctx: LanderContext, stream, conn, stop_after: int | None = None) 
             if d is not None:
                 try:
                     decoded = otlp.decode(d.body, d.offset, ctx.pats)
-                except (DecodeError, ValueError) as e:
+                except DecodeError as e:
                     if pending and not flush():
                         return FENCED
                     pending, n_spans, n_bytes = [], 0, 0
