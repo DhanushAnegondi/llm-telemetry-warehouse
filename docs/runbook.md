@@ -115,7 +115,8 @@ between insert and undo, run `make drill NAME=price ARGS=--reprice`: it reprices
 default prices and checks `drill_priced` is 0. The drill row stays in `ref.price` as audit.
 
 Not covered by a drill run: the `trace_vs_gold` and gold-duplicate leg of `dup_export` (needs
-Spark `daily`). `late_child` builds its own 2-call trace of source `drill` through the producer
+Spark `daily`). `late_child` builds its own 2-call trace with service.name `drill` through the producer
 path (a fake client, the real exporter), because real prompts rarely call the tool. It exports
 chat 1 and an `ltw.end_of_run` marker, waits for revision 1 in `mart.trace`, then exports chat 2
-as a late child and checks revision 2. Its usage log defaults to `data/drills/late_child.jsonl`.
+as a late child and checks revision 2. The lander files service.name `drill` under source
+`other` (design section 6), so the hourly check reads `other` and traffic and assistant stay clean. Its usage log defaults to `data/drills/late_child.jsonl`.

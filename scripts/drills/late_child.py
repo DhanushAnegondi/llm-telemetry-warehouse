@@ -15,6 +15,7 @@ from assistant.agent import MODEL, cost_usd
 NAME = "Late child span"
 POLL_S = 5
 SOURCE = "drill"
+LANDED_AS = "other"
 USAGE = {"input_tokens": 1000, "output_tokens": 100}
 MARKER_AFTER_NS = 1_000_000_000
 TRACE_SQL = "select revision, n_calls, cost_usd, hour from mart.trace where trace_id = %s"
@@ -109,7 +110,7 @@ def run(args):
         revision, n_calls, cost, hour = row
         (hour_calls,) = conn.execute(
             "select coalesce(sum(calls), 0) from mart.cost_hourly where source = %s and hour = %s",
-            (SOURCE, hour),
+            (LANDED_AS, hour),
         ).fetchone()
         late = _late_spans(conn) - before
     return checks(revision, n_calls, cost, priced_from_log(log, trace_hex), late, int(hour_calls))
