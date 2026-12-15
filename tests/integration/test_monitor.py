@@ -58,7 +58,7 @@ FIRING = {
     "output_tokens_p95:v1:warn",
     "stream_lag_s:otlp_spans:page",
     "pii_leak_hits:lander:page",
-    "trace_close_lag_p95_s:mart.trace:warn",
+    "trace_close_lag_p95_s:traffic:warn",
 }
 DATA_TABLES = ("mart.trace", "mart.cost_daily", "ops.stream_commit", "ops.landing_file")
 
