@@ -113,3 +113,20 @@ design section 10 estimates $7.56 per gate run (two prompts) and guards $15. Mea
 10.712209 = 18.616514 for a fresh gate, 2.5x the estimate and over the guard. Generation is small (Haiku, priced by
 assistant.agent.cost_usd over data/evals/gate-usage.jsonl: v1 897 calls 0.8070): the judge is about 90% of it.
 Haiku mean input 5,812 tokens per call against the design's 450: items carry the whole conversation history.
+
+== gate 3: v1 (reused) vs v2-noop, --budget 12 (lead, D-022), run_id 2026-12-15-M3.1-noop, head d404b8f, start 2026-12-15T00:35:42Z
+$ PG_DSN=<app dsn> LTW_EVALS=$PWD/data/evals uv run python -m evals gate --dataset wildchat-en --version 1 --baseline-prompt assistant-v1 --candidate-prompt assistant-v2-noop --rubric r3 --label-set hs2-val-300-s3 --budget 12 --informational --out docs/evidence/M3.1/gate-noop.json
+assistant-v2-noop: 899 of 920 items judged, 0 skipped (no user turn)
+verdict fail (no gated item); informational deltas: answers_request 0.000 [-0.022, 0.022] coherent -0.018 [-0.040, 0.006] correct -0.032 [-0.057, -0.008]
+spent_usd 7.6540
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 50:10.82
+exit=1
+end 2026-12-15T01:25:52Z
+
+== noop finding (lead)
+v1 vs v2-noop must show no change. answers_request 0.000 [-0.022, 0.022] and coherent -0.018 [-0.040, 0.006] hold.
+correct -0.032 [-0.057, -0.008] would FAIL under the D-010 rule if it were gated: a false positive on the control.
+The bootstrap CI resamples items only; it does not cover generation variance (two runs of the same prompt differ).
+So: correct (kappa 0.190) stays ungated, and the planted correct delta (-0.043) is within noop noise. The planted
+answers_request delta (-0.141 vs noop 0.000) is the only planted signal clearly above the control.
+Anthropic spend M3.1-r2: gate 22.844428 + noop 7.654 + live agent 0.037722 = 30.536 (cap 25 + 12 per D-022).

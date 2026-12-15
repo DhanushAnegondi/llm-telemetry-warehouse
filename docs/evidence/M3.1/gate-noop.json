@@ -1,0 +1,44 @@
+{
+ "dataset": "wildchat-en",
+ "version": 1,
+ "baseline": "assistant-v1",
+ "candidate": "assistant-v2-noop",
+ "baseline_run": "1cde0275-dc23-47f7-b1e9-443c51f2ce09",
+ "candidate_run": "9e2b8098-4163-40a1-b67c-720b9aea3827",
+ "judge_fingerprint": "ddc572dd9cee7b3b945547015259531cc05228994fe9e6ab37dbbe85d3a1a1b2",
+ "n_items": 898,
+ "items": {
+  "answers_request": {
+   "kappa": 0.3061,
+   "gated": false,
+   "delta": 0.0,
+   "ci": [
+    -0.022271714922048935,
+    0.022271714922048935
+   ]
+  },
+  "coherent": {
+   "kappa": 0.3736,
+   "gated": false,
+   "delta": -0.017817371937639215,
+   "ci": [
+    -0.04008908685968815,
+    0.0055679287305122616
+   ]
+  },
+  "correct": {
+   "kappa": 0.19,
+   "gated": false,
+   "delta": -0.03229398663697103,
+   "ci": [
+    -0.056792873051224935,
+    -0.007795100222717122
+   ]
+  }
+ },
+ "verdict": "fail",
+ "rule": "fail if a gated item has ci_high < 0 and delta <= -0.03, or no item is gated",
+ "label_set": "hs2-val-300-s3",
+ "cost_usd": "7.6539843",
+ "mode": "informational"
+}
