@@ -253,8 +253,9 @@ The drill code is in `scripts/drills/`. The `make drill` command in [Run it](#ru
 git and Python 3.12 or newer. The live agent and the
 evals need an Anthropic API key. The replay does not.
 
-**Data.** Download the two datasets from Hugging Face. Keep this layout. The replay reads
-`data/raw/`.
+**Data.** Run `make data`. It downloads the two public datasets from Hugging Face (about 3.3 GB)
+into `data/raw/`. A file that is already there with the correct size is kept. The replay reads
+this layout:
 
 ```text
 data/raw/wildchat/train-00000-of-00014.parquet ... train-00013-of-00014.parquet

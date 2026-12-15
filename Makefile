@@ -39,6 +39,11 @@ RAW ?= $(LTW_DATA_DIR)/raw
 drill-price:
 	uv run python -m scripts.drill_price
 
+data:
+	uv run python scripts/fetch_data.py $(RAW)
+
+.PHONY: data
+
 prices:
 	uv run python scripts/load_prices.py
 
