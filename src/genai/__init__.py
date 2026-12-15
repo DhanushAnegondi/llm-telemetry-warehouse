@@ -19,6 +19,7 @@ SCOPE = "ltw.genai"
 SCHEMA_URL = "https://opentelemetry.io/schemas/semconv-genai-dev/0.1.0-dev"
 MAX_QUEUE_SPANS = 8192
 MAX_EXPORT_SPANS = 128
+MAX_EXPORT_BYTES = 8 * 2**20
 FLUSH_TIMEOUT_MS = 30_000
 SDK_LOGGER = "opentelemetry.sdk"
 DROP_MESSAGE = "Queue full, dropping"
@@ -51,19 +52,39 @@ class _DerivedIds(IdGenerator):
         return int.from_bytes(digest[:8], "big")
 
 
+def _chunks(spans: Sequence[ReadableSpan]) -> Iterator[list[ReadableSpan]]:
+    chunk, size = [], 0
+    for s in spans:
+        n = sum(
+            len(v.encode(errors="surrogatepass"))
+            for v in s.attributes.values()
+            if isinstance(v, str)
+        )
+        if chunk and size + n > MAX_EXPORT_BYTES:
+            yield chunk
+            chunk, size = [], 0
+        chunk.append(s)
+        size += n
+    if chunk:
+        yield chunk
+
+
 class _CountingExporter(SpanExporter):
     def __init__(self, inner: SpanExporter) -> None:
         self._inner = inner
         self.failed = 0
 
     def export(self, spans: Sequence[ReadableSpan]) -> SpanExportResult:
+        result, done = SpanExportResult.SUCCESS, 0
         try:
-            result = self._inner.export(spans)
+            for chunk in _chunks(spans):
+                if self._inner.export(chunk) is not SpanExportResult.SUCCESS:
+                    self.failed += len(chunk)
+                    result = SpanExportResult.FAILURE
+                done += len(chunk)
         except Exception:
-            self.failed += len(spans)
+            self.failed += len(spans) - done
             raise
-        if result is not SpanExportResult.SUCCESS:
-            self.failed += len(spans)
         return result
 
     def shutdown(self) -> None:

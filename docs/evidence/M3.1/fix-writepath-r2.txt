@@ -54,3 +54,14 @@ E         ?                        +   +             + ^^^^^^^^^^^^             
 == 3 GREEN
 $ uv run pytest tests/unit/assistant tests/unit/genai -q
 46 passed in 1.40s
+
+== 4 RED (exports capped by span count only)
+$ uv run pytest tests/unit/genai/test_genai.py::test_exports_are_split_so_content_bytes_stay_at_most_8_mib -q
+E       assert [(21, 30408704), (1, 0)] == [(8, 8388608)...7184), (1, 0)]
+E         
+E         At index 0 diff: (21, 30408704) != (8, 8388608)
+E         Right contains 3 more items, first extra item: (4, 4194304)
+E         Use -v to get more diff
+== 4 GREEN
+$ uv run pytest tests/unit/genai tests/unit/assistant tests/unit/traffic -q
+70 passed in 1.32s

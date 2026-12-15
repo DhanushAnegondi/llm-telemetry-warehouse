@@ -199,3 +199,22 @@ def test_export_batches_hold_at_most_128_spans():
 
     assert sum(sizes) == 301
     assert max(sizes) == 128
+
+
+def test_exports_are_split_so_content_bytes_stay_at_most_8_mib():
+    exports = []
+
+    class Sizes(InMemorySpanExporter):
+        def export(self, spans):
+            content = [len(s.attributes.get("gen_ai.input.messages", "")) for s in spans]
+            exports.append((len(spans), sum(content)))
+            return super().export(spans)
+
+    producer = genai.setup("traffic", Sizes())
+    for size in [2**20] * 20 + [9 * 2**20]:
+        with genai.span(producer, "chat", SpanKind.CLIENT, AT_NS) as s:
+            s.set_attribute("gen_ai.input.messages", "x" * size)
+    genai.end_of_run(producer, AT_NS, 21)
+
+    mib = 2**20
+    assert exports == [(8, 8 * mib), (8, 8 * mib), (4, 4 * mib), (1, 9 * mib), (1, 0)]
