@@ -1,0 +1,93 @@
+M3.1 after the fixed drills: daily for the March drill days, then dq. run_id 2026-12-15-M3.1-close head ffbd2da start 2026-12-15T01:33:19Z
+$ make daily DAY=2024-03-05 SOURCE=traffic
+gold run-2523-1a1c0b1bc57d rows=4539 traces=4539 seconds=29.7
+load-daily day=2024-03-05 source=traffic upserted=107 deleted=0
+exit=0
+$ make daily DAY=2024-03-06 SOURCE=traffic
+gold run-2571-1a1c0b1bc57d rows=4742 traces=4742 seconds=33.2
+load-daily day=2024-03-06 source=traffic upserted=106 deleted=0
+exit=0
+$ make daily DAY=2024-03-07 SOURCE=traffic
+gold run-2617-1a1c0b1bc57d rows=4363 traces=4363 seconds=29.5
+load-daily day=2024-03-07 source=traffic upserted=112 deleted=0
+exit=0
+$ make daily DAY=2024-03-08 SOURCE=traffic
+gold run-2617-1a1c0b1bc57d rows=4236 traces=4236 seconds=29.5
+load-daily day=2024-03-08 source=traffic upserted=114 deleted=0
+exit=0
+$ make daily DAY=2024-03-09 SOURCE=traffic
+gold run-2621-1a1c0b1bc57d rows=4439 traces=4439 seconds=31.3
+load-daily day=2024-03-09 source=traffic upserted=111 deleted=0
+exit=0
+$ make daily DAY=2024-03-10 SOURCE=traffic
+gold run-2669-1a1c0b1bc57d rows=4517 traces=4517 seconds=29.9
+load-daily day=2024-03-10 source=traffic upserted=106 deleted=0
+exit=0
+$ make daily DAY=2024-03-11 SOURCE=traffic
+gold run-2715-1a1c0b1bc57d rows=5108 traces=5108 seconds=34.4
+load-daily day=2024-03-11 source=traffic upserted=115 deleted=0
+exit=0
+end 2026-12-15T01:37:32Z
+
+$ make dq   (PG_DSN, LTW_LAKE, LTW_PAYLOADS, LTW_DATA, LTW_EVALS set) start 2026-12-15T01:37:39Z
+DQ_CHECKS_DIR=dq/checks uv run python -m dqkit
+pass error assistant_usage 0
+pass warn bad_usage 0
+fail warn daily_stale 2
+pass error drill_priced 0
+pass error eval_version_immutable 0
+pass error event_time_range 0
+pass error hourly_equals_traces 0
+fail error hourly_vs_daily 2
+pass error invoice_month 0
+pass error judge_fingerprint 0
+fail warn landing_orphans 52
+pass warn mixed_model_traces 0
+pass warn orphan_rate 0
+pass error payload_leak 0
+pass error price_scd2 0
+pass error trace_multi_source 0
+pass warn trace_too_long 0
+pass error trace_vs_gold 0
+pass error unpriced_calls 0
+exit=2
+
+hourly_vs_daily and daily_stale named the late_child drill traces (source other, 2026-12-14 and 2026-12-15): no daily run yet.
+$ make daily DAY=2026-12-14 SOURCE=other
+gold run-2372-1a1c0b1bc57d rows=2 traces=1 seconds=10.5
+load-daily day=2026-12-14 source=other upserted=1 deleted=0
+exit=0
+$ make daily DAY=2026-12-15 SOURCE=other
+gold run-2620-1a1c0b1bc57d rows=2 traces=1 seconds=9.4
+load-daily day=2026-12-15 source=other upserted=1 deleted=0
+exit=0
+
+$ make dq   start 2026-12-15T01:39:38Z
+pass error assistant_usage 0
+pass warn bad_usage 0
+pass warn daily_stale 0
+pass error drill_priced 0
+pass error eval_version_immutable 0
+pass error event_time_range 0
+pass error hourly_equals_traces 0
+pass error hourly_vs_daily 0
+pass error invoice_month 0
+pass error judge_fingerprint 0
+fail warn landing_orphans 52
+pass warn mixed_model_traces 0
+pass warn orphan_rate 0
+pass error payload_leak 0
+pass error price_scd2 0
+pass error trace_multi_source 0
+pass warn trace_too_long 0
+pass error trace_vs_gold 0
+pass error unpriced_calls 0
+exit=0
+landing_orphans (warn) by kind, rule, event day:
+  payloads file_not_in_manifest 2024-03-06 10
+  payloads file_not_in_manifest 2024-03-10 9
+  payloads file_not_in_manifest 2024-03-11 7
+  spans file_not_in_manifest 2024-03-06 10
+  spans file_not_in_manifest 2024-03-10 9
+  spans file_not_in_manifest 2024-03-11 7
+All are files the crash drills left on purpose (lander killed mid-write, pg_down): drill days only, 0 on February.
