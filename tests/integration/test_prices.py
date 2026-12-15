@@ -6,7 +6,7 @@ from pathlib import Path
 import psycopg
 import pytest
 from scripts.drill_price import DRILL_CSV
-from scripts.load_prices import COLUMNS
+from scripts.load_prices import COLUMNS, load_sql, run
 
 pytestmark = pytest.mark.integration
 
@@ -79,3 +79,49 @@ def test_drill_row_is_flagged_and_hidden_unless_asked(prices):
     assert len(drill_ids) == 1
     assert not drill_ids & shown
     assert drill_ids <= all_ids
+
+
+HEADER = ",".join(COLUMNS) + "\n"
+
+
+def seed_csv(output: str, drill: str = "false") -> str:
+    row = f"openai,{GPT4},0,2024-01-01T00:00:00Z,10,{output},,,,{drill},card,https://x,2026-12-15\n"
+    return HEADER + row
+
+
+@pytest.fixture
+def loader(pg, scratch_dsn, monkeypatch):
+    monkeypatch.setenv("LTW_DB", psycopg.conninfo.conninfo_to_dict(scratch_dsn)["dbname"])
+    pg.execute(MIGRATION.read_text())
+
+    def load(text: str) -> list[tuple]:
+        assert run(load_sql(text)) == 0
+        return pg.execute(
+            "select price_id, input_per_mtok, output_per_mtok from ref.price order by price_id"
+        ).fetchall()
+
+    return load
+
+
+def test_a_corrected_rate_for_the_same_version_is_appended_and_wins(loader, pg):
+    assert loader(seed_csv("30")) == [(1, 10, 30)]
+    assert loader(seed_csv("36")) == [(1, 10, 30), (2, 10, 36)]
+    assert price_at(pg, GPT4, utc(2024, 2, 1)) == (10, 36)
+
+
+def test_an_identical_reload_inserts_nothing(loader):
+    loader(seed_csv("30"))
+    loader(seed_csv("36"))
+    assert len(loader(seed_csv("36"))) == 2
+
+
+def test_reverting_to_an_older_rate_is_a_new_row_not_a_skip(loader, pg):
+    loader(seed_csv("30"))
+    loader(seed_csv("36"))
+    assert len(loader(seed_csv("30"))) == 3
+    assert price_at(pg, GPT4, utc(2024, 2, 1)) == (10, 30)
+
+
+def test_a_drill_row_is_a_separate_version_from_the_same_rates(loader):
+    loader(seed_csv("30"))
+    assert len(loader(seed_csv("30", drill="true"))) == 2

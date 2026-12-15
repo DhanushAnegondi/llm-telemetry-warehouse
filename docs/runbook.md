@@ -73,6 +73,15 @@ defect: record the offset and the traceback, send it to the lander owner, deploy
 that holds real spans: it drops every span of that message and the month no longer reconciles.
 After the fix, rerun the replay if it printed `export_failures` above 0 (D-018).
 
+## Correct a price
+
+Edit the rate in `sql/seed/prices.csv`, keep `valid_from`, run `make prices`. A changed rate for the
+same (provider, model, min_prompt_tokens, valid_from) is appended as a new `ref.price` row and the
+newest `price_id` wins (D-009); an identical reload inserts nothing. Old traces keep the old price
+until you restate them: run
+`python -m telemetry modeler --reprice --from T1 --to T2` (UTC, T1 < T2) over the affected dates,
+then `make dq`.
+
 ## Drills
 
 One module per row of the failure table (design section 12): `scripts/drills/<name>.py`. Run one

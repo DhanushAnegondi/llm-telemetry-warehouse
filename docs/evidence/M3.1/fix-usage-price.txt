@@ -72,3 +72,26 @@ $ uv run pytest tests/unit/telemetry -q
 84 passed, 1 skipped in 0.48s
 $ uv run pytest tests/integration/test_modeler.py tests/integration/test_monitor.py -q
 18 passed in 2.21s
+
+== item 3 (D-009) RED, unchanged code ==
+$ uv run pytest tests/integration/test_prices.py -q
+E       AssertionError: assert [(1, Decimal(...'30.000000'))] == [(1, 10, 30), (2, 10, 36)]
+E         
+E         Right contains one more item: (2, 10, 36)
+E         Use -v to get more diff
+E       AssertionError: assert 1 == 2
+E        +  where 1 = len([(1, Decimal('10.000000'), Decimal('30.000000'))])
+E        +    where [(1, Decimal('10.000000'), Decimal('30.000000'))] = <function loader.<locals>.load at 0x79f1a457f100>('provider,model,min_prompt_tokens,valid_from,input_per_mtok,output_per_mtok,cache_read_per_mtok,cache_write_per_mtok,b...rd,source_url,observed_on\nopenai,gpt-4-1106-preview,0,2024-01-01T00:00:00Z,10,36,,,,false,card,https://x,2026-12-15\n')
+E        +      where 'provider,model,min_prompt_tokens,valid_from,input_per_mtok,output_per_mtok,cache_read_per_mtok,cache_write_per_mtok,b...rd,source_url,observed_on\nopenai,gpt-4-1106-preview,0,2024-01-01T00:00:00Z,10,36,,,,false,card,https://x,2026-12-15\n' = seed_csv('36')
+E       AssertionError: assert 1 == 3
+E        +  where 1 = len([(1, Decimal('10.000000'), Decimal('30.000000'))])
+E        +    where [(1, Decimal('10.000000'), Decimal('30.000000'))] = <function loader.<locals>.load at 0x79f1a457f420>('provider,model,min_prompt_tokens,valid_from,input_per_mtok,output_per_mtok,cache_read_per_mtok,cache_write_per_mtok,b...rd,source_url,observed_on\nopenai,gpt-4-1106-preview,0,2024-01-01T00:00:00Z,10,30,,,,false,card,https://x,2026-12-15\n')
+E        +      where 'provider,model,min_prompt_tokens,valid_from,input_per_mtok,output_per_mtok,cache_read_per_mtok,cache_write_per_mtok,b...rd,source_url,observed_on\nopenai,gpt-4-1106-preview,0,2024-01-01T00:00:00Z,10,30,,,,false,card,https://x,2026-12-15\n' = seed_csv('30')
+FAILED tests/integration/test_prices.py::test_a_corrected_rate_for_the_same_version_is_appended_and_wins
+FAILED tests/integration/test_prices.py::test_an_identical_reload_inserts_nothing
+FAILED tests/integration/test_prices.py::test_reverting_to_an_older_rate_is_a_new_row_not_a_skip
+3 failed, 5 passed in 1.71s
+
+== item 3 GREEN ==
+$ uv run pytest tests/integration/test_prices.py tests/unit/traffic/test_prices.py tests/unit/drills -q
+63 passed in 3.70s
