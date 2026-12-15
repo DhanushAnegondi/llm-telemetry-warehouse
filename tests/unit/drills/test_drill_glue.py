@@ -267,6 +267,7 @@ def price_run(monkeypatch, during15, args, after15=D("40")):
     router = Router({"group by 1, 2": [rows(D("40")), rows(during15), rows(after15)], "": [[]]})
     monkeypatch.setattr(price, "dev_conn", lambda: contextlib.nullcontext(Conn(router)))
     CALLS.clear()
+    monkeypatch.setattr(price, "docker", lambda *a: None)
     monkeypatch.setattr(
         price.subprocess,
         "run",
@@ -366,7 +367,7 @@ def test_replay_drill_baselines_the_day_then_waits_for_the_day_count_and_an_empt
     monkeypatch,
 ):
     router = Router({"mart.trace": [[(0, D(0))], [(5, D("0.5"))]]})
-    monkeypatch.setattr(common, "dev_conn", lambda: contextlib.nullcontext(Conn(router)))
+    monkeypatch.setattr(common, "dev_conn", lambda *a: contextlib.nullcontext(Conn(router)))
     monkeypatch.setattr(common, "during_replay", lambda *a: common.Replay(5, 0, True, None))
     monkeypatch.setattr(common, "backlog", lambda conn: 0)
     monkeypatch.setattr(common, "wait_until", lambda probe, want, t: probe())
@@ -375,9 +376,11 @@ def test_replay_drill_baselines_the_day_then_waits_for_the_day_count_and_an_empt
     assert (base, traces, lag, cost) == (0, 5, 0, D("0.5"))
 
 
-def test_the_lander_kill_is_a_sigkill_of_ltw_lander_and_returns_what_it_left(monkeypatch):
+def test_the_lander_kill_is_a_sigkill_of_ltw_lander_and_returns_what_it_left(monkeypatch, tmp_path):
     calls = []
+    monkeypatch.setenv("LTW_LAKE", str(tmp_path))
     monkeypatch.setattr(lander_crash, "docker", lambda *a: calls.append(a))
+    monkeypatch.setattr(lander_crash, "KILL_WAIT_S", 0, raising=False)
     monkeypatch.setattr(lander_crash, "dev_conn", lambda: contextlib.nullcontext("conn"))
     monkeypatch.setattr(lander_crash, "left_by_the_kill", lambda conn: (conn, [], []))
     assert lander_crash.kill() == ("conn", [], [])

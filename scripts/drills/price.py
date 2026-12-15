@@ -1,3 +1,4 @@
+import contextlib
 import os
 import subprocess
 import sys
@@ -5,7 +6,8 @@ from collections import defaultdict
 from decimal import Decimal
 
 from scripts.drill_price import DRILL_FROM, DRILL_IN, DRILL_OUT
-from scripts.drills.common import ROOT, dev_conn, eq, over
+from scripts.drills.common import ROOT, dev_conn, docker, eq, over
+from scripts.drills.devenv import app_dsn
 
 NAME = "Mid-month price change"
 START, END = "2024-02-01", "2024-03-01"
@@ -49,7 +51,7 @@ def checks(before, during, after, expected, drill_priced_after, split=SPLIT, tol
 
 
 def modeler(*extra, drill=False):
-    env = {**os.environ, "LTW_PRICE_DRILL": "1" if drill else "0"}
+    env = {"PG_DSN": app_dsn("ltw"), **os.environ, "LTW_PRICE_DRILL": "1" if drill else "0"}
     cmd = [sys.executable, "-m", "telemetry", "modeler", "--reprice", "--from", START, "--to", END]
     subprocess.run([*cmd, *extra], check=True, cwd=ROOT, env=env)
 
@@ -63,8 +65,17 @@ def drill_priced(conn) -> int:
     return len(conn.execute((ROOT / "dq/checks/drill_priced.error.sql").read_text()).fetchall())
 
 
+@contextlib.contextmanager
+def modeler_stopped():
+    docker("stop", "ltw-modeler")
+    try:
+        yield
+    finally:
+        docker("start", "ltw-modeler")
+
+
 def run(args):
-    with dev_conn() as conn:
+    with modeler_stopped(), dev_conn() as conn:
         if args.reprice:
             modeler()
             return [eq("drill_priced_after_undo", 0, drill_priced(conn))]

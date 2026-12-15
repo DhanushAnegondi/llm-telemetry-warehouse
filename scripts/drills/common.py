@@ -6,7 +6,10 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import NamedTuple
 
+from scripts.drills.devenv import AMQP
+
 ROOT = Path(__file__).resolve().parents[2]
+READY_S = 60
 SENT = re.compile(r"turns_sent=(\d+) spans_dropped=(\d+) export_failures=(\d+)")
 
 
@@ -68,12 +71,19 @@ def replay_drill_checks(rep: Replay, base: int, traces: int, lag: int):
     ]
 
 
-def dev_conn():
+def dev_conn(wait_s: float = 0):
     import psycopg
     from scripts.drills.devenv import app_dsn
 
     dsn = os.environ.get("PG_DSN") or app_dsn("ltw")
-    return psycopg.connect(dsn, autocommit=True, connect_timeout=5)
+    deadline = time.monotonic() + wait_s
+    while True:
+        try:
+            return psycopg.connect(dsn, autocommit=True, connect_timeout=5)
+        except psycopg.OperationalError:
+            if time.monotonic() >= deadline:
+                raise
+            time.sleep(1)
 
 
 def docker(*args: str) -> None:
@@ -133,7 +143,7 @@ def day_traces(conn, day: str) -> tuple:
 def backlog(conn, stream_name: str = "otlp_spans") -> int:
     from telemetry.rmq import Stream
 
-    s = Stream(os.environ["LTW_AMQP_URL"])
+    s = Stream(AMQP)
     try:
         tail = s.tail_offset(stream_name)
     finally:
@@ -150,7 +160,7 @@ def replay_drill(args, inject, restore, hold_s: int):
         base = day_traces(conn, args.day)[0]
     hold = hold_s if args.hold is None else args.hold
     rep = during_replay(args.day, args.after, inject, restore, hold)
-    with dev_conn() as conn:
+    with dev_conn(READY_S) as conn:
         traces = wait_until(lambda: day_traces(conn, args.day)[0], rep.sent, args.settle)
         lag = wait_until(lambda: backlog(conn), 0, args.settle)
         cost = day_traces(conn, args.day)[1]
