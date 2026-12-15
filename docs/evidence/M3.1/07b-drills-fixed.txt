@@ -1,0 +1,123 @@
+
+== late_child run_id 2026-12-15-M3.1-drillfix head af26132 start 2026-12-15T01:25:39Z
+$ make drill NAME=late_child
+uv run python -m scripts.drills late_child 
+drill late_child: Late child span
+PASS late_child revision: want 2 got 2
+PASS late_child n_calls: want 2 got 2
+PASS late_child cost_usd_both_calls: want 0.00030 got 0.000300000000
+PASS late_child late_spans: want 1 got 1
+PASS late_child cost_hourly_calls: want 2 got 2
+PASS late_child: 5/5 checks
+exit=0
+
+== price run_id 2026-12-15-M3.1-drillfix head af26132 start 2026-12-15T01:27:16Z
+$ make drill NAME=price
+uv run python -m scripts.drills price 
+CREATE TABLE AS
+COPY 1
+INSERT 0 0
+Traceback (most recent call last):
+  File "<frozen runpy>", line 198, in _run_module_as_main
+  File "<frozen runpy>", line 88, in _run_code
+  File "/home/user/Downloads/Vertical/llm-telemetry-warehouse/.claude/worktrees/agent-a8b1b84bd79573da6/src/telemetry/__main__.py", line 30, in <module>
+    raise SystemExit(main(sys.argv[1:]))
+                     ^^^^^^^^^^^^^^^^^^
+  File "/home/user/Downloads/Vertical/llm-telemetry-warehouse/.claude/worktrees/agent-a8b1b84bd79573da6/src/telemetry/__main__.py", line 24, in main
+    return COMMANDS[argv[0]](argv[1:])
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/user/Downloads/Vertical/llm-telemetry-warehouse/.claude/worktrees/agent-a8b1b84bd79573da6/src/telemetry/modeler.py", line 239, in main
+    with psycopg.connect(os.environ["PG_DSN"], autocommit=True) as conn:
+                         ~~~~~~~~~~^^^^^^^^^^
+  File "<frozen os>", line 685, in __getitem__
+KeyError: 'PG_DSN'
+Traceback (most recent call last):
+  File "<frozen runpy>", line 198, in _run_module_as_main
+  File "<frozen runpy>", line 88, in _run_code
+  File "/home/user/Downloads/Vertical/llm-telemetry-warehouse/.claude/worktrees/agent-a8b1b84bd79573da6/src/telemetry/__main__.py", line 30, in <module>
+    raise SystemExit(main(sys.argv[1:]))
+                     ^^^^^^^^^^^^^^^^^^
+  File "/home/user/Downloads/Vertical/llm-telemetry-warehouse/.claude/worktrees/agent-a8b1b84bd79573da6/src/telemetry/__main__.py", line 24, in main
+    return COMMANDS[argv[0]](argv[1:])
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/user/Downloads/Vertical/llm-telemetry-warehouse/.claude/worktrees/agent-a8b1b84bd79573da6/src/telemetry/modeler.py", line 239, in main
+    with psycopg.connect(os.environ["PG_DSN"], autocommit=True) as conn:
+                         ~~~~~~~~~~^^^^^^^^^^
+  File "<frozen os>", line 685, in __getitem__
+KeyError: 'PG_DSN'
+Traceback (most recent call last):
+  File "/home/user/Downloads/Vertical/llm-telemetry-warehouse/.claude/worktrees/agent-a8b1b84bd79573da6/scripts/drills/price.py", line 84, in run
+    modeler(drill=True)
+  File "/home/user/Downloads/Vertical/llm-telemetry-warehouse/.claude/worktrees/agent-a8b1b84bd79573da6/scripts/drills/price.py", line 55, in modeler
+    subprocess.run([*cmd, *extra], check=True, cwd=ROOT, env=env)
+  File "/usr/lib/python3.12/subprocess.py", line 571, in run
+    raise CalledProcessError(retcode, process.args,
+subprocess.CalledProcessError: Command '['/home/user/Downloads/Vertical/llm-telemetry-warehouse/.claude/worktrees/agent-a8b1b84bd79573da6/.venv/bin/python3', '-m', 'telemetry', 'modeler', '--reprice', '--from', '2024-02-01', '--to', '2024-03-01']' returned non-zero exit status 1.
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "<frozen runpy>", line 198, in _run_module_as_main
+  File "<frozen runpy>", line 88, in _run_code
+  File "/home/user/Downloads/Vertical/llm-telemetry-warehouse/.claude/worktrees/agent-a8b1b84bd79573da6/scripts/drills/__main__.py", line 33, in <module>
+    sys.exit(main())
+             ^^^^^^
+  File "/home/user/Downloads/Vertical/llm-telemetry-warehouse/.claude/worktrees/agent-a8b1b84bd79573da6/scripts/drills/__main__.py", line 29, in main
+    return report(a.name, mod.run(a))
+                          ^^^^^^^^^^
+  File "/home/user/Downloads/Vertical/llm-telemetry-warehouse/.claude/worktrees/agent-a8b1b84bd79573da6/scripts/drills/price.py", line 87, in run
+    modeler()
+  File "/home/user/Downloads/Vertical/llm-telemetry-warehouse/.claude/worktrees/agent-a8b1b84bd79573da6/scripts/drills/price.py", line 55, in modeler
+    subprocess.run([*cmd, *extra], check=True, cwd=ROOT, env=env)
+  File "/usr/lib/python3.12/subprocess.py", line 571, in run
+    raise CalledProcessError(retcode, process.args,
+subprocess.CalledProcessError: Command '['/home/user/Downloads/Vertical/llm-telemetry-warehouse/.claude/worktrees/agent-a8b1b84bd79573da6/.venv/bin/python3', '-m', 'telemetry', 'modeler', '--reprice', '--from', '2024-02-01', '--to', '2024-03-01']' returned non-zero exit status 1.
+drill price: Mid-month price change
+make: *** [Makefile:77: drill] Error 1
+exit=2
+
+== pg_down run_id 2026-12-15-M3.1-drillfix head af26132 start 2026-12-15T01:27:18Z
+$ make drill NAME=pg_down ARGS='--day 2024-03-10'
+uv run python -m scripts.drills pg_down --day 2024-03-10
+drill pg_down: Postgres down
+PASS pg_down day_empty_before_drill: want 0 got 0
+PASS pg_down fault_injected: want True got True
+PASS pg_down trace_count_equals_turns_sent: want 4517 got 4517
+PASS pg_down spans_dropped: want 0 got 0
+PASS pg_down stream_backlog: want 0 got 0
+PASS pg_down: 5/5 checks
+exit=0
+
+== lander_crash 2024-03-11 run_id 2026-12-15-M3.1-drillfix head af26132 start 2026-12-15T01:29:57Z
+oracle clean cost 2024-03-11: 155.1031915
+$ make drill NAME=lander_crash ARGS='--day 2024-03-11 --clean-cost 155.1031915'
+uv run python -m scripts.drills lander_crash --day 2024-03-11 --clean-cost 155.1031915
+drill lander_crash: Lander crash mid-file
+PASS lander_crash day_empty_before_drill: want 0 got 0
+PASS lander_crash fault_injected: want True got True
+PASS lander_crash trace_count_equals_turns_sent: want 5108 got 5108
+PASS lander_crash spans_dropped: want 0 got 0
+PASS lander_crash stream_backlog: want 0 got 0
+PASS lander_crash cost_usd_equals_clean_run: want 155.1031915 got 155.103191500000
+PASS lander_crash kill_mid_write: want > 0 got 26
+PASS lander_crash landing_orphans_lists_unmanifested_files: want ['spans/source=traffic/event_date=2024-03-06/hour=00/otlp_spans-000000000001710-000000000001736.parquet', 'spans/source=traffic/event_date=2024-03-06/hour=01/otlp_spans-000000000001710-000000000001736.parquet', 'spans/source=traffic/event_date=2024-03-06/hour=02/otlp_spans-000000000001710-000000000001736.parquet', 'spans/source=traffic/event_date=2024-03-06/hour=03/otlp_spans-000000000001710-000000000001736.parquet', 'spans/source=traffic/event_date=2024-03-06/hour=04/otlp_spans-000000000001710-000000000001736.parquet', 'spans/source=traffic/event_date=2024-03-06/hour=05/otlp_spans-000000000001710-000000000001736.parquet', 'spans/source=traffic/event_date=2024-03-06/hour=06/otlp_spans-000000000001710-000000000001736.parquet', 'spans/source=traffic/event_date=2024-03-06/hour=07/otlp_spans-000000000001710-000000000001736.parquet', 'spans/source=traffic/event_date=2024-03-06/hour=08/otlp_spans-000000000001710-000000000001736.parquet', 'spans/source=traffic/event_date=2024-03-06/hour=09/otlp_spans-000000000001710-000000000001736.parquet', 'spans/source=traffic/event_date=2024-03-10/hour=00/otlp_spans-000000000001859-000000000001883.parquet', 'spans/source=traffic/event_date=2024-03-10/hour=01/otlp_spans-000000000001859-000000000001883.parquet', 'spans/source=traffic/event_date=2024-03-10/hour=02/otlp_spans-000000000001859-000000000001883.parquet', 'spans/source=traffic/event_date=2024-03-10/hour=03/otlp_spans-000000000001859-000000000001883.parquet', 'spans/source=traffic/event_date=2024-03-10/hour=04/otlp_spans-000000000001859-000000000001883.parquet', 'spans/source=traffic/event_date=2024-03-10/hour=05/otlp_spans-000000000001859-000000000001883.parquet', 'spans/source=traffic/event_date=2024-03-10/hour=06/otlp_spans-000000000001859-000000000001883.parquet', 'spans/source=traffic/event_date=2024-03-10/hour=07/otlp_spans-000000000001859-000000000001883.parquet', 'spans/source=traffic/event_date=2024-03-10/hour=08/otlp_spans-000000000001859-000000000001883.parquet', 'spans/source=traffic/event_date=2024-03-11/hour=00/otlp_spans-000000000001932-000000000001960.parquet', 'spans/source=traffic/event_date=2024-03-11/hour=01/otlp_spans-000000000001932-000000000001960.parquet', 'spans/source=traffic/event_date=2024-03-11/hour=02/otlp_spans-000000000001932-000000000001960.parquet', 'spans/source=traffic/event_date=2024-03-11/hour=03/otlp_spans-000000000001932-000000000001960.parquet', 'spans/source=traffic/event_date=2024-03-11/hour=04/otlp_spans-000000000001932-000000000001960.parquet', 'spans/source=traffic/event_date=2024-03-11/hour=05/otlp_spans-000000000001932-000000000001960.parquet', 'spans/source=traffic/event_date=2024-03-11/hour=06/otlp_spans-000000000001932-000000000001960.parquet'] got ['spans/source=traffic/event_date=2024-03-06/hour=00/otlp_spans-000000000001710-000000000001736.parquet', 'spans/source=traffic/event_date=2024-03-06/hour=01/otlp_spans-000000000001710-000000000001736.parquet', 'spans/source=traffic/event_date=2024-03-06/hour=02/otlp_spans-000000000001710-000000000001736.parquet', 'spans/source=traffic/event_date=2024-03-06/hour=03/otlp_spans-000000000001710-000000000001736.parquet', 'spans/source=traffic/event_date=2024-03-06/hour=04/otlp_spans-000000000001710-000000000001736.parquet', 'spans/source=traffic/event_date=2024-03-06/hour=05/otlp_spans-000000000001710-000000000001736.parquet', 'spans/source=traffic/event_date=2024-03-06/hour=06/otlp_spans-000000000001710-000000000001736.parquet', 'spans/source=traffic/event_date=2024-03-06/hour=07/otlp_spans-000000000001710-000000000001736.parquet', 'spans/source=traffic/event_date=2024-03-06/hour=08/otlp_spans-000000000001710-000000000001736.parquet', 'spans/source=traffic/event_date=2024-03-06/hour=09/otlp_spans-000000000001710-000000000001736.parquet', 'spans/source=traffic/event_date=2024-03-10/hour=00/otlp_spans-000000000001859-000000000001883.parquet', 'spans/source=traffic/event_date=2024-03-10/hour=01/otlp_spans-000000000001859-000000000001883.parquet', 'spans/source=traffic/event_date=2024-03-10/hour=02/otlp_spans-000000000001859-000000000001883.parquet', 'spans/source=traffic/event_date=2024-03-10/hour=03/otlp_spans-000000000001859-000000000001883.parquet', 'spans/source=traffic/event_date=2024-03-10/hour=04/otlp_spans-000000000001859-000000000001883.parquet', 'spans/source=traffic/event_date=2024-03-10/hour=05/otlp_spans-000000000001859-000000000001883.parquet', 'spans/source=traffic/event_date=2024-03-10/hour=06/otlp_spans-000000000001859-000000000001883.parquet', 'spans/source=traffic/event_date=2024-03-10/hour=07/otlp_spans-000000000001859-000000000001883.parquet', 'spans/source=traffic/event_date=2024-03-10/hour=08/otlp_spans-000000000001859-000000000001883.parquet', 'spans/source=traffic/event_date=2024-03-11/hour=00/otlp_spans-000000000001932-000000000001960.parquet', 'spans/source=traffic/event_date=2024-03-11/hour=01/otlp_spans-000000000001932-000000000001960.parquet', 'spans/source=traffic/event_date=2024-03-11/hour=02/otlp_spans-000000000001932-000000000001960.parquet', 'spans/source=traffic/event_date=2024-03-11/hour=03/otlp_spans-000000000001932-000000000001960.parquet', 'spans/source=traffic/event_date=2024-03-11/hour=04/otlp_spans-000000000001932-000000000001960.parquet', 'spans/source=traffic/event_date=2024-03-11/hour=05/otlp_spans-000000000001932-000000000001960.parquet', 'spans/source=traffic/event_date=2024-03-11/hour=06/otlp_spans-000000000001932-000000000001960.parquet']
+PASS lander_crash: 8/8 checks
+exit=0
+done 2026-12-15T01:31:57Z
+
+== price (rerun, PG_DSN defaults through devenv) run_id 2026-12-15-M3.1-drillfix head af26132+price-env start 2026-12-15T01:32:17Z
+$ make drill NAME=price
+uv run python -m scripts.drills price 
+CREATE TABLE AS
+COPY 1
+INSERT 0 0
+modeler pass files=735 written=38477 restated=38477 still_open=0 late_spans=0 span_conflicts=0 calls_without_usage=0 bad_usage_calls=0
+modeler pass files=735 written=38477 restated=38477 still_open=0 late_spans=0 span_conflicts=0 calls_without_usage=0 bad_usage_calls=0
+drill price: Mid-month price change
+PASS price days_from_the_15th_repriced: want > 0 got 15
+PASS price days_before_the_15th_unchanged: want [] got []
+PASS price days_from_the_15th_at_the_drill_rate: want [] got []
+PASS price undo_restores_every_day: want [] got []
+PASS price drill_priced_after_undo: want 0 got 0
+PASS price: 5/5 checks
+exit=0

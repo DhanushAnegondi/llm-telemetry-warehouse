@@ -7,6 +7,7 @@ from decimal import Decimal
 
 from scripts.drill_price import DRILL_FROM, DRILL_IN, DRILL_OUT
 from scripts.drills.common import ROOT, dev_conn, docker, eq, over
+from scripts.drills.devenv import app_dsn
 
 NAME = "Mid-month price change"
 START, END = "2024-02-01", "2024-03-01"
@@ -50,7 +51,7 @@ def checks(before, during, after, expected, drill_priced_after, split=SPLIT, tol
 
 
 def modeler(*extra, drill=False):
-    env = {**os.environ, "LTW_PRICE_DRILL": "1" if drill else "0"}
+    env = {"PG_DSN": app_dsn("ltw"), **os.environ, "LTW_PRICE_DRILL": "1" if drill else "0"}
     cmd = [sys.executable, "-m", "telemetry", "modeler", "--reprice", "--from", START, "--to", END]
     subprocess.run([*cmd, *extra], check=True, cwd=ROOT, env=env)
 
