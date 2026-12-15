@@ -1,0 +1,86 @@
+# docs/demo/demo.gif: source run, run_id 2026-12-15-M4.2
+revision 19db8b2, dev stack on one host, 2026-12-15 01:46Z to 01:49Z
+day replayed: 2024-02-20 (already held 4,209 traffic traces: replay is a second send)
+frames: Grafana dashboard ltw-ai12 (http://127.0.0.1:3300, range 2024-02-20 UTC), 8 screenshots
+captured during and after the replay; first and last frames are the text below.
+queries: the script below (stats.sh), run before and after the replay
+
+## stats.sh
+q(){ docker exec ltw-postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -X -c "$0"' "$1"; }
+echo "stream:"; docker exec ltw-rabbitmq rabbitmqctl -q list_queues name messages type
+q "select count(*) traces, sum(cost_usd) cost_usd, max(revision) max_revision from mart.trace where source='traffic' and start_at >= '2024-02-20' and start_at < '2024-02-21'"
+q "select count(*) groups, sum(traces) traces, sum(cost_usd) cost_usd from mart.cost_hourly where source='traffic' and hour >= '2024-02-20' and hour < '2024-02-21'"
+q "select count(*) groups, sum(traces) traces, sum(cost_usd) cost_usd from mart.cost_daily where source='traffic' and day = '2024-02-20'"
+q "select count(*) commits, sum(n_in) messages, sum(spans_decoded) decoded, sum(spans_landed) landed, sum(spans_dup) dup, sum(spans_invalid) invalid from ops.stream_commit"
+
+## before
+stream:
+name	messages	type
+otlp_spans	2014	stream
+ traces |     cost_usd     | max_revision 
+--------+------------------+--------------
+   4209 | 157.449406500000 |            5
+(1 row)
+
+ groups | traces |     cost_usd     
+--------+--------+------------------
+    627 |   4209 | 157.449406500000
+(1 row)
+
+ groups | traces |     cost_usd     
+--------+--------+------------------
+     94 |   4209 | 157.449406500000
+(1 row)
+
+ commits | messages | decoded | landed | dup | invalid 
+---------+----------+---------+--------+-----+---------
+      55 |     2011 |  242877 | 242877 |   0 |       0
+(1 row)
+
+
+## replay.log
+2026-12-15T01:46:36Z
+$ make replay DAY=2024-02-20
+test -n "2024-02-20"
+OTEL_EXPORTER_OTLP_ENDPOINT=http://127.0.0.1:4318 uv run python -m traffic --month 2024-02 --day 2024-02-20 --root /home/user/Downloads/Vertical/llm-telemetry-warehouse/data/raw --run r-2024-02-20
+run=r-2024-02-20 turns_sent=4209 spans_dropped=0 export_failures=0
+exit=0
+2026-12-15T01:48:09Z
+
+## after (about 80 s after the replay ended)
+stream:
+name	messages	type
+otlp_spans	2082	stream
+ traces |     cost_usd     | max_revision 
+--------+------------------+--------------
+   4209 | 157.449406500000 |            5
+(1 row)
+
+ groups | traces |     cost_usd     
+--------+--------+------------------
+    627 |   4209 | 157.449406500000
+(1 row)
+
+ groups | traces |     cost_usd     
+--------+--------+------------------
+     94 |   4209 | 157.449406500000
+(1 row)
+
+ commits | messages | decoded | landed | dup | invalid 
+---------+----------+---------+--------+-----+---------
+      58 |     2079 |  251296 | 251296 |   0 |       0
+(1 row)
+
+
+## frame times and stream length
+frame 1: 01:46:45 otlp_spans	2014
+frame 2: 01:46:50 otlp_spans	2017
+frame 3: 01:46:54 otlp_spans	2020
+frame 4: 01:46:59 otlp_spans	2020
+frame 5: 01:47:28 otlp_spans	2044
+frame 6: 01:47:52 otlp_spans	2066
+frame 7: 01:48:15 otlp_spans	2082
+frame 8: 01:49:16 otlp_spans	2082
+
+## modeler, last pass
+modeler pass files=21 written=0 restated=0 still_open=0 late_spans=0 span_conflicts=0 calls_without_usage=0 bad_usage_calls=0
