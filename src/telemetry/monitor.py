@@ -341,22 +341,28 @@ def main(argv: list[str]) -> int:
     logging.basicConfig(level=logging.INFO, format="%(message)s")
     logging.getLogger("pika").setLevel(logging.WARNING)
     try:
-        with psycopg.connect(env["PG_DSN"], autocommit=True) as conn:
-            while True:
-                now = datetime.now(UTC)
-                broker = read_broker(
-                    env["LTW_AMQP_URL"],
-                    env["LTW_RABBIT_API"],
-                    env["RABBITMQ_DEFAULT_USER"],
-                    env["RABBITMQ_DEFAULT_PASS"],
-                )
-                inputs = collect(conn, now, broker, prev, payload_oldest_at(payloads))
-                findings = evaluate(inputs, now)
-                alerts = apply(conn, findings, webhook)
-                print(f"monitor checks={len(findings)} alerts_new={len(alerts)}", flush=True)
-                prev = broker
+        while True:
+            try:
+                with psycopg.connect(env["PG_DSN"], autocommit=True) as conn:
+                    now = datetime.now(UTC)
+                    broker = read_broker(
+                        env["LTW_AMQP_URL"],
+                        env["LTW_RABBIT_API"],
+                        env["RABBITMQ_DEFAULT_USER"],
+                        env["RABBITMQ_DEFAULT_PASS"],
+                    )
+                    inputs = collect(conn, now, broker, prev, payload_oldest_at(payloads))
+                    findings = evaluate(inputs, now)
+                    alerts = apply(conn, findings, webhook)
+                    print(f"monitor checks={len(findings)} alerts_new={len(alerts)}", flush=True)
+                    prev = broker
+            except psycopg.OperationalError as exc:
+                log.error("monitor pass failed, next try in %s s: %s", LOOP_S, exc)
+                if args.once:
+                    return 1
+            else:
                 if args.once:
                     return 0
-                time.sleep(LOOP_S)
+            time.sleep(LOOP_S)
     except KeyboardInterrupt:
         return 0
