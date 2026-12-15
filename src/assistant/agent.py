@@ -194,10 +194,10 @@ def _call(
         # the span gets everything the response carries before any step that can raise
         genai.record_usage(
             span,
-            resp.usage.input_tokens,
-            resp.usage.output_tokens,
-            resp.usage.cache_read_input_tokens or 0,
-            resp.usage.cache_creation_input_tokens or 0,
+            uncached_input_tokens=resp.usage.input_tokens,
+            output_tokens=resp.usage.output_tokens,
+            cache_read=resp.usage.cache_read_input_tokens or 0,
+            cache_write=resp.usage.cache_creation_input_tokens or 0,
         )
         span.set_attribute("gen_ai.response.model", resp.model)
         span.set_attribute("gen_ai.response.id", resp.id)

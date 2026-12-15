@@ -78,7 +78,9 @@ def test_provider_usage_counts_cache_tokens_in_input():
     producer, exporter = live()
 
     with genai.chat_span(producer, "claude-haiku-5-5", "anthropic") as s:
-        genai.record_usage(s, 100, 7, cache_read=20, cache_write=5)
+        genai.record_usage(
+            s, uncached_input_tokens=100, output_tokens=7, cache_read=20, cache_write=5
+        )
     genai.end_of_run(producer, AT_NS, 1)
 
     attrs = dict(by_name(exporter)["chat claude-haiku-5-5"].attributes)
@@ -86,7 +88,7 @@ def test_provider_usage_counts_cache_tokens_in_input():
         "gen_ai.usage.input_tokens": 125,
         "gen_ai.usage.output_tokens": 7,
         "gen_ai.usage.cache_read.input_tokens": 20,
-        "gen_ai.usage.cache_write.input_tokens": 5,
+        "gen_ai.usage.cache_creation.input_tokens": 5,
         "app.usage_source": "provider",
     }
 

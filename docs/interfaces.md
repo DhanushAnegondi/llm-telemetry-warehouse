@@ -61,7 +61,7 @@ strings. The `conversation_hash` value is left out of this file on purpose: M1.2
 Live agent (shape): root `invoke_agent ltw-assistant` with `gen_ai.agent.name = ltw-assistant`,
 `gen_ai.conversation.id = <uuid4 we mint>`; leaves `chat claude-haiku-5-5` with `gen_ai.response.id`,
 `gen_ai.response.finish_reasons`, `gen_ai.usage.input_tokens` = input + cache_read + cache_creation (D-006),
-`gen_ai.usage.cache_read.input_tokens`, `gen_ai.usage.cache_write.input_tokens`, `app.usage_source = provider`;
+`gen_ai.usage.cache_read.input_tokens`, `gen_ai.usage.cache_creation.input_tokens`, `app.usage_source = provider`;
 `execute_tool {name}` with `gen_ai.tool.name`, `gen_ai.tool.call.id`, `gen_ai.tool.type = function`. A chat call that
 failed before a response has status ERROR and no usage attributes.
 
@@ -117,7 +117,7 @@ Parse rules (lander, `telemetry.otlp.decode`):
 | request_model, response_model | string null | `gen_ai.request.model`, `gen_ai.response.model` (string) | gpt-3.5-turbo-0125, gpt-3.5-turbo-0125 |
 | response_id | string null | `gen_ai.response.id` (string) | null |
 | input_tokens, output_tokens | int64 null | `gen_ai.usage.input_tokens`, `gen_ai.usage.output_tokens` (int) | 105, 46 |
-| cache_read_tokens, cache_write_tokens | int64 null | `gen_ai.usage.cache_read.input_tokens`, `gen_ai.usage.cache_write.input_tokens` (int) | null, null |
+| cache_read_tokens, cache_write_tokens | int64 null | `gen_ai.usage.cache_read.input_tokens`, `gen_ai.usage.cache_creation.input_tokens` or the legacy `gen_ai.usage.cache_write.input_tokens` (int; the first wins) | null, null |
 | conversation_id | string null | `gen_ai.conversation.id` (string) | `<conversation_hash>` |
 | feature, tenant, prompt_version | string null | `app.feature`, `app.tenant`, `app.prompt_version` (string) | wildchat-gpt35, Russia, wildchat-unknown |
 | turn_index | int32 null | `app.turn_index` (int) | 2 |

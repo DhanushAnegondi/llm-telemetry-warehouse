@@ -44,7 +44,12 @@ def _send(producer: Producer, turn: Turn, at_ns: int, usage: Usage) -> None:
         with genai.chat_span(producer, turn.model, PROVIDER, at_ns) as chat:
             chat.set_attributes(app)
             chat.set_attribute("gen_ai.response.model", turn.model)
-            genai.record_usage(chat, usage.input_tokens, usage.output_tokens, source=USAGE_SOURCE)
+            genai.record_usage(
+                chat,
+                uncached_input_tokens=usage.input_tokens,
+                output_tokens=usage.output_tokens,
+                source=USAGE_SOURCE,
+            )
             genai.record_content(
                 chat,
                 _messages((m.role, m.content) for m in turn.history),

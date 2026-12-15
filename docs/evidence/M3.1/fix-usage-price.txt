@@ -1,0 +1,34 @@
+run_id=2026-12-15-M3.1f5
+git_head=19db8b2
+date_utc=Tue Dec 15 01:53:49 AM UTC 2026
+
+== item 1 (D-006) RED, unchanged code ==
+$ uv run pytest tests/unit/telemetry/test_otlp.py tests/unit/genai tests/unit/assistant/test_assistant_agent.py -q
+E       assert 0 == 1000
+E       AssertionError: assert Decimal('0.000015') == 0
+E       assert 5 == 1000
+E        +  where 5 = SpanRow(stream_offset=1, trace_id=b'\x16\xc2\x94\xc9\x9ek~V;\x9f\xd4\x1a.\xd5\xdfp', span_id=b'd\xaa\x0es\xd3\xb8\t\xa... usage_source=None, payload_kept=True, content_bytes=0, attrs_json='{"gen_ai.usage.cache_creation.input_tokens":1000}').cache_write_tokens
+E        +    where SpanRow(stream_offset=1, trace_id=b'\x16\xc2\x94\xc9\x9ek~V;\x9f\xd4\x1a.\xd5\xdfp', span_id=b'd\xaa\x0es\xd3\xb8\t\xa... usage_source=None, payload_kept=True, content_bytes=0, attrs_json='{"gen_ai.usage.cache_creation.input_tokens":1000}') = haiku_call({'gen_ai.usage.cache_creation.input_tokens': 1000, 'gen_ai.usage.cache_write.input_tokens': 5})
+E       assert 5 == 1000
+E        +  where 5 = SpanRow(stream_offset=1, trace_id=b'\x16\xc2\x94\xc9\x9ek~V;\x9f\xd4\x1a.\xd5\xdfp', span_id=b'd\xaa\x0es\xd3\xb8\t\xa... usage_source=None, payload_kept=True, content_bytes=0, attrs_json='{"gen_ai.usage.cache_creation.input_tokens":1000}').cache_write_tokens
+E        +    where SpanRow(stream_offset=1, trace_id=b'\x16\xc2\x94\xc9\x9ek~V;\x9f\xd4\x1a.\xd5\xdfp', span_id=b'd\xaa\x0es\xd3\xb8\t\xa... usage_source=None, payload_kept=True, content_bytes=0, attrs_json='{"gen_ai.usage.cache_creation.input_tokens":1000}') = haiku_call({'gen_ai.usage.cache_write.input_tokens': 5, 'gen_ai.usage.cache_creation.input_tokens': 1000})
+E           TypeError: record_usage() got an unexpected keyword argument 'uncached_input_tokens'
+E       KeyError: 'gen_ai.usage.cache_creation.input_tokens'
+E       AssertionError: assert [((1200, 50, 900, 300), {})] == [((), {'uncac...write': 300})]
+E         
+E         At index 0 diff: ((1200, 50, 900, 300), {}) != ((), {'uncached_input_tokens': 1200, 'output_tokens': 50, 'cache_read': 900, 'cache_write': 300})
+E         Use -v to get more diff
+FAILED tests/unit/telemetry/test_otlp.py::test_cache_write_under_either_spelling_prices_to_the_hand_derived_cost[gen_ai.usage.cache_creation.input_tokens]
+FAILED tests/unit/telemetry/test_otlp.py::test_cache_write_above_input_under_either_spelling_is_unpriced_and_counted[gen_ai.usage.cache_creation.input_tokens]
+FAILED tests/unit/telemetry/test_otlp.py::test_the_official_spelling_wins_when_a_span_carries_both[order0]
+FAILED tests/unit/telemetry/test_otlp.py::test_the_official_spelling_wins_when_a_span_carries_both[order1]
+FAILED tests/unit/genai/test_genai.py::test_provider_usage_counts_cache_tokens_in_input
+FAILED tests/unit/assistant/test_assistant_agent.py::test_span_usage_mapping_d006
+FAILED tests/unit/assistant/test_assistant_agent.py::test_record_usage_gets_raw_api_numbers
+7 failed, 63 passed in 1.36s
+exit=1
+
+== item 1 GREEN ==
+$ uv run pytest tests/unit/telemetry/test_otlp.py tests/unit/genai tests/unit/assistant tests/unit/traffic -q
+.....................                                                    [100%]
+93 passed in 1.52s

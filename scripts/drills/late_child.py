@@ -38,7 +38,13 @@ def priced_from_log(log: Path, trace_hex: str) -> Decimal:
 
 def _chat(producer, log: Path, start_ns: int) -> None:
     with genai.chat_span(producer, MODEL, "anthropic", start_ns) as span:
-        genai.record_usage(span, USAGE["input_tokens"], USAGE["output_tokens"], 0, 0)
+        genai.record_usage(
+            span,
+            uncached_input_tokens=USAGE["input_tokens"],
+            output_tokens=USAGE["output_tokens"],
+            cache_read=0,
+            cache_write=0,
+        )
         ctx = span.get_span_context()
     line = {"trace_id": f"{ctx.trace_id:032x}", "span_id": f"{ctx.span_id:016x}", "usage": USAGE}
     with log.open("a", encoding="utf-8") as f:
