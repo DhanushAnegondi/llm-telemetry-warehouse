@@ -172,7 +172,7 @@ def record_usage(
     span.set_attribute("app.usage_source", source)
 
 
-def _json(value: list[dict]) -> tuple[str, int]:
+def content_json(value: object) -> tuple[str, int]:
     return SURROGATE.subn("\ufffd", json.dumps(value, ensure_ascii=False, separators=(",", ":")))
 
 
@@ -187,7 +187,7 @@ def record_content(
         ("gen_ai.system_instructions", system),
     ):
         if value is not None:
-            text, n = _json(value)
+            text, n = content_json(value)
             span.set_attribute(key, text)
             replaced += n
     if replaced:

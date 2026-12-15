@@ -350,6 +350,21 @@ def test_bad_tool_arguments_return_an_error_result(tmp_path, spans):
     assert block["is_error"] is True
 
 
+def test_tool_arguments_and_result_are_utf8_json_with_lone_surrogates_replaced(tmp_path, spans):
+    args = {"days_since_delivery": 10, "item_state": "\U0001f4f1 555-123-4567 \ud83d"}
+    client = FakeClient(tool_msg(1, args=args), text_msg(n=2))
+    agent.answer("refund?", "assistant-v1", client, tmp_path / "u.jsonl", producer=spans.producer)
+    tool = next(s for s in spans.get_finished_spans() if s.name.startswith("execute_tool"))
+    a = tool.attributes
+    assert a["gen_ai.tool.call.arguments"] == (
+        '{"days_since_delivery":10,"item_state":"\U0001f4f1 555-123-4567 \ufffd"}'
+    )
+    assert a["gen_ai.tool.call.result"] == (
+        "{\"error\":\"item_state must be one of ['defective', 'opened', 'unopened']\"}"
+    )
+    assert a["app.content.surrogates_replaced"] == 1
+
+
 @pytest.mark.parametrize("stop", ["max_tokens", "refusal"])
 def test_unfinished_answers_raise(tmp_path, spans, stop):
     with pytest.raises(agent.Stopped):

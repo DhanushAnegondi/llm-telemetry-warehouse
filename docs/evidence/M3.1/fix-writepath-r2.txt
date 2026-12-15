@@ -42,3 +42,15 @@ Exceptions decode() can raise, per case (before -> after):
 - no other ValueError path: json.dumps(extra) keys are str and allow_nan is on; SpanRow does not
   validate; re.subn, int.from_bytes, base64 do not raise on these inputs. The lander now skips
   on DecodeError only; any other exception propagates and stops it.
+
+== 3 RED (agent.py json.dumps: ASCII escapes, split surrogate survives)
+$ uv run pytest tests/unit/assistant/test_assistant_agent.py::test_tool_arguments_and_result_are_utf8_json_with_lone_surrogates_replaced -q
+E       assert '{"days_since...567 \\ud83d"}' == '{"days_since...-123-4567 �"}'
+E         
+E         - {"days_since_delivery":10,"item_state":"📱 555-123-4567 �"}
+E         ?                                         ^              ^
+E         + {"days_since_delivery": 10, "item_state": "\ud83d\udcf1 555-123-4567 \ud83d"}
+E         ?                        +   +             + ^^^^^^^^^^^^              ^^^^^^
+== 3 GREEN
+$ uv run pytest tests/unit/assistant tests/unit/genai -q
+46 passed in 1.40s
