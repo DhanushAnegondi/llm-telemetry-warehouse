@@ -367,7 +367,7 @@ def test_replay_drill_baselines_the_day_then_waits_for_the_day_count_and_an_empt
     monkeypatch,
 ):
     router = Router({"mart.trace": [[(0, D(0))], [(5, D("0.5"))]]})
-    monkeypatch.setattr(common, "dev_conn", lambda: contextlib.nullcontext(Conn(router)))
+    monkeypatch.setattr(common, "dev_conn", lambda *a: contextlib.nullcontext(Conn(router)))
     monkeypatch.setattr(common, "during_replay", lambda *a: common.Replay(5, 0, True, None))
     monkeypatch.setattr(common, "backlog", lambda conn: 0)
     monkeypatch.setattr(common, "wait_until", lambda probe, want, t: probe())

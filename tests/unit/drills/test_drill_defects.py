@@ -4,9 +4,11 @@ from datetime import date
 from decimal import Decimal as D
 from types import SimpleNamespace
 
-from scripts.drills import late_child, price
+import psycopg
+import pytest
+from scripts.drills import common, devenv, late_child, price
 
-from telemetry import otlp
+from telemetry import otlp, rmq
 
 
 class Row:
@@ -105,3 +107,79 @@ def test_price_undo_flag_also_runs_with_the_modeler_stopped(monkeypatch):
         ("run", "2024-03-01", "0"),
         ("docker", "start", "ltw-modeler"),
     ]
+
+
+class Session:
+    def __init__(self, router):
+        self.router = router
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        return False
+
+    def execute(self, query, params=None):
+        return Row(self.router(query))
+
+
+def test_the_replay_drill_reconnects_through_a_postgres_that_is_still_starting(monkeypatch):
+    attempts = []
+
+    def connect(dsn, **kw):
+        attempts.append(dsn)
+        if len(attempts) in (2, 3):
+            raise psycopg.OperationalError("server closed the connection unexpectedly")
+        row = (0, D(0)) if len(attempts) == 1 else (5, D("0.5"))
+        return Session(lambda q: row)
+
+    monkeypatch.setattr(psycopg, "connect", connect)
+    monkeypatch.setenv("PG_DSN", "postgresql://x/ltw")
+    monkeypatch.setattr(common.time, "sleep", lambda s: None)
+    monkeypatch.setattr(common, "during_replay", lambda *a: common.Replay(5, 0, True, None))
+    monkeypatch.setattr(common, "backlog", lambda conn: 0)
+    args = SimpleNamespace(day="2024-03-10", after=1, hold=None, settle=1)
+    rep, base, traces, lag, cost = common.replay_drill(args, None, None, 7)
+    assert (base, traces, lag, len(attempts)) == (0, 5, 0, 4)
+
+
+def test_the_readiness_wait_is_bounded(monkeypatch):
+    attempts = []
+
+    def connect(dsn, **kw):
+        attempts.append(dsn)
+        if len(attempts) > 1:
+            raise psycopg.OperationalError("starting up")
+        return Session(lambda q: (0, D(0)))
+
+    monkeypatch.setattr(psycopg, "connect", connect)
+    monkeypatch.setenv("PG_DSN", "postgresql://x/ltw")
+    clock = iter(range(0, 10_000, 5))
+    monkeypatch.setattr(common.time, "monotonic", lambda: next(clock))
+    monkeypatch.setattr(common.time, "sleep", lambda s: None)
+    monkeypatch.setattr(common, "during_replay", lambda *a: common.Replay(5, 0, True, None))
+    with pytest.raises(psycopg.OperationalError):
+        common.replay_drill(SimpleNamespace(day="d", after=1, hold=None, settle=1), None, None, 7)
+    assert 1 < len(attempts) < 100
+
+
+def test_backlog_reaches_the_broker_through_the_devenv_default_when_the_env_is_unset(
+    monkeypatch,
+):
+    urls = []
+
+    class FakeStream:
+        def __init__(self, url):
+            urls.append(url)
+
+        def tail_offset(self, name):
+            return 10
+
+        def close(self):
+            pass
+
+    monkeypatch.delenv("LTW_AMQP_URL", raising=False)
+    monkeypatch.setattr(rmq, "Stream", FakeStream)
+    conn = Session(lambda q: (4,))
+    assert common.backlog(conn) == 6
+    assert urls == [devenv.AMQP]
