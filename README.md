@@ -5,8 +5,8 @@ OpenTelemetry GenAI spans. A Collector redacts them and puts them on a RabbitMQ 
 writes them to a Parquet lake. A modeler builds cost marts in Postgres, and Spark builds a daily
 mart. A Claude judge scores the answers. A regression gate uses the judge only for rubric items
 that agree with human labels. The traffic is real: one month of WildChat-1M (February 2024)
-replayed with its original event time, plus a live Claude agent. The services run in Docker. The command-line
-tools run on the same host.
+replayed with its original event time, plus a live Claude agent. The services run in Docker.
+The command-line tools run on the same host.
 
 ![Animated capture: the Grafana dashboard for 2024-02-20 while make replay DAY=2024-02-20 runs a
 second time; the mart numbers do not change](docs/demo/demo.gif)
@@ -226,9 +226,10 @@ ungated, and the reason that kappa 0.190 is not good enough.
 
 Each drill injects one fault, then checks the result against the clean run. All five pass on the
 fixed harness. The first run found four defects in the drill code and one in the pipeline: the
-monitor stopped when Postgres went down. All five are fixed, and the rerun passes. The first run is in
-[07-drills.txt](docs/evidence/M3.1/07-drills.txt). The rerun is in
-[07b-drills-fixed.txt](docs/evidence/M3.1/07b-drills-fixed.txt).
+monitor stopped when Postgres went down. All five are fixed, and the rerun passes. The first
+run is in [07-drills.txt](docs/evidence/M3.1/07-drills.txt). The rerun is in
+[07b-drills-fixed.txt](docs/evidence/M3.1/07b-drills-fixed.txt) and
+[07c-rmq-restart.txt](docs/evidence/M3.1/07c-rmq-restart.txt).
 
 | Fault | What the drill does | Check | Result |
 |---|---|---|---|
