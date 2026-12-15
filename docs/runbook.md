@@ -110,13 +110,16 @@ fault: the drill FAILs `fault_injected`, never passes. `lander_crash` also FAILs
 when the kill left no `.tmp` and no unmanifested span file, and checks `landing_orphans` lists
 the unmanifested files. `late_child` reads the `late_spans` metric total before it starts and checks the difference.
 
-`price` runs design section 9 steps 1-6 end to end and undoes in a `finally`. If the process died
+`price` runs design section 9 steps 1-6 end to end and undoes in a `finally`. It stops `ltw-modeler`
+first and starts it again at the end, because the running loop holds the modeler advisory lock for
+life and `--reprice` exits 4 beside it. If the process died
 between insert and undo, run `make drill NAME=price ARGS=--reprice`: it reprices February with
 default prices and checks `drill_priced` is 0. The drill row stays in `ref.price` as audit.
 
 Not covered by a drill run: the `trace_vs_gold` and gold-duplicate leg of `dup_export` (needs
-Spark `daily`). `late_child` builds its own 2-call trace with service.name `drill` through the producer
-path (a fake client, the real exporter), because real prompts rarely call the tool. It exports
+Spark `daily`). `late_child` builds its own 2-call trace with service.name `drill` through the
+producer path (a fake client, the real exporter), because real prompts rarely call the tool. It exports
 chat 1 and an `ltw.end_of_run` marker, waits for revision 1 in `mart.trace`, then exports chat 2
 as a late child and checks revision 2. The lander files service.name `drill` under source
-`other` (design section 6), so the hourly check reads `other` and traffic and assistant stay clean. Its usage log defaults to `data/drills/late_child.jsonl`.
+`other` (design section 6), so the hourly check reads `other` and traffic and assistant stay
+clean. Its usage log defaults to `data/drills/late_child.jsonl`.

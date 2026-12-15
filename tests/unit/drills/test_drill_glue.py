@@ -267,6 +267,7 @@ def price_run(monkeypatch, during15, args, after15=D("40")):
     router = Router({"group by 1, 2": [rows(D("40")), rows(during15), rows(after15)], "": [[]]})
     monkeypatch.setattr(price, "dev_conn", lambda: contextlib.nullcontext(Conn(router)))
     CALLS.clear()
+    monkeypatch.setattr(price, "docker", lambda *a: None)
     monkeypatch.setattr(
         price.subprocess,
         "run",
