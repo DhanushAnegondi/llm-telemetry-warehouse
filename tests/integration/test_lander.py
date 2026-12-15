@@ -210,11 +210,15 @@ def test_a_full_prefetch_window_flushes_instead_of_stalling(conn, tmp_path, monk
     assert [r[:2] for r in conn.execute(LEDGER).fetchall()] == [(0, 1), (2, 2)]
 
 
-def test_a_parent_span_id_of_the_wrong_length_takes_the_undecodable_path(conn, tmp_path):
-    bad = request(("traffic", [span(TRACE_A, CHAT_A, "chat", H05, H05, parent=b"\x01" * 4)]))
-    assert run(tmp_path, conn, (MSG_A, bad, MSG_B), stop_after=2) == 0
-    assert conn.execute(LEDGER).fetchall()[1] == (1, 1, 1, 0, 1, 0, 0, 0, 0)
-    assert conn.execute(ALERTS).fetchall() == [("undecodable", "page", "otlp_spans")]
+def test_a_parent_span_id_of_the_wrong_length_is_counted_invalid_and_its_sibling_lands(
+    conn, tmp_path
+):
+    bad = span(TRACE_A, CHAT_A, "chat", H05, H05, parent=b"\x01" * 4)
+    msg = request(("traffic", [bad, span(TRACE_A, ROOT_A, "chat_turn", H05, H05)]))
+    assert run(tmp_path, conn, (msg,), stop_after=0) == 0
+    assert conn.execute(LEDGER).fetchall() == [(0, 0, 1, 1, 0, 2, 1, 0, 1)]
+    assert conn.execute(ALERTS).fetchall() == []
+    assert manifest(conn) == [("spans", "traffic", 0, 0, 1)]
 
 
 def test_expiry_deletes_old_payload_files_and_rows_only(conn, tmp_path):

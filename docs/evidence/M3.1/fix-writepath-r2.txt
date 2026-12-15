@@ -1,0 +1,15 @@
+M3.1 write path round 2 (Sol C1 review fixes). run_id 2026-12-15-M3.1f4, agent etl-developer
+git head at start: 2a3b94f
+date: 2026-12-15T01:55:03Z
+RED = new test against the code before the item's fix; GREEN = after. Commands run from the repo root.
+
+== 1 RED (otlp.py raises DecodeError on a wrong-length parent)
+$ uv run pytest tests/unit/telemetry/test_otlp.py::test_a_parent_span_id_of_the_wrong_length_is_an_invalid_span_and_its_sibling_lands tests/integration/test_lander.py::test_a_parent_span_id_of_the_wrong_length_is_counted_invalid_and_its_sibling_lands -q
+E                       google.protobuf.message.DecodeError: parent_span_id of 4 bytes
+FAILED tests/unit/telemetry/test_otlp.py::test_a_parent_span_id_of_the_wrong_length_is_an_invalid_span_and_its_sibling_lands
+FAILED tests/integration/test_lander.py::test_a_parent_span_id_of_the_wrong_length_is_counted_invalid_and_its_sibling_lands
+2 failed in 1.84s
+== 1 GREEN
+$ uv run pytest tests/unit/telemetry/test_otlp.py tests/integration/test_lander.py -q
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+32 passed, 1 warning in 21.24s

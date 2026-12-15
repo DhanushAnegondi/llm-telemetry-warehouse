@@ -5,7 +5,6 @@ import re
 from collections import Counter
 from dataclasses import dataclass, replace
 
-from google.protobuf.message import DecodeError
 from opentelemetry.proto.collector.trace.v1.trace_service_pb2 import ExportTraceServiceRequest
 from opentelemetry.proto.common.v1.common_pb2 import AnyValue
 
@@ -197,13 +196,12 @@ def decode(body: bytes, offset: int, pats: list[re.Pattern[str]]) -> Decoded:
                 if (
                     len(s.trace_id) != 16
                     or len(s.span_id) != 8
+                    or len(s.parent_span_id) not in (0, 8)
                     or not any(s.trace_id)
                     or not any(s.span_id)
                 ):
                     counts["spans_invalid"] += 1
                     continue
-                if len(s.parent_span_id) not in (0, 8):
-                    raise DecodeError(f"parent_span_id of {len(s.parent_span_id)} bytes")
                 typed: dict[str, object] = {}
                 extra: dict[str, object] = {}
                 content: dict[str, object] = {}

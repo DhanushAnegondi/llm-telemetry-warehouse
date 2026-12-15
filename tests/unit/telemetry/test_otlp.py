@@ -158,10 +158,12 @@ def test_keep_payload_rules_on_the_sample_trace_with_bucket_30(change, kept):
     assert otlp.keep_payload(replace(chat, **change)) is kept
 
 
-def test_parent_span_id_of_the_wrong_length_is_undecodable():
-    body = request(("traffic", [span(TRACE_A, CHAT_A, "chat", H05, H05, parent=b"\x01" * 4)]))
-    with pytest.raises(DecodeError):
-        otlp.decode(body, 12, PATS)
+def test_a_parent_span_id_of_the_wrong_length_is_an_invalid_span_and_its_sibling_lands():
+    bad = span(TRACE_A, CHAT_A, "chat", H05, H05, parent=b"\x01" * 4)
+    good = span(TRACE_A, ROOT_A, "chat_turn", H05, H05)
+    d = otlp.decode(request(("traffic", [bad, good])), 12, PATS)
+    assert [s.span_id for s in d.spans] == [ROOT_A]
+    assert d.counts == {"spans_decoded": 2, "spans_invalid": 1}
 
 
 def test_all_zero_parent_span_id_is_a_root():
