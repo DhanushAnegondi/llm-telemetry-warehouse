@@ -29,7 +29,7 @@ Every row links to a file with the commands and the verbatim output.
 | Data quality | 18 of 19 checks pass; `landing_orphans` warns on 52 files left by the crash drills | [06-checks.txt](docs/evidence/M3.1/06-checks.txt), [10-after-drills.txt](docs/evidence/M3.1/10-after-drills.txt) |
 | Service levels | 5 of 5 pass: freshness p95 232 s, Grafana panels p95 81 ms, 0 duplicate spans, invoice difference 0% | [09-slo.txt](docs/evidence/M3.1/09-slo.txt) |
 | Failure drills | 5 of 5 pass | [07b-drills-fixed.txt](docs/evidence/M3.1/07b-drills-fixed.txt) |
-| The judge agrees with human labels | Cohen's kappa 0.306, 0.190 and 0.374 against a target of 0.7 | [calibration.md](docs/evidence/M1.10/calibration.md) |
+| The judge does not reach the human-agreement target (a miss) | Cohen's kappa 0.306, 0.190 and 0.374 against a target of 0.7 | [calibration.md](docs/evidence/M1.10/calibration.md) |
 | The gate is closed by design | No item is gated. A planted bad prompt moves `answers_request` by -0.141. A no-change prompt moves it by 0.000 | [08-gate.txt](docs/evidence/M3.1/08-gate.txt) |
 | Live agent cost | $0.0377 for 150 traces | [00-summary.md](docs/evidence/M3.1/00-summary.md) |
 | A fresh gate run is too expensive | $18.62 against a $15 guard (a miss) | [09-slo.txt](docs/evidence/M3.1/09-slo.txt) |
