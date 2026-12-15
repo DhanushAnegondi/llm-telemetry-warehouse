@@ -46,4 +46,4 @@ totals: calls=2604 input_tokens=5472120 output_tokens=1143557 cost_usd=72.695571
 other_models: none (0 calls)
 runtime_s: 1.46
 peak_rss_mb: 229.2
-lead rerun after lint-only edit (UTC alias, zip strict=True): exit 0, sha256 69950983cfff59a888ca6bcd8a8bd986a578de3bb88f638a5d61e063d7f8fdab (unchanged)
+rerun after lint-only edit (UTC alias, zip strict=True): exit 0, sha256 69950983cfff59a888ca6bcd8a8bd986a578de3bb88f638a5d61e063d7f8fdab (unchanged)

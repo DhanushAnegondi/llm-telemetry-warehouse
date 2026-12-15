@@ -1,4 +1,4 @@
-M3.1 after the fixed drills: daily for the March drill days, then dq. run_id 2026-12-15-M3.1-close head ffbd2da start 2026-12-15T01:33:19Z
+M3.1 after the fixed drills: daily for the March drill days, then dq. head ffbd2da start 2026-12-15T01:33:19Z
 $ make daily DAY=2024-03-05 SOURCE=traffic
 gold run-2523-1a1c0b1bc57d rows=4539 traces=4539 seconds=29.7
 load-daily day=2024-03-05 source=traffic upserted=107 deleted=0

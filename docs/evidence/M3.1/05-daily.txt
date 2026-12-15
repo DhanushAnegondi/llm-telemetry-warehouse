@@ -1,4 +1,4 @@
-M3.1 step 5 daily, run_id 2026-12-14-M3.1-r2
+M3.1 step 5 daily
 git head c36a076a33a2f90585fee3e4c6b585c4ede5f948
 start 23:16:16Z (first day); file written 2026-12-14T23:32:03Z
 PG_DSN = scripts/drills/devenv.py app_dsn('ltw') (ltw_app role), exported without printing

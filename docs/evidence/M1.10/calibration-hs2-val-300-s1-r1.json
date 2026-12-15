@@ -108,7 +108,7 @@
  "pair_prompt_sha256": "e9fc2383fa3d20575bcd8d1014e878aa228d96ac6abee5b79e0c4f4cdfaced06",
  "run_at": "2026-12-14T21:02:40+00:00",
  "commit": "44da0fab052f05613f868462eda1e32b42d34926",
- "command": "python -m evals calibrate --labels data/labels/hs2-val-300-s1.jsonl --pairs /home/user/Downloads/Vertical/llm-telemetry-warehouse/data/raw/helpsteer2/validation.jsonl.gz --out docs/evidence/M1.10 --budget 6",
+ "command": "python -m evals calibrate --labels data/labels/hs2-val-300-s1.jsonl --pairs data/raw/helpsteer2/validation.jsonl.gz --out docs/evidence/M1.10 --budget 6",
  "sdk": "2.21.0",
  "python": "3.12.3",
  "usage": {

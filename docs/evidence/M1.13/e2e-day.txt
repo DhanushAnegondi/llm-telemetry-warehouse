@@ -1,4 +1,4 @@
-M1.13 e2e day 2024-02-17, run_id 2026-12-14-M1.13
+M1.13 e2e day 2024-02-17
 == before replay (lander and modeler just started, nothing committed yet) ==
 --- stream
 Listing queues for vhost / ...

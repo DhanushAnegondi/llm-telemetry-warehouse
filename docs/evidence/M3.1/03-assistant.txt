@@ -1,4 +1,4 @@
-M3.1 step 2 live agent, run_id 2026-12-14-M3.1-r2
+M3.1 step 2 live agent
 git head c36a076a33a2f90585fee3e4c6b585c4ede5f948
 file written 2026-12-14T23:00:24Z; run start 2026-12-14T22:53:10Z
 old data/assistant/usage.jsonl moved to data/assistant/usage.r1-2026-12-14T2202Z.jsonl before the run

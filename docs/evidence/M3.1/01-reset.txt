@@ -1,4 +1,4 @@
-M3.1 step 1 baseline, run_id 2026-12-14-M3.1-r2
+M3.1 step 1 baseline
 git head c36a076a33a2f90585fee3e4c6b585c4ede5f948 (fix(writepath): collector skips id keys; lander dead-letters decode errors only)
 start 2026-12-14T22:52:45Z
 reset by lead at about 22:50Z per runbook steps 1-7 (L-210); this file records the state after

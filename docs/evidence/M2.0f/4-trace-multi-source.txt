@@ -1,5 +1,5 @@
 == RED: parent code has no check file
-$ (cd /tmp/claude-1000/-home-user-Downloads-Vertical/cf5a6817-807b-4410-991b-36dd8edb24ec/scratchpad/parent) /home/user/Downloads/Vertical/llm-telemetry-warehouse/.claude/worktrees/agent-a2c9846f017f231f2/.venv/bin/python -m pytest -q -p no:cacheprovider tests/integration/test_dq_checks.py -k trace_multi_source
+$ (cd <scratch>) .venv/bin/python -m pytest -q -p no:cacheprovider tests/integration/test_dq_checks.py -k trace_multi_source
 >       assert rows_of(db, "trace_multi_source") == []
                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 tests/integration/test_dq_checks.py:1398: 
@@ -16,12 +16,12 @@ FAILED tests/integration/test_dq_checks.py::test_trace_multi_source_names_a_trac
 1 failed, 87 deselected in 0.41s
 exit=1
 == GREEN: fix
-$ (cd /home/user/Downloads/Vertical/llm-telemetry-warehouse/.claude/worktrees/agent-a2c9846f017f231f2) /home/user/Downloads/Vertical/llm-telemetry-warehouse/.claude/worktrees/agent-a2c9846f017f231f2/.venv/bin/python -m pytest -q -p no:cacheprovider tests/integration/test_dq_checks.py -k trace_multi_source
+$ (cd .) .venv/bin/python -m pytest -q -p no:cacheprovider tests/integration/test_dq_checks.py -k trace_multi_source
 .                                                                        [100%]
 1 passed, 87 deselected in 0.19s
 exit=0
 == MUTANT: <> flipped to =
-$ (cd /home/user/Downloads/Vertical/llm-telemetry-warehouse/.claude/worktrees/agent-a2c9846f017f231f2) /home/user/Downloads/Vertical/llm-telemetry-warehouse/.claude/worktrees/agent-a2c9846f017f231f2/.venv/bin/python -m pytest -q -p no:cacheprovider tests/integration/test_dq_checks.py -k trace_multi_source
+$ (cd .) .venv/bin/python -m pytest -q -p no:cacheprovider tests/integration/test_dq_checks.py -k trace_multi_source
     def test_trace_multi_source_names_a_trace_built_from_files_of_two_sources(db):
         landing(db.conn, "other", "2024-02-17T05:00", 0)
         landing(db.conn, "traffic", "2024-02-17T05:00", 1)

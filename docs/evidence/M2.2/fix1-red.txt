@@ -10,7 +10,7 @@ tmp_path = PosixPath('/tmp/pytest-of-user/pytest-403/test_skipped_integration_fa
 >       assert code == 1
 E       assert 0 == 1
 
-/home/user/Downloads/Vertical/llm-telemetry-warehouse/.claude/worktrees/agent-a29f2ffa4287fad06/tests/unit/test_ci.py:23: AssertionError
+tests/unit/test_ci.py:23: AssertionError
 ----------------------------- Captured stdout call -----------------------------
 == unit: true
 CI SKIP integration: dev stack not up: postgres 127.0.0.1:55432 unreachable
@@ -29,7 +29,7 @@ E
 E         - partial
 E         + success
 
-/home/user/Downloads/Vertical/llm-telemetry-warehouse/.claude/worktrees/agent-a29f2ffa4287fad06/tests/unit/test_ci.py:30: AssertionError
+tests/unit/test_ci.py:30: AssertionError
 ----------------------------- Captured stdout call -----------------------------
 == unit: true
 CI SKIP integration: dev stack not up: postgres 127.0.0.1:55432 unreachable

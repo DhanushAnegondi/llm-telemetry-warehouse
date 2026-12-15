@@ -237,7 +237,7 @@ run is in [07-drills.txt](docs/evidence/M3.1/07-drills.txt). The rerun is in
 | Mid-month price change | Adds a drill price from the 15th, reprices February, then undoes it | Days before the 15th unchanged, days from the 15th at the drill rate, undo restores, `drill_priced` 0 | PASS 5/5 |
 | Postgres down | Stops `ltw-postgres` during a day replay | Trace count 4,517 equals `turns_sent`, 0 spans dropped, stream backlog 0 | PASS 5/5 |
 | Lander crash | Kills the lander with `kill -9` during a file write | Trace count 5,108 equals `turns_sent`, cost $155.1031915 equals the clean run, `landing_orphans` lists all 26 unmanifested span files (7 from this kill, 19 from the earlier `pg_down` runs) | PASS 8/8 |
-| RabbitMQ restart | Restarts `ltw-rabbitmq` during a day replay | Trace count 4,363 equals `turns_sent`, 0 spans dropped, stream backlog 0 | PASS 5/5 |
+| RabbitMQ restart | Restarts `ltw-rabbitmq` during a day replay (2024-03-15) | Trace count 5,441 equals `turns_sent`, 0 spans dropped, stream backlog 0 | PASS 5/5 |
 
 The drill code is in `scripts/drills/`. The `make drill` command in [Run it](#run-it) starts one.
 
@@ -245,6 +245,7 @@ The drill code is in `scripts/drills/`. The `make drill` command in [Run it](#ru
 
 | Miss | Detail | Evidence |
 |---|---|---|
+| The judge does not agree with people well enough | The final rubric reached Cohen's kappa 0.306 (`answers_request`), 0.190 (`correct`) and 0.374 (`coherent`). The target is 0.7, fixed before any run. No item can gate, so the gate fails closed, also on a no-change prompt. The deltas are reported as ungated. | [calibration.md](docs/evidence/M1.10/calibration.md), [decisions.md](docs/decisions.md) (D-020) |
 | The gate costs too much | A fresh gate run costs $18.62 (baseline $7.90, candidate $10.71). The guard is $15. Each item carries the whole conversation: 5,812 input tokens on average against 450 planned. The judge is about 90% of the cost. | [09-slo.txt](docs/evidence/M3.1/09-slo.txt), [00-summary.md](docs/evidence/M3.1/00-summary.md) |
 | The no-change control fails on `correct` | `correct` moved by -0.032 with no prompt change. The item stays ungated. | [gate-noop.json](docs/evidence/M3.1/gate-noop.json) |
 | The phone pattern misses one separator | The Collector (RE2) and the lander (Python) share the digit class `\p{Nd}` and the separators `[\t\n\f\r\p{Zs}.-]` plus escaped `\n`, `\r` and `\t`. A phone number split by a line separator (U+2028) passes both. | [fix-writepath-r2.txt](docs/evidence/M3.1/fix-writepath-r2.txt) |
@@ -369,5 +370,5 @@ sql/              migrations, modeler SQL     docker/         images and migrati
 grafana/          provisioned dashboard       oracle/         independent invoice recompute
 scripts/          drills, price loader, labels
 tests/            unit and integration
-docs/             design, interfaces, runbook, figures, evidence, sources
+docs/             design, decisions, interfaces, runbook, figures, evidence, sources
 ```

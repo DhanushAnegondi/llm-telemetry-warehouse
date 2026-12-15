@@ -1,4 +1,4 @@
-M3.1 step 7 drills, run_id 2026-12-14-M3.1-r2
+M3.1 step 7 drills
 git head c36a076a33a2f90585fee3e4c6b585c4ede5f948
 start 2026-12-14T23:34:41Z (first drill); file written 2026-12-15T00:08:22Z
 env: PG_DSN = devenv app_dsn('ltw'), LTW_LAKE, LTW_PAYLOADS, LTW_DATA; LTW_AMQP_URL = devenv AMQP from lander_crash attempt 2 on
@@ -33,7 +33,7 @@ $ select hour, source, calls, cost_usd from mart.cost_hourly where source = 'oth
 (1 row)
 
 the hour the drill wanted holds calls 2 under source 'other': the pipeline restated the late child; only the
-check's filter is wrong. Owner: pipeline-tester (scripts/drills). Not patched here.
+check's filter is wrong. Owner: scripts/drills. Not patched here.
 
 == 2. price: attempt 1 FAIL (crash), attempt 2 PASS 5/5 with the modeler service stopped
 $ make drill NAME=price   (attempt 1)
@@ -47,14 +47,14 @@ modeler: lock held by another runner
 Traceback (most recent call last):
     modeler(drill=True)
     subprocess.run([*cmd, *extra], check=True, cwd=ROOT, env=env)
-subprocess.CalledProcessError: Command '['/home/user/Downloads/Vertical/llm-telemetry-warehouse/.venv/bin/python3', '-m', 'telemetry', 'modeler', '--reprice', '--from', '2024-02-01', '--to', '2024-03-01']' returned non-zero exit status 4.
+subprocess.CalledProcessError: Command '['.venv/bin/python3', '-m', 'telemetry', 'modeler', '--reprice', '--from', '2024-02-01', '--to', '2024-03-01']' returned non-zero exit status 4.
 During handling of the above exception, another exception occurred:
 Traceback (most recent call last):
     sys.exit(main())
     return report(a.name, mod.run(a))
     modeler()
     subprocess.run([*cmd, *extra], check=True, cwd=ROOT, env=env)
-subprocess.CalledProcessError: Command '['/home/user/Downloads/Vertical/llm-telemetry-warehouse/.venv/bin/python3', '-m', 'telemetry', 'modeler', '--reprice', '--from', '2024-02-01', '--to', '2024-03-01']' returned non-zero exit status 4.
+subprocess.CalledProcessError: Command '['.venv/bin/python3', '-m', 'telemetry', 'modeler', '--reprice', '--from', '2024-02-01', '--to', '2024-03-01']' returned non-zero exit status 4.
 drill price: Mid-month price change
 make: *** [Makefile:77: drill] Error 1
 exit=2
@@ -154,7 +154,7 @@ end 2026-12-14T23:55:20Z
 same SAW twice (kill_mid_write 0): stopped. Recovery checks pass on both days (traces = turns_sent, cost =
 clean run to the 1e-7, backlog 0). Cause (hypothesis, unverified): the kill fires at a fixed --after 20 s and
 the lander writes a file only at a flush, a short window, so a SIGKILL rarely lands inside a write.
-Owner: pipeline-tester (kill timing), not a lander defect shown by this run.
+Owner: scripts/drills (kill timing), not a lander defect shown by this run.
 
 == 4. pg_down 2024-03-06: FAIL (harness crash after restore)
 start 2026-12-14T23:55:27Z
@@ -187,7 +187,7 @@ $ select count(*) traces, sum(n_calls) calls, sum(cost_usd) cost, sum(cost_usd) 
    4742 |  4742 | 116.989292000000 |   0.000000000000
 (1 row)
 
-not retried: the brief gives extra attempts to lander_crash only, and the race would repeat.
+not retried: the plan gives extra attempts to lander_crash only, and the race would repeat.
 
 == 5. rmq_restart 2024-03-07: PASS 5/5
 start 2026-12-15T00:05:35Z
@@ -232,32 +232,32 @@ INSERT 0 0
 modeler: lock held by another runner
 modeler: lock held by another runner
 Traceback (most recent call last):
-  File "/home/user/Downloads/Vertical/llm-telemetry-warehouse/scripts/drills/price.py", line 74, in run
+  File "scripts/drills/price.py", line 74, in run
     modeler(drill=True)
-  File "/home/user/Downloads/Vertical/llm-telemetry-warehouse/scripts/drills/price.py", line 54, in modeler
+  File "scripts/drills/price.py", line 54, in modeler
     subprocess.run([*cmd, *extra], check=True, cwd=ROOT, env=env)
   File "/usr/lib/python3.12/subprocess.py", line 571, in run
     raise CalledProcessError(retcode, process.args,
-subprocess.CalledProcessError: Command '['/home/user/Downloads/Vertical/llm-telemetry-warehouse/.venv/bin/python3', '-m', 'telemetry', 'modeler', '--reprice', '--from', '2024-02-01', '--to', '2024-03-01']' returned non-zero exit status 4.
+subprocess.CalledProcessError: Command '['.venv/bin/python3', '-m', 'telemetry', 'modeler', '--reprice', '--from', '2024-02-01', '--to', '2024-03-01']' returned non-zero exit status 4.
 
 During handling of the above exception, another exception occurred:
 
 Traceback (most recent call last):
   File "<frozen runpy>", line 198, in _run_module_as_main
   File "<frozen runpy>", line 88, in _run_code
-  File "/home/user/Downloads/Vertical/llm-telemetry-warehouse/scripts/drills/__main__.py", line 33, in <module>
+  File "scripts/drills/__main__.py", line 33, in <module>
     sys.exit(main())
              ^^^^^^
-  File "/home/user/Downloads/Vertical/llm-telemetry-warehouse/scripts/drills/__main__.py", line 29, in main
+  File "scripts/drills/__main__.py", line 29, in main
     return report(a.name, mod.run(a))
                           ^^^^^^^^^^
-  File "/home/user/Downloads/Vertical/llm-telemetry-warehouse/scripts/drills/price.py", line 77, in run
+  File "scripts/drills/price.py", line 77, in run
     modeler()
-  File "/home/user/Downloads/Vertical/llm-telemetry-warehouse/scripts/drills/price.py", line 54, in modeler
+  File "scripts/drills/price.py", line 54, in modeler
     subprocess.run([*cmd, *extra], check=True, cwd=ROOT, env=env)
   File "/usr/lib/python3.12/subprocess.py", line 571, in run
     raise CalledProcessError(retcode, process.args,
-subprocess.CalledProcessError: Command '['/home/user/Downloads/Vertical/llm-telemetry-warehouse/.venv/bin/python3', '-m', 'telemetry', 'modeler', '--reprice', '--from', '2024-02-01', '--to', '2024-03-01']' returned non-zero exit status 4.
+subprocess.CalledProcessError: Command '['.venv/bin/python3', '-m', 'telemetry', 'modeler', '--reprice', '--from', '2024-02-01', '--to', '2024-03-01']' returned non-zero exit status 4.
 drill price: Mid-month price change
 make: *** [Makefile:77: drill] Error 1
 exit=2
@@ -269,25 +269,25 @@ uv run python -m scripts.drills lander_crash --day 2024-03-05 --clean-cost 134.7
 Traceback (most recent call last):
   File "<frozen runpy>", line 198, in _run_module_as_main
   File "<frozen runpy>", line 88, in _run_code
-  File "/home/user/Downloads/Vertical/llm-telemetry-warehouse/scripts/drills/__main__.py", line 33, in <module>
+  File "scripts/drills/__main__.py", line 33, in <module>
     sys.exit(main())
              ^^^^^^
-  File "/home/user/Downloads/Vertical/llm-telemetry-warehouse/scripts/drills/__main__.py", line 29, in main
+  File "scripts/drills/__main__.py", line 29, in main
     return report(a.name, mod.run(a))
                           ^^^^^^^^^^
-  File "/home/user/Downloads/Vertical/llm-telemetry-warehouse/scripts/drills/lander_crash.py", line 59, in run
+  File "scripts/drills/lander_crash.py", line 59, in run
     rep, base, traces, lag, cost = replay_drill(
                                    ^^^^^^^^^^^^^
-  File "/home/user/Downloads/Vertical/llm-telemetry-warehouse/scripts/drills/common.py", line 155, in replay_drill
+  File "scripts/drills/common.py", line 155, in replay_drill
     lag = wait_until(lambda: backlog(conn), 0, args.settle)
           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  File "/home/user/Downloads/Vertical/llm-telemetry-warehouse/scripts/drills/common.py", line 116, in wait_until
+  File "scripts/drills/common.py", line 116, in wait_until
     deadline, got = time.monotonic() + timeout_s, probe()
                                                   ^^^^^^^
-  File "/home/user/Downloads/Vertical/llm-telemetry-warehouse/scripts/drills/common.py", line 155, in <lambda>
+  File "scripts/drills/common.py", line 155, in <lambda>
     lag = wait_until(lambda: backlog(conn), 0, args.settle)
                              ^^^^^^^^^^^^^
-  File "/home/user/Downloads/Vertical/llm-telemetry-warehouse/scripts/drills/common.py", line 136, in backlog
+  File "scripts/drills/common.py", line 136, in backlog
     s = Stream(os.environ["LTW_AMQP_URL"])
                ~~~~~~~~~~^^^^^^^^^^^^^^^^
   File "<frozen os>", line 685, in __getitem__
@@ -303,22 +303,22 @@ uv run python -m scripts.drills pg_down --day 2024-03-06
 Traceback (most recent call last):
   File "<frozen runpy>", line 198, in _run_module_as_main
   File "<frozen runpy>", line 88, in _run_code
-  File "/home/user/Downloads/Vertical/llm-telemetry-warehouse/scripts/drills/__main__.py", line 33, in <module>
+  File "scripts/drills/__main__.py", line 33, in <module>
     sys.exit(main())
              ^^^^^^
-  File "/home/user/Downloads/Vertical/llm-telemetry-warehouse/scripts/drills/__main__.py", line 29, in main
+  File "scripts/drills/__main__.py", line 29, in main
     return report(a.name, mod.run(a))
                           ^^^^^^^^^^
-  File "/home/user/Downloads/Vertical/llm-telemetry-warehouse/scripts/drills/pg_down.py", line 9, in run
+  File "scripts/drills/pg_down.py", line 9, in run
     rep, base, traces, lag, _ = replay_drill(
                                 ^^^^^^^^^^^^^
-  File "/home/user/Downloads/Vertical/llm-telemetry-warehouse/scripts/drills/common.py", line 153, in replay_drill
+  File "scripts/drills/common.py", line 153, in replay_drill
     with dev_conn() as conn:
          ^^^^^^^^^^
-  File "/home/user/Downloads/Vertical/llm-telemetry-warehouse/scripts/drills/common.py", line 76, in dev_conn
+  File "scripts/drills/common.py", line 76, in dev_conn
     return psycopg.connect(dsn, autocommit=True, connect_timeout=5)
            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  File "/home/user/Downloads/Vertical/llm-telemetry-warehouse/.venv/lib/python3.12/site-packages/psycopg/connection.py", line 126, in connect
+  File ".venv/lib/python3.12/site-packages/psycopg/connection.py", line 126, in connect
     raise last_ex.with_traceback(None)
 psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 55432 failed: server closed the connection unexpectedly
 	This probably means the server terminated abnormally

@@ -1,4 +1,4 @@
-# docs/demo/demo.gif: source run, run_id 2026-12-15-M4.2
+# docs/demo/demo.gif: source run
 revision 19db8b2, dev stack on one host, 2026-12-15 01:46Z to 01:49Z
 day replayed: 2024-02-20 (already held 4,209 traffic traces: replay is a second send)
 frames: Grafana dashboard ltw-ai12 (http://127.0.0.1:3300, range 2024-02-20 UTC), 8 screenshots
@@ -42,7 +42,7 @@ otlp_spans	2014	stream
 2026-12-15T01:46:36Z
 $ make replay DAY=2024-02-20
 test -n "2024-02-20"
-OTEL_EXPORTER_OTLP_ENDPOINT=http://127.0.0.1:4318 uv run python -m traffic --month 2024-02 --day 2024-02-20 --root /home/user/Downloads/Vertical/llm-telemetry-warehouse/data/raw --run r-2024-02-20
+OTEL_EXPORTER_OTLP_ENDPOINT=http://127.0.0.1:4318 uv run python -m traffic --month 2024-02 --day 2024-02-20 --root data/raw --run r-2024-02-20
 run=r-2024-02-20 turns_sent=4209 spans_dropped=0 export_failures=0
 exit=0
 2026-12-15T01:48:09Z

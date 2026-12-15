@@ -1,4 +1,4 @@
-M1.10 fix1 (run_id 2026-12-14-M1.10-fix1): RED, tests written before the fixes
+M1.10 fix1: RED, tests written before the fixes
 command: uv run pytest tests/unit/evals tests/unit/assistant/test_assistant_agent.py tests/integration/test_evals.py -q
 item map: 1 path=test_the_path_is_relative..., test_sample_redact... | 2 test_run_budget_* | 3 test_the_reserve_bounds... | 4 test_baseline_reuse..., test_a_run_with_no_judgments... | 5,10 test_sampler_reads_only_listed... | 6 test_turns_*, test_the_judge_sees..., test_prior_turns..., test_gate_harness... | 7 test_a_new_label_set..., test_sensitivity... | 8 test_after_a_budget_stop... | 9 test_a_registered_version..., test_version_numbers... | 10 test_an_empty_window_allocates_nothing PASSED before the fix: allocate({}) never divides (empty dict comprehension), so no ZeroDivisionError reproduced; kept as a guard | 11 test_pair_verdicts...
 

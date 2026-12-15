@@ -81,7 +81,7 @@ url: https://github.com/open-telemetry/opentelemetry-collector-contrib/blob/v0.1
 version: v0.167.0
 fetched: 2026-12-14
 quote: "If omitted, the default exchange is used which routes to a queue with the same as the routing key."
-note: Pages checked: exporter README, config.go, factory.go, internal/publisher/publisher.go, marshaler.go. integration_test.go was read by the fact-checker: ordinary queue only, no stream coverage.
+note: Pages checked: exporter README, config.go, factory.go, internal/publisher/publisher.go, marshaler.go. integration_test.go was read in the fact check: ordinary queue only, no stream coverage.
 
 ## C3 Processors
 

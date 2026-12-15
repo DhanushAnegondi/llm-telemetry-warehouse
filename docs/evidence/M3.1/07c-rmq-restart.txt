@@ -1,4 +1,4 @@
-M3.1 governor C3: rmq_restart rerun at the final drill code. run_id 2026-12-15-M3.1-C3, head 0d50c59, start 2026-12-15T02:07:47Z
+M3.1 review C3: rmq_restart rerun at the final drill code, head 0d50c59, start 2026-12-15T02:07:47Z
 $ make drill NAME=rmq_restart ARGS='--day 2024-03-15'
 uv run python -m scripts.drills rmq_restart --day 2024-03-15
 drill rmq_restart: RabbitMQ restart

@@ -1,7 +1,7 @@
-M3.1 step 6 checks, run_id 2026-12-14-M3.1-r2
+M3.1 step 6 checks
 git head c36a076a33a2f90585fee3e4c6b585c4ede5f948
 start 2026-12-14T23:32:06Z (first dq run); file written 2026-12-14T23:34:36Z
-== dq run 1: PG_DSN, LTW_LAKE, LTW_PAYLOADS, LTW_DATA set (brief's list)
+== dq run 1: PG_DSN, LTW_LAKE, LTW_PAYLOADS, LTW_DATA set (runbook list)
 $ make dq
 DQ_CHECKS_DIR=dq/checks uv run python -m dqkit
 pass error assistant_usage 0

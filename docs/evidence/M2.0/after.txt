@@ -1,15 +1,15 @@
-M2.0 after clean rerun, run_id 2026-12-14-M2.0, 2026-12-14T21:21:10Z, main 0d8c0b4, 
+M2.0 after clean rerun, 2026-12-14T21:21:10Z, main 0d8c0b4, 
 telemetry/spark/collector/sql unchanged since ea20c1d: yes
 == replay
 run=r-2024-02-17 turns_sent=2604 spans_dropped=0 export_failures=0
 exit=0
 == daily (make daily DAY=2024-02-17 SOURCE=traffic)
-inputs=$(LTW_LAKE=/home/user/Downloads/Vertical/llm-telemetry-warehouse/data/lake uv run python -m 
+inputs=$(LTW_LAKE=data/lake uv run python -m 
 telemetry daily-inputs --day 2024-02-17 --source traffic) \
 && docker compose --profile spark run --rm --build spark --inputs 
-/data/lake/${inputs#/home/user/Downloads/Vertical/llm-telemetry-warehouse/data/lake/} \
+/data/lake/${inputs#data/lake/} \
 && run=$(basename $inputs .json) \
-&& LTW_LAKE=/home/user/Downloads/Vertical/llm-telemetry-warehouse/data/lake uv run python -m 
+&& LTW_LAKE=data/lake uv run python -m 
 telemetry load-daily --day 2024-02-17 --source traffic --run ${run#inputs-}
 
 
@@ -154,7 +154,7 @@ hit kind (pattern, why):
 == make dq (PG_DSN app role, LTW_LAKE, LTW_PAYLOADS, LTW_DATA=data; LTW_EVALS unset)
 DQ_CHECKS_DIR=dq/checks uv run python -m dqkit
 skip error assistant_usage 0 assistant usage log usage.jsonl not found under 
-LTW_DATA=/home/user/Downloads/Vertical/llm-telemetry-warehouse/data
+LTW_DATA=data
 pass warn bad_usage 0
 pass warn daily_stale 0
 pass error drill_priced 0
@@ -163,7 +163,7 @@ pass error event_time_range 0
 pass error hourly_equals_traces 0
 pass error hourly_vs_daily 0
 skip error invoice_month 0 invoice file openai-2024-02.csv not found under 
-LTW_DATA=/home/user/Downloads/Vertical/llm-telemetry-warehouse/data
+LTW_DATA=data
 pass error judge_fingerprint 0
 pass warn landing_orphans 0
 pass warn mixed_model_traces 0

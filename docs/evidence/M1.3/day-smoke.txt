@@ -1,7 +1,7 @@
-day smoke, run_id 2026-12-14-M1.3-int, start 2026-12-14T20:42:44Z
+day smoke, start 2026-12-14T20:42:44Z
 $ docker exec ltw-rabbitmq rabbitmqctl list_queues name messages
 before: otlp_spans	14
-$ OTEL_EXPORTER_OTLP_ENDPOINT=http://127.0.0.1:4318 /usr/bin/time -f "wall_s=%e max_rss_kb=%M" uv run python -m traffic --month 2024-02 --day 2024-02-17 --root /home/user/Downloads/Vertical/llm-telemetry-warehouse/data/raw --run r-2024-02-17-smoke --speed 1000
+$ OTEL_EXPORTER_OTLP_ENDPOINT=http://127.0.0.1:4318 /usr/bin/time -f "wall_s=%e max_rss_kb=%M" uv run python -m traffic --month 2024-02 --day 2024-02-17 --root data/raw --run r-2024-02-17-smoke --speed 1000
 run=r-2024-02-17-smoke turns_sent=2604 spans_dropped=0 export_failures=0
 wall_s=93.38 max_rss_kb=956172
 exit=0

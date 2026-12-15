@@ -2,9 +2,9 @@
       
       At index 0 diff: b'\x00\x00\x00\x00\x00\x00\x00\x00' != None
       Use -v to get more diff
-/home/user/Downloads/Vertical/llm-telemetry-warehouse/.claude/worktrees/agent-acc405354ba833707/tests/unit/telemetry/test_otlp.py:168: AssertionError: assert [b'\x00\x00\x...\x00\x00\x00'] == [None]
+tests/unit/telemetry/test_otlp.py:168: AssertionError: assert [b'\x00\x00\x...\x00\x00\x00'] == [None]
 E   pika.exceptions.StreamLostError: connection reset
-/home/user/Downloads/Vertical/llm-telemetry-warehouse/.claude/worktrees/agent-acc405354ba833707/tests/unit/telemetry/test_rmq.py:9: pika.exceptions.StreamLostError: connection reset
+tests/unit/telemetry/test_rmq.py:9: pika.exceptions.StreamLostError: connection reset
 =========================== short test summary info ============================
 FAILED tests/unit/telemetry/test_cost.py::test_cache_tokens_above_input_or_a_negative_count_is_unpriced
 FAILED tests/unit/telemetry/test_land.py::test_eor_is_capped_like_the_watermark

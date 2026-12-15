@@ -1,4 +1,4 @@
-M3.1 step 2 month replay, run_id 2026-12-14-M3.1-r2
+M3.1 step 2 month replay
 git head c36a076a33a2f90585fee3e4c6b585c4ede5f948
 file written 2026-12-14T23:14:17Z; run start 2026-12-14T22:53:07Z
 $ OTEL_EXPORTER_OTLP_ENDPOINT=http://127.0.0.1:4318 /usr/bin/time -v uv run python -m traffic --month 2024-02 --root data/raw --run r-2024-02-b --speed 2000

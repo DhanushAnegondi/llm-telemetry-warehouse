@@ -1,7 +1,6 @@
 # Design: AI-12 LLM telemetry warehouse and eval platform
 
-Status: proposed, fix round 1 applied (M0.3, data-architect, runs 2026-12-14-M0.3 and 2026-12-14-M0.3-fix1). Gate:
-`data-reviewer` (Neon) + Sol. ADRs: D-003..D-012 (architect) and D-015 (lead) in `ledger/decisions.md`. Formats and
+Status: built and run (M3.1); review fix round 1 applied. Decisions: [decisions.md](decisions.md). Formats and
 samples: [interfaces.md](interfaces.md). DDL drafts: `sql/migrations/0001..0005`. Review response: section 23.
 
 Labels on every number: **measured** (run on the real file or engine, command named), **cited** (source card id),
@@ -175,7 +174,7 @@ the end-to-end check is `mart.trace` count = `turns_sent` with `spans_dropped` r
 
 ## 4. Content, PII and the payload store (question 2)
 
-Decision (D-015, lead, after S-1): producers set `gen_ai.input.messages`, `gen_ai.output.messages`,
+Decision (D-015, after S-1): producers set `gen_ai.input.messages`, `gen_ai.output.messages`,
 `gen_ai.system_instructions`, `gen_ai.tool.call.arguments`, `gen_ai.tool.call.result` as JSON strings (the structured
 value of genai-14, serialized), with `SPAN_ONLY` capture. Recorded deviation: semconv-genai v0.1.0 requires structured
 AnyValue and removed the JSON-string fallback on spans (genai-14). Why: S-1 (exit 1) showed the redaction processor
@@ -393,7 +392,7 @@ than their daily run.
 
 ## 9. Invoice and reconciliation (question 6)
 
-Replay month: the independent invoice is written by the M3.2 oracle (Neon) from the raw WildChat parquet and the price
+Replay month: the independent invoice is written by the M3.2 oracle from the raw WildChat parquet and the price
 cards, with no import from `src/`: one CSV row per pinned model with calls, input, output, cached tokens and cost for
 turns with event time in [2024-02-01, 2024-03-01) UTC (88,837 calls, measured). WildChat records pinned versions, so
 prices are per pinned version and the alias cutover day is not needed. Est invoice from the probe totals over all
@@ -543,7 +542,7 @@ Pick A: same freshness within the SLO, less code, one dedup rule, recovery by re
 
 ## 14. DDL (question 11)
 
-Drafts in `sql/migrations/`, finished by the db-developer in M1.1: `0001_roles_schemas.sql` (schemas ref, mart, eval,
+Drafts in `sql/migrations/`, finished in M1.1: `0001_roles_schemas.sql` (schemas ref, mart, eval,
 ops; roles `ltw_app` writer and `ltw_reader`), `0002_ops.sql`, `0003_ref.sql` (`ref.price` insert-only, function
 `ref.model_prices(include_drill)` deriving half-open `valid` ranges with `lead()`, view `ref.model_price` =
 `ref.model_prices(false)`), `0004_mart.sql` (`mart.trace.hour` is a stored generated column of `start_at` in UTC),
@@ -689,8 +688,7 @@ D-003 write path A; D-004 span tree and deterministic replay ids; D-005 content 
 JSON strings); D-006 `input_tokens` includes cache tokens; D-007 per-source event-time watermark, close_after 3 min,
 end-of-run marker; D-008 grain of `mart.trace` and the cost marts (trace start hour, `mixed`/`unknown`, n_calls > 0);
 D-009 insert-only price versions with derived ranges, explicit reprice, scoped drill; D-010 binary rubric and gate
-rule; D-011 lander dedup scope and no DLQ; D-012 tenant and feature mapping. All proposed; council for D-004, D-006,
-D-008 if the reviewer contests.
+rule; D-011 lander dedup scope and no DLQ; D-012 tenant and feature mapping. Full text: [decisions.md](decisions.md).
 
 ## 20. Assumptions to confirm
 
@@ -731,10 +729,10 @@ trace `16c294c99e6b7e563b9fd41a2ed5df70` has input_tokens 105, output_tokens 46,
 46 x $1.50 per 1M, derived by hand); publishing the same messages again leaves every row and `revision` unchanged;
 `mart.cost_hourly` for hour 2024-02-17 05:00Z equals the group-by of `mart.trace` where n_calls > 0.
 
-## 23. Review response (fix round 1, run 2026-12-14-M0.3-fix1)
+## 23. Review response (fix round 1)
 
-Reviews: `ledger/reviews/M0.3-design-opus.md` (O), `ledger/reviews/M0.3-design-neon.md` (N); lead spike decisions
-(L) from `docs/evidence/M1.1/`.
+Two independent design reviews gave findings O1..O10 and N1..N10; spike decisions (L) come from
+`docs/evidence/M1.1/`.
 
 | Id | Change | Where |
 |---|---|---|
@@ -753,7 +751,7 @@ Reviews: `ledger/reviews/M0.3-design-opus.md` (O), `ledger/reviews/M0.3-design-n
 | O7 | A bytes include the lander read (1.7 GB vs 2.8 GB); `modeler_pass_s` metric; `closed_at` set once | 13; 11; 7 |
 | O8 | cut `ltw_payload`, `currency`, 1h write rate, old semconv names, obskit DLQ checks; payload share stated once (35%, 460 MB) | 1; 3; 4; 14; 16; 0001, 0003 |
 | O9 | `ledger.py` adapted (drop heartbeat, span counts); `landing.py` adapt noted; dqkit as is with `PG_DSN` | 16; interfaces 15 |
-| O10 | done by the lead (D-013/D-014 renumbered) | ledger |
+| O10 | decision ids renumbered (D-013, D-014) | decisions.md |
 | N8 | span accounting per commit with a table check; conflicts counted in the modeler; flush-only conflict metric dropped | 6; 7 step 3; 0002 |
 | N9 | turns sorted by event time; `price_ranges` dropped (ranges cannot overlap or gap by construction); null usage = 0 tokens counted; null rate with tokens = unpriced | 3; 7 steps 5, 6; 11 |
 | N10 | cut client attributes, Prometheus scrape (unroutable counter via management API instead), monitor deletes, `cost_hourly.final` / `revision`, `restated_final_hours`, heartbeats, duplicate unpriced check, `price_seen` polling | 3; 4; 5; 7; 11; 0004 |

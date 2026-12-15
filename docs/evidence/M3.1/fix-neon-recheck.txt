@@ -1,4 +1,4 @@
-M3.1 Neon re-check of f4/f5 (CHANGES: 1 BLOCKING, 2 SHOULD, 1 NIT), fixed by the lead. run_id 2026-12-15-M3.1-recheck-fix, base f6475f3, 2026-12-15T02:13:54Z
+M3.1 re-check of f4/f5 (CHANGES: 1 BLOCKING, 2 SHOULD, 1 NIT), fixed, base f6475f3, 2026-12-15T02:13:54Z
 BLOCKING cost.py out_of_range missed counts below -2^31 (mart int4 overflow). SHOULD trace.build zeroed out-of-range counts in the row but not in calls, so spark gold loaded them into cost_daily. SHOULD load_prices accepted two seed rows for one price version (active price oscillates). NIT pii.py: \p{Zs} outside [...] would translate wrongly.
 
 == RED (tests added first)

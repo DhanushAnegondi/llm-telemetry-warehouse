@@ -1,4 +1,4 @@
-M3.1 drill and monitor fixes: RED, then mutation results. run_id 2026-12-15-M3.1-drillfix (pipeline-tester), copied from the run's scratch files by the lead (governor C2), 2026-12-15T01:48:43Z
+M3.1 drill and monitor fixes: RED, then mutation results, copied from the run's scratch files (review C2), 2026-12-15T01:48:43Z
 RED files were written 00:37-00:40Z, before the fix commits 7854749..af26132.
 
 == red1.txt (00:37:58)
@@ -55,7 +55,7 @@ FAILED tests/unit/telemetry/test_monitor_loop.py::test_a_postgres_that_is_down_a
 FAILED tests/unit/telemetry/test_monitor_loop.py::test_once_reports_a_failed_pass_with_a_non_zero_exit
 3 failed, 1 passed in 0.14s
 
-== GREEN at af26132: uv run pytest tests/unit -q -> 319 passed, 2 skipped (lead rerun in the worktree before the real-stack drills)
+== GREEN at af26132: uv run pytest tests/unit -q -> 319 passed, 2 skipped (rerun before the real-stack drills)
 
 == mutants.txt (one line per mutant; error = the mutant made a test hang until timeout, read as killed by hang)
 {"id": "baseline", "exit": 0, "verdict": "green", "tail": "Installed 42 packages in 314ms", "failed": []}
@@ -83,7 +83,7 @@ FAILED tests/unit/telemetry/test_monitor_loop.py::test_once_reports_a_failed_pas
 {"id": "edit-4", "op": "edit", "line": 366, "before": "            time.sleep(LOOP_S)\n    except KeyboardInterrupt", "after": "            pass\n    except KeyboardInterrupt", "exit": -1, "verdict": "error", "tail": "timeout", "failed": []}
 {"id": "summary", "mutants": 4, "killed": 2, "survived": 0, "errors": 2}
 
-== price PG_DSN default (lead fix bbe31c0, test added for governor C2, 2026-12-15T01:48:54Z)
+== price PG_DSN default (fix bbe31c0, test added for review C2, 2026-12-15T01:48:54Z)
 RED: scripts/drills/price.py at af26132 (before bbe31c0)
 E   KeyError: 'PG_DSN'
 1 failed in 1.18s

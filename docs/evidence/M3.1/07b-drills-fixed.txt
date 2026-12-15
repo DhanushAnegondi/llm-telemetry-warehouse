@@ -1,5 +1,5 @@
 
-== late_child run_id 2026-12-15-M3.1-drillfix head af26132 start 2026-12-15T01:25:39Z
+== late_child head af26132 start 2026-12-15T01:25:39Z
 $ make drill NAME=late_child
 uv run python -m scripts.drills late_child 
 drill late_child: Late child span
@@ -11,7 +11,7 @@ PASS late_child cost_hourly_calls: want 2 got 2
 PASS late_child: 5/5 checks
 exit=0
 
-== price run_id 2026-12-15-M3.1-drillfix head af26132 start 2026-12-15T01:27:16Z
+== price head af26132 start 2026-12-15T01:27:16Z
 $ make drill NAME=price
 uv run python -m scripts.drills price 
 CREATE TABLE AS
@@ -20,13 +20,13 @@ INSERT 0 0
 Traceback (most recent call last):
   File "<frozen runpy>", line 198, in _run_module_as_main
   File "<frozen runpy>", line 88, in _run_code
-  File "/home/user/Downloads/Vertical/llm-telemetry-warehouse/.claude/worktrees/agent-a8b1b84bd79573da6/src/telemetry/__main__.py", line 30, in <module>
+  File "src/telemetry/__main__.py", line 30, in <module>
     raise SystemExit(main(sys.argv[1:]))
                      ^^^^^^^^^^^^^^^^^^
-  File "/home/user/Downloads/Vertical/llm-telemetry-warehouse/.claude/worktrees/agent-a8b1b84bd79573da6/src/telemetry/__main__.py", line 24, in main
+  File "src/telemetry/__main__.py", line 24, in main
     return COMMANDS[argv[0]](argv[1:])
            ^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  File "/home/user/Downloads/Vertical/llm-telemetry-warehouse/.claude/worktrees/agent-a8b1b84bd79573da6/src/telemetry/modeler.py", line 239, in main
+  File "src/telemetry/modeler.py", line 239, in main
     with psycopg.connect(os.environ["PG_DSN"], autocommit=True) as conn:
                          ~~~~~~~~~~^^^^^^^^^^
   File "<frozen os>", line 685, in __getitem__
@@ -34,49 +34,49 @@ KeyError: 'PG_DSN'
 Traceback (most recent call last):
   File "<frozen runpy>", line 198, in _run_module_as_main
   File "<frozen runpy>", line 88, in _run_code
-  File "/home/user/Downloads/Vertical/llm-telemetry-warehouse/.claude/worktrees/agent-a8b1b84bd79573da6/src/telemetry/__main__.py", line 30, in <module>
+  File "src/telemetry/__main__.py", line 30, in <module>
     raise SystemExit(main(sys.argv[1:]))
                      ^^^^^^^^^^^^^^^^^^
-  File "/home/user/Downloads/Vertical/llm-telemetry-warehouse/.claude/worktrees/agent-a8b1b84bd79573da6/src/telemetry/__main__.py", line 24, in main
+  File "src/telemetry/__main__.py", line 24, in main
     return COMMANDS[argv[0]](argv[1:])
            ^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  File "/home/user/Downloads/Vertical/llm-telemetry-warehouse/.claude/worktrees/agent-a8b1b84bd79573da6/src/telemetry/modeler.py", line 239, in main
+  File "src/telemetry/modeler.py", line 239, in main
     with psycopg.connect(os.environ["PG_DSN"], autocommit=True) as conn:
                          ~~~~~~~~~~^^^^^^^^^^
   File "<frozen os>", line 685, in __getitem__
 KeyError: 'PG_DSN'
 Traceback (most recent call last):
-  File "/home/user/Downloads/Vertical/llm-telemetry-warehouse/.claude/worktrees/agent-a8b1b84bd79573da6/scripts/drills/price.py", line 84, in run
+  File "scripts/drills/price.py", line 84, in run
     modeler(drill=True)
-  File "/home/user/Downloads/Vertical/llm-telemetry-warehouse/.claude/worktrees/agent-a8b1b84bd79573da6/scripts/drills/price.py", line 55, in modeler
+  File "scripts/drills/price.py", line 55, in modeler
     subprocess.run([*cmd, *extra], check=True, cwd=ROOT, env=env)
   File "/usr/lib/python3.12/subprocess.py", line 571, in run
     raise CalledProcessError(retcode, process.args,
-subprocess.CalledProcessError: Command '['/home/user/Downloads/Vertical/llm-telemetry-warehouse/.claude/worktrees/agent-a8b1b84bd79573da6/.venv/bin/python3', '-m', 'telemetry', 'modeler', '--reprice', '--from', '2024-02-01', '--to', '2024-03-01']' returned non-zero exit status 1.
+subprocess.CalledProcessError: Command '['.venv/bin/python3', '-m', 'telemetry', 'modeler', '--reprice', '--from', '2024-02-01', '--to', '2024-03-01']' returned non-zero exit status 1.
 
 During handling of the above exception, another exception occurred:
 
 Traceback (most recent call last):
   File "<frozen runpy>", line 198, in _run_module_as_main
   File "<frozen runpy>", line 88, in _run_code
-  File "/home/user/Downloads/Vertical/llm-telemetry-warehouse/.claude/worktrees/agent-a8b1b84bd79573da6/scripts/drills/__main__.py", line 33, in <module>
+  File "scripts/drills/__main__.py", line 33, in <module>
     sys.exit(main())
              ^^^^^^
-  File "/home/user/Downloads/Vertical/llm-telemetry-warehouse/.claude/worktrees/agent-a8b1b84bd79573da6/scripts/drills/__main__.py", line 29, in main
+  File "scripts/drills/__main__.py", line 29, in main
     return report(a.name, mod.run(a))
                           ^^^^^^^^^^
-  File "/home/user/Downloads/Vertical/llm-telemetry-warehouse/.claude/worktrees/agent-a8b1b84bd79573da6/scripts/drills/price.py", line 87, in run
+  File "scripts/drills/price.py", line 87, in run
     modeler()
-  File "/home/user/Downloads/Vertical/llm-telemetry-warehouse/.claude/worktrees/agent-a8b1b84bd79573da6/scripts/drills/price.py", line 55, in modeler
+  File "scripts/drills/price.py", line 55, in modeler
     subprocess.run([*cmd, *extra], check=True, cwd=ROOT, env=env)
   File "/usr/lib/python3.12/subprocess.py", line 571, in run
     raise CalledProcessError(retcode, process.args,
-subprocess.CalledProcessError: Command '['/home/user/Downloads/Vertical/llm-telemetry-warehouse/.claude/worktrees/agent-a8b1b84bd79573da6/.venv/bin/python3', '-m', 'telemetry', 'modeler', '--reprice', '--from', '2024-02-01', '--to', '2024-03-01']' returned non-zero exit status 1.
+subprocess.CalledProcessError: Command '['.venv/bin/python3', '-m', 'telemetry', 'modeler', '--reprice', '--from', '2024-02-01', '--to', '2024-03-01']' returned non-zero exit status 1.
 drill price: Mid-month price change
 make: *** [Makefile:77: drill] Error 1
 exit=2
 
-== pg_down run_id 2026-12-15-M3.1-drillfix head af26132 start 2026-12-15T01:27:18Z
+== pg_down head af26132 start 2026-12-15T01:27:18Z
 $ make drill NAME=pg_down ARGS='--day 2024-03-10'
 uv run python -m scripts.drills pg_down --day 2024-03-10
 drill pg_down: Postgres down
@@ -88,7 +88,7 @@ PASS pg_down stream_backlog: want 0 got 0
 PASS pg_down: 5/5 checks
 exit=0
 
-== lander_crash 2024-03-11 run_id 2026-12-15-M3.1-drillfix head af26132 start 2026-12-15T01:29:57Z
+== lander_crash 2024-03-11 head af26132 start 2026-12-15T01:29:57Z
 oracle clean cost 2024-03-11: 155.1031915
 $ make drill NAME=lander_crash ARGS='--day 2024-03-11 --clean-cost 155.1031915'
 uv run python -m scripts.drills lander_crash --day 2024-03-11 --clean-cost 155.1031915
@@ -105,7 +105,7 @@ PASS lander_crash: 8/8 checks
 exit=0
 done 2026-12-15T01:31:57Z
 
-== price (rerun, PG_DSN defaults through devenv) run_id 2026-12-15-M3.1-drillfix head af26132+price-env start 2026-12-15T01:32:17Z
+== price (rerun, PG_DSN defaults through devenv) head af26132+price-env start 2026-12-15T01:32:17Z
 $ make drill NAME=price
 uv run python -m scripts.drills price 
 CREATE TABLE AS

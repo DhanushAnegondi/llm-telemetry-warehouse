@@ -1,4 +1,4 @@
-M1.10 informational gate mode (run_id 2026-12-14-M1.10-info, D-020): RED before the code
+M1.10 informational gate mode: RED before the code
 command: uv run pytest tests/integration/test_evals.py -q
 The test's first part (no flag: exit 1, 0 calls, no eval.run row, no mode key) ran and passed before the change; it pins the unchanged default. The flag part fails because run_gate has no such parameter:
 E           TypeError: run_gate() got an unexpected keyword argument 'informational'

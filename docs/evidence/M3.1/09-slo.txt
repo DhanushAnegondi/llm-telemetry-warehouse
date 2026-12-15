@@ -1,4 +1,4 @@
-M3.1 step 9 SLO table, run_id 2026-12-14-M3.1-r2
+M3.1 step 9 SLO table
 git head c36a076a33a2f90585fee3e4c6b585c4ede5f948
 start 2026-12-15T00:33:50Z
 SLO source: docs/design.md section 1 (Freshness, Query latency, Correctness rows; Cost ceiling and RTO/RPO rows
@@ -36,7 +36,7 @@ $ select distinct on (labels->>'subject') labels->>'subject' subject, round(valu
 == M2 Grafana panel p95: each panel's rawSql from grafana/dashboards/ltw-ai12.json, $__timeFrom()/$__timeTo() replaced
 by the dashboard's own default range, run as ltw_reader (the datasource user) with psql \timing, output to /dev/null.
 Scope: database plus psql round trip inside the container; Grafana render time is not included.
-$ uv run python /tmp/claude-1000/-home-user-Downloads-Vertical/cf5a6817-807b-4410-991b-36dd8edb24ec/scratchpad/panels_sql.py grafana/dashboards/ltw-ai12.json 2024-02-01T00:00:00Z 2024-03-01T00:00:00Z 20 > panels_feb.sql
+$ uv run python <scratch> grafana/dashboards/ltw-ai12.json 2024-02-01T00:00:00Z 2024-03-01T00:00:00Z 20 > panels_feb.sql
 $ docker exec -i ltw-postgres psql -U ltw_reader -d ltw -v ON_ERROR_STOP=1 < panels_feb.sql > panels_feb.out; panels_stats.py panels_feb.out
 panel  1 n=20 p50_ms=6.4 p95_ms=6.9 max_ms=8.1
 panel  2 n=20 p50_ms=15.9 p95_ms=25.9 max_ms=26.0
@@ -71,7 +71,7 @@ scratch scripts (scratchpad, not committed): panels_sql.py writes \timing on, \o
 \echo panel N run i plus the substituted SQL; panels_stats.py parses 'Time: x ms' per panel, nearest-rank p95.
 
 == M3 duplicate spans in silver (the manifested files, what daily-inputs reads)
-$ uv run python /tmp/claude-1000/-home-user-Downloads-Vertical/cf5a6817-807b-4410-991b-36dd8edb24ec/scratchpad/dupspans.py data/lake   (reads ops.landing_file kind spans, counts rows and distinct (trace_id, span_id))
+$ uv run python <scratch> data/lake   (reads ops.landing_file kind spans, counts rows and distinct (trace_id, span_id))
 manifested span files=875 rows=223621 distinct (trace_id, span_id)=223621 duplicates=0
 
 == M4 invoice (Feb scope; the March drill days are outside the month)
@@ -219,4 +219,4 @@ $ select count(*) commits, sum(n_dlq) n_dlq, sum(spans_decoded) - sum(spans_land
 (1 row)
 
 
-Note (governor C7, 2026-12-15T01:49:42Z): the scratch scripts cited above are committed as docs/evidence/M3.1/scripts/ (lakecount.py, panels_sql.py, dupspans.py), unchanged.
+Note (review C7, 2026-12-15T01:49:42Z): the scratch scripts cited above are committed as docs/evidence/M3.1/scripts/ (lakecount.py, panels_sql.py, dupspans.py), unchanged.

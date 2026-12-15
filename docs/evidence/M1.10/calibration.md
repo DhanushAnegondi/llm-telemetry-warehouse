@@ -48,7 +48,7 @@ Written 2026-12-14 before any r3 judge call and committed before the runs (D-020
 Judge `claude-sonnet-5-5` (model id as returned by the API on every call), rubric `r1`, params `{"effort": "low", "max_tokens": 2048}`.
 Fingerprint `a41f4932a4ba935b8c4edf21618d6557aa2297cf63bfe68a245c701717f55949`; judge prompt sha256 `e8f4744dd88e5763c2bfbe391c44abac763e909165ee20831555b4d9e6983c35`; pairwise prompt sha256 `e9fc2383fa3d20575bcd8d1014e878aa228d96ac6abee5b79e0c4f4cdfaced06`.
 Labels: 300 HelpSteer2 validation rows, binary at >= 3 (D-010); 1 judge calls failed and are left out.
-Commit `44da0fab052f05613f868462eda1e32b42d34926`; command `python -m evals calibrate --labels data/labels/hs2-val-300-s1.jsonl --pairs /home/user/Downloads/Vertical/llm-telemetry-warehouse/data/raw/helpsteer2/validation.jsonl.gz --out docs/evidence/M1.10 --budget 6`; anthropic 2.21.0; seed `hs2-val-300-s1`; CIs are 95% percentile bootstrap, 9999 resamples.
+Commit `44da0fab052f05613f868462eda1e32b42d34926`; command `python -m evals calibrate --labels data/labels/hs2-val-300-s1.jsonl --pairs data/raw/helpsteer2/validation.jsonl.gz --out docs/evidence/M1.10 --budget 6`; anthropic 2.21.0; seed `hs2-val-300-s1`; CIs are 95% percentile bootstrap, 9999 resamples.
 
 ### Agreement with human labels (Cohen's kappa, judge vs human)
 

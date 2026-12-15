@@ -49,7 +49,7 @@ KILLED replay.py: 'chat.set_attributes(app)' -> 'pass' [span_tree]
 mutants 13 survived 0
 exit=0
 
-INTEGRATION (run_id 2026-12-14-M1.3-int, 2026-12-14T20:42:21Z): shared M1.2 types, real genai in assistant, D-018
+INTEGRATION: shared M1.2 types, real genai in assistant, D-018
 $ uv run pytest tests/unit -q
 107 passed in 4.57s
 $ uv run python docs/evidence/M1.3/mutate.py

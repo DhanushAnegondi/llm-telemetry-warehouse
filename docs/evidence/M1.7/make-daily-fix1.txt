@@ -1,7 +1,7 @@
-inputs=$(LTW_LAKE=/home/user/Downloads/Vertical/llm-telemetry-warehouse/data/lake uv run python -m telemetry daily-inputs --day 2024-02-17 --source traffic) \
-&& docker compose --profile spark run --rm --build spark --inputs /data/lake/${inputs#/home/user/Downloads/Vertical/llm-telemetry-warehouse/data/lake/} \
+inputs=$(LTW_LAKE=data/lake uv run python -m telemetry daily-inputs --day 2024-02-17 --source traffic) \
+&& docker compose --profile spark run --rm --build spark --inputs /data/lake/${inputs#data/lake/} \
 && run=$(basename $inputs .json) \
-&& LTW_LAKE=/home/user/Downloads/Vertical/llm-telemetry-warehouse/data/lake uv run python -m telemetry load-daily --day 2024-02-17 --source traffic --run ${run#inputs-}
+&& LTW_LAKE=data/lake uv run python -m telemetry load-daily --day 2024-02-17 --source traffic --run ${run#inputs-}
  Image ltw-spark:dev Building 
 #1 [internal] load local bake definitions
 #1 reading from stdin 647B done

@@ -1,10 +1,10 @@
-M3.1 write-path fix, run_id 2026-12-14-M3.1-fix, base 2c526cf. Scratch scripts lived in the agent scratchpad;
+M3.1 write-path fix, base 2c526cf. Scratch scripts lived in the agent scratchpad;
 every Collector below is a scratch container (drill-collector-<pid>) on a scratch stream, removed after use.
 
 == 1. Lander crash: where the lone surrogate comes from
 $ uv run python scan.py <raw> 2024-02          (every turn, history and reply, searched for U+D800..U+DFFF)
 turns 89336 conversations_with_lone_surrogate 0
-reading: WildChat Feb 2024 holds no lone surrogate; the brief's "broken emoji half" hypothesis is refuted.
+reading: WildChat Feb 2024 holds no lone surrogate; the "broken emoji half" hypothesis is refuted.
 $ uv run python offset589.py 589 946           (read-only consume of the shared otlp_spans, otlp.decode per message)
 offset 605 decode raised UnicodeEncodeError
  FAIL conversation_hash 255d62e2ad****bd1124d5c UnicodeEncodeError 'utf-8' codec can't encode character '\ud83d' in position 1346: surrogates not a
@@ -79,7 +79,7 @@ exit=0
 
 == AFTER (this change): two real days, real producer -> scratch Collector (this config) -> scratch stream -> otlp.decode
 $ uv run python verify.py <raw> <config> <root>
-genai from claude/worktrees/agent-ac0d2061b87a9ba1e | config agent-ac0d2061b87a9ba1e
+genai from src/genai | config collector/config.yaml
 crash conversation_hash 255d62e2ad8313107496975bd1124d5c day 2024-02-14
 largest 512-span window starts at turn 5067, day 2024-02-03
 days=['2024-02-03', '2024-02-14'] turns_sent=5246 spans_dropped=0 export_failures=0

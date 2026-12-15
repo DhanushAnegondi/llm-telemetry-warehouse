@@ -1,12 +1,12 @@
 == RED: parent collects test_sink under tests/unit (needs Postgres)
-$ (cd /tmp/claude-1000/-home-user-Downloads-Vertical/cf5a6817-807b-4410-991b-36dd8edb24ec/scratchpad/parent) /home/user/Downloads/Vertical/llm-telemetry-warehouse/.claude/worktrees/agent-a2c9846f017f231f2/.venv/bin/python -m pytest --collect-only -q -p no:cacheprovider tests/unit/obskit/test_sink.py
+$ (cd <scratch>) .venv/bin/python -m pytest --collect-only -q -p no:cacheprovider tests/unit/obskit/test_sink.py
 tests/unit/obskit/test_sink.py::test_resolve_frees_the_key_and_keeps_the_history
 tests/unit/obskit/test_sink.py::test_resolve_of_an_unknown_or_already_closed_key_is_false
 tests/unit/obskit/test_sink.py::test_the_webhook_url_never_reaches_the_log_on_success_or_failure
 20 tests collected in 0.05s
 exit=0
 == GREEN: fix, unit tree collects none of it
-$ (cd /home/user/Downloads/Vertical/llm-telemetry-warehouse/.claude/worktrees/agent-a2c9846f017f231f2) /home/user/Downloads/Vertical/llm-telemetry-warehouse/.claude/worktrees/agent-a2c9846f017f231f2/.venv/bin/python -m pytest --collect-only -q -p no:cacheprovider tests/unit/obskit
+$ (cd .) .venv/bin/python -m pytest --collect-only -q -p no:cacheprovider tests/unit/obskit
 tests/unit/obskit/test_checks.py::test_no_baseline_or_a_zero_baseline_cannot_alert
 tests/unit/obskit/test_checks.py::test_output_tokens_p95_300_against_200_is_1_5x_and_ok_301_is_not
 tests/unit/obskit/test_checks.py::test_band_of_70_in_100_is_wilson_0_6041_to_0_7811
@@ -23,7 +23,7 @@ tests/unit/obskit/test_checks.py::test_obskit_imports_only_stdlib_psycopg_and_it
 32 tests collected in 0.07s
 exit=0
 == GREEN: fix, moved file passes against the dev Postgres
-$ (cd /home/user/Downloads/Vertical/llm-telemetry-warehouse/.claude/worktrees/agent-a2c9846f017f231f2) /home/user/Downloads/Vertical/llm-telemetry-warehouse/.claude/worktrees/agent-a2c9846f017f231f2/.venv/bin/python -m pytest -q -p no:cacheprovider tests/integration/test_obskit_sink.py
+$ (cd .) .venv/bin/python -m pytest -q -p no:cacheprovider tests/integration/test_obskit_sink.py
 ....................                                                     [100%]
 20 passed in 4.28s
 exit=0

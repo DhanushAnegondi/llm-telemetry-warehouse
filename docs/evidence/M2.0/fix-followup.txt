@@ -1,4 +1,3 @@
-run_id: 2026-12-14-M2.0-fix
 D content_not_json 29 (27 invalid \escape, 2 invalid \uXXXX): root cause
   shape 1: serialized `\n` + email-class letters  -> `\****`   (email class takes the `n`)
   shape 2: serialized `\u00XX` hex digits + phone -> `\u00X****` (phone pattern takes digits)

@@ -1,6 +1,6 @@
 # M2.0 root cause: anomalies A, B, C of the M1.13 dirty run
 
-run_id 2026-12-14-M2.0. Evidence: `before.txt` (dirty stack, decoded stream, before the reset),
+Evidence: `before.txt` (dirty stack, decoded stream, before the reset),
 `after.txt` (clean stack, same day replayed once). The stream probes ran inside `ltw-lander` with
 the lander's own `telemetry.otlp.decode` and `telemetry.pii.patterns(collector/config.yaml)`; they
 print counts, service names, attribute keys and AnyValue branches, never content. The join for A

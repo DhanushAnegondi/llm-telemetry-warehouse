@@ -1,4 +1,4 @@
-M3.1 small fixes (78f7312, 23f0529 by python-agent; dd5d83c, ccd9614 by the lead): RED and GREEN. Recorded after the fact for governor C2 by the lead, 2026-12-15T01:49:16Z. RED = the tests at HEAD 19db8b2 run against the code before the fixes (7586cc0): src/assistant/__main__.py src/telemetry/monitor.py sql/monitor/close_lag.sql src/traffic/__main__.py src/traffic/wildchat.py scripts/drills/late_child.py scripts/drills/__main__.py
+M3.1 small fixes (78f7312, 23f0529; dd5d83c, ccd9614): RED and GREEN. Recorded after the fact for review C2, 2026-12-15T01:49:16Z. RED = the tests at HEAD 19db8b2 run against the code before the fixes (7586cc0): src/assistant/__main__.py src/telemetry/monitor.py sql/monitor/close_lag.sql src/traffic/__main__.py src/traffic/wildchat.py scripts/drills/late_child.py scripts/drills/__main__.py
 
 == RED
 $ git checkout 7586cc0 -- <code files>; uv run pytest tests/unit/assistant/test_assistant_agent.py tests/unit/drills/test_drill_checks.py tests/unit/telemetry/test_monitor.py tests/unit/traffic/test_cli_root.py -q
@@ -16,7 +16,7 @@ FAILED tests/unit/traffic/test_cli_root.py::test_a_root_that_is_the_shard_folder
 $ git checkout HEAD -- <code files>; uv run pytest tests/unit/assistant/test_assistant_agent.py tests/unit/drills/test_drill_checks.py tests/unit/telemetry/test_monitor.py tests/unit/traffic/test_cli_root.py -q
 71 passed in 1.28s
 
-== lander narrowed catch (lead c36a076), test added for governor finding, 2026-12-15T01:49:33Z
+== lander narrowed catch (c36a076), test added for a review finding, 2026-12-15T01:49:33Z
 RED: lander.py with the bare 'except Exception' of 617a8ac
 E       Failed: DID NOT RAISE RuntimeError
 1 failed in 1.70s

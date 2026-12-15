@@ -1,4 +1,4 @@
-M3.1 steps 3 (close) and 4 (oracle), run_id 2026-12-14-M3.1-r2
+M3.1 steps 3 (close) and 4 (oracle)
 git head c36a076a33a2f90585fee3e4c6b585c4ede5f948
 start 2026-12-14T23:15:22Z
 == step 3 close
@@ -58,7 +58,7 @@ $ select name, count(*) passes, sum(value) total from ops.metric where name in (
  span_conflicts      |     49 |     0
 (4 rows)
 
-$ uv run python /tmp/claude-1000/-home-user-Downloads-Vertical/cf5a6817-807b-4410-991b-36dd8edb24ec/scratchpad/lakecount.py data/lake data/payloads   (scratch script: sums attrs_json app.content.surrogates_replaced over span files and pii_hits over payload files, counts only)
+$ uv run python <scratch> data/lake data/payloads   (scratch script: sums attrs_json app.content.surrogates_replaced over span files and pii_hits over payload files, counts only)
 source=assistant span_rows=301 surrogates_replaced_sum=0 spans_with_surrogates=0 payload_rows=450 pii_hits_sum=0
 source=traffic span_rows=178673 surrogates_replaced_sum=0 spans_with_surrogates=0 payload_rows=102746 pii_hits_sum=0
 spans: traffic 178673 = 89336 x 2 + 1 end marker; assistant 301 = 150 x 2 + 1 end marker; total 178974 = spans_decoded
@@ -89,7 +89,7 @@ runtime_s: 19.30
 peak_rss_mb: 233.8
 wall=19.44 s rss=239392 kB
 exit=0
-expected (brief): calls 89336, input 240451782, output 40324699, cost 3206.6387085 -> totals line matches all four
+expected (plan): calls 89336, input 240451782, output 40324699, cost 3206.6387085 -> totals line matches all four
 $ with oracle(model, calls, input_tokens, output_tokens, cost_usd) as (
   values ('gpt-4-1106-preview', 66537, 219393461::numeric, 32782956::numeric, 3177.42329::numeric),
          ('gpt-3.5-turbo-0613', 7536, 5832768, 3081751, 14.912654),
@@ -135,7 +135,7 @@ $ select min(start_at), max(start_at), count(*) filter (where start_at < '2024-0
 
 verdict: every per-model difference (calls, input, output, cost) is 0 in mart.trace and in sum(mart.cost_hourly)
 
-== C5 (governor): stream 1,496 offsets vs n_in 1,494, named (lead, run_id 2026-12-15-M3.1-close)
+== C5 (review): stream 1,496 offsets vs n_in 1,494, named
 $ commits whose n_in differs from last_offset - first_offset + 1
 557|586|29|30   and   1118|1156|38|39
 $ Stream(AMQP).read_range("otlp_spans", lo, hi), list the offsets the broker delivers
@@ -147,4 +147,4 @@ traces equal turns_sent (89,336) and the oracle difference is 0. The ledger fenc
 first_offset > max(last_offset), so a gap is safe. What RabbitMQ stores at those 2 offsets is
 unverified.
 
-Note (governor C7, 2026-12-15T01:49:42Z): the scratch scripts cited above are committed as docs/evidence/M3.1/scripts/ (lakecount.py, panels_sql.py, dupspans.py), unchanged.
+Note (review C7, 2026-12-15T01:49:42Z): the scratch scripts cited above are committed as docs/evidence/M3.1/scripts/ (lakecount.py, panels_sql.py, dupspans.py), unchanged.

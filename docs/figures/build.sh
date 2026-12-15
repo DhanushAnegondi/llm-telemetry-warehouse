@@ -3,7 +3,7 @@
 # Needs: uv, network for Playwright's Chromium. SKILL = the stack-diagram skill folder.
 set -eu
 cd "$(dirname "$0")"
-SKILL=${SKILL:-/home/user/Downloads/Vertical/.claude/skills/stack-diagram}
+SKILL=${SKILL:?set SKILL to the stack-diagram skill folder}
 python3 src/stack.py "$SKILL" src/stack.draft.html
 python3 "$SKILL/scripts/build.py" src/stack.draft.html src/icons src/stack.html \
   --fonts "$SKILL/assets/fonts"

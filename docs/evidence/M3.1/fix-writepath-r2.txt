@@ -1,4 +1,4 @@
-M3.1 write path round 2 (Sol C1 review fixes). run_id 2026-12-15-M3.1f4, agent etl-developer
+M3.1 write path round 2 (review C1 fixes).
 git head at start: 2a3b94f
 date: 2026-12-15T01:55:03Z
 RED = new test against the code before the item's fix; GREEN = after. Commands run from the repo root.
