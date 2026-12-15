@@ -162,10 +162,12 @@ def test_keep_payload_rules_on_the_sample_trace_with_bucket_30(change, kept):
     assert otlp.keep_payload(replace(chat, **change)) is kept
 
 
-def test_parent_span_id_of_the_wrong_length_is_undecodable():
-    body = request(("traffic", [span(TRACE_A, CHAT_A, "chat", H05, H05, parent=b"\x01" * 4)]))
-    with pytest.raises(DecodeError):
-        otlp.decode(body, 12, PATS)
+def test_a_parent_span_id_of_the_wrong_length_is_an_invalid_span_and_its_sibling_lands():
+    bad = span(TRACE_A, CHAT_A, "chat", H05, H05, parent=b"\x01" * 4)
+    good = span(TRACE_A, ROOT_A, "chat_turn", H05, H05)
+    d = otlp.decode(request(("traffic", [bad, good])), 12, PATS)
+    assert [s.span_id for s in d.spans] == [ROOT_A]
+    assert d.counts == {"spans_decoded": 2, "spans_invalid": 1}
 
 
 def test_all_zero_parent_span_id_is_a_root():
@@ -270,3 +272,33 @@ def test_cache_write_above_input_under_either_spelling_is_unpriced_and_counted(s
 def test_the_official_spelling_wins_when_a_span_carries_both(order):
     values = {CURRENT_WRITE: 1000, DEPRECATED_WRITE: 5}
     assert haiku_call({k: values[k] for k in order}).cache_write_tokens == 1000
+
+
+@pytest.mark.parametrize(
+    ("depth", "counts", "content_bytes", "content_json"),
+    [
+        (100, {"spans_decoded": 1}, 0, "[" * 100 + "]" * 100),
+        (101, {"spans_decoded": 1, "content_not_json": 1}, 202, '"' + "[" * 101 + "]" * 101 + '"'),
+        (500, {"spans_decoded": 1, "content_not_json": 1}, 1000, '"' + "[" * 500 + "]" * 500 + '"'),
+        (
+            10**5,
+            {"spans_decoded": 1, "content_not_json": 1},
+            2 * 10**5,
+            '"' + "[" * 10**5 + "]" * 10**5 + '"',
+        ),
+    ],
+)
+def test_content_nested_deeper_than_100_lands_as_the_raw_string(
+    depth, counts, content_bytes, content_json
+):
+    attr = "[" * depth + "]" * depth
+    body = request(
+        (
+            "assistant",
+            [span(TRACE_A, ROOT_A, "t", H05, H05 + S, {"gen_ai.tool.call.arguments": attr})],
+        )
+    )
+    d = otlp.decode(body, 3, PATS)
+    assert d.counts == counts
+    assert d.spans[0].content_bytes == content_bytes
+    assert d.payloads[0].content_json == content_json

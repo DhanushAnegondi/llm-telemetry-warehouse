@@ -172,16 +172,43 @@ def test_a_stale_instance_is_fenced_and_writes_no_ledger_row(conn, tmp_path, mon
     assert len(manifest(conn)) == 3
 
 
-def test_undecodable_message_commits_the_buffer_then_is_dead_lettered_with_a_page(conn, tmp_path):
+SKIPPED_AT_1 = [
+    (0, 0, 1, 1, 0, 3, 2, 0, 1),
+    (1, 1, 1, 0, 1, 0, 0, 0, 0),
+    (2, 2, 1, 1, 0, 3, 3, 0, 0),
+]
+
+
+def test_undecodable_message_commits_the_buffer_then_is_dead_lettered_with_a_page(
+    conn, tmp_path, capsys
+):
     bodies = (MSG_A, GARBAGE, MSG_B)
     assert run(tmp_path, conn, bodies, stop_after=2) == 0
-    assert conn.execute(LEDGER).fetchall() == [
-        (0, 0, 1, 1, 0, 3, 2, 0, 1),
-        (1, 1, 1, 0, 1, 0, 0, 0, 0),
-        (2, 2, 1, 1, 0, 3, 3, 0, 0),
-    ]
+    assert conn.execute(LEDGER).fetchall() == SKIPPED_AT_1
     assert conn.execute(ALERTS).fetchall() == [("undecodable", "page", "otlp_spans")]
     assert lander.skip_offset(conn, 1) == lander.UNDECODABLE
+    assert "lander: page" not in capsys.readouterr().err
+
+
+def test_a_crash_after_the_skip_commit_resumes_after_the_skipped_offset(conn, tmp_path):
+    class AckOfSkipDies(FakeStream):
+        def ack(self, tag):
+            if tag == 2:
+                raise RuntimeError("killed before the skip ack")
+            super().ack(tag)
+
+    bodies = [MSG_A, GARBAGE, MSG_B]
+    with pytest.raises(RuntimeError, match="skip ack"):
+        lander.run_lander(ctx(tmp_path), AckOfSkipDies(bodies), conn, stop_after=2)
+    assert run(tmp_path, conn, bodies, stop_after=2) == 0
+    assert conn.execute(LEDGER).fetchall() == SKIPPED_AT_1
+    assert conn.execute(ALERTS).fetchall() == [("undecodable", "page", "otlp_spans")]
+    assert sorted(r[:4] for r in manifest(conn)) == [
+        ("payloads", "assistant", 2, 2),
+        ("spans", "assistant", 2, 2),
+        ("spans", "traffic", 0, 0),
+        ("spans", "traffic", 2, 2),
+    ]
 
 
 def test_lands_messages_published_to_its_own_stream_on_the_running_broker(
@@ -210,11 +237,15 @@ def test_a_full_prefetch_window_flushes_instead_of_stalling(conn, tmp_path, monk
     assert [r[:2] for r in conn.execute(LEDGER).fetchall()] == [(0, 1), (2, 2)]
 
 
-def test_a_parent_span_id_of_the_wrong_length_takes_the_undecodable_path(conn, tmp_path):
-    bad = request(("traffic", [span(TRACE_A, CHAT_A, "chat", H05, H05, parent=b"\x01" * 4)]))
-    assert run(tmp_path, conn, (MSG_A, bad, MSG_B), stop_after=2) == 0
-    assert conn.execute(LEDGER).fetchall()[1] == (1, 1, 1, 0, 1, 0, 0, 0, 0)
-    assert conn.execute(ALERTS).fetchall() == [("undecodable", "page", "otlp_spans")]
+def test_a_parent_span_id_of_the_wrong_length_is_counted_invalid_and_its_sibling_lands(
+    conn, tmp_path
+):
+    bad = span(TRACE_A, CHAT_A, "chat", H05, H05, parent=b"\x01" * 4)
+    msg = request(("traffic", [bad, span(TRACE_A, ROOT_A, "chat_turn", H05, H05)]))
+    assert run(tmp_path, conn, (msg,), stop_after=0) == 0
+    assert conn.execute(LEDGER).fetchall() == [(0, 0, 1, 1, 0, 2, 1, 0, 1)]
+    assert conn.execute(ALERTS).fetchall() == []
+    assert manifest(conn) == [("spans", "traffic", 0, 0, 1)]
 
 
 def test_expiry_deletes_old_payload_files_and_rows_only(conn, tmp_path):
@@ -278,3 +309,26 @@ def test_a_bug_in_decode_stops_the_lander_and_dead_letters_nothing(conn, tmp_pat
         run(tmp_path, conn, (MSG_A, MSG_B), stop_after=1)
     assert conn.execute(LEDGER).fetchall() == []
     assert conn.execute(ALERTS).fetchall() == []
+
+
+def test_a_value_error_out_of_decode_stops_the_lander_and_dead_letters_nothing(
+    conn, tmp_path, monkeypatch
+):
+    def broken(body, offset, pats):
+        raise ValueError("bug in decode")
+
+    monkeypatch.setattr(lander.otlp, "decode", broken)
+    with pytest.raises(ValueError, match="bug in decode"):
+        run(tmp_path, conn, (MSG_A, MSG_B), stop_after=1)
+    assert conn.execute(LEDGER).fetchall() == []
+    assert conn.execute(ALERTS).fetchall() == []
+
+
+def test_content_nested_500_deep_lands_as_raw_string_and_is_counted(conn, tmp_path):
+    deep = {"gen_ai.tool.call.arguments": "[" * 500 + "]" * 500}
+    msg = request(("assistant", [span(TRACE_A, ROOT_A, "execute_tool x", H05, H05, deep)]))
+    assert run(tmp_path, conn, (msg,), stop_after=0) == 0
+    assert conn.execute(LEDGER).fetchall() == [(0, 0, 1, 1, 0, 1, 1, 0, 0)]
+    assert conn.execute(ALERTS).fetchall() == []
+    metric = "select value from ops.metric where name = 'content_not_json'"
+    assert conn.execute(metric).fetchall() == [(1,)]

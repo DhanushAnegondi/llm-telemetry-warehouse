@@ -149,14 +149,18 @@ def _run_tool(producer: genai.Producer, block) -> dict:
         span.set_attribute("gen_ai.tool.name", block.name)
         span.set_attribute("gen_ai.tool.call.id", block.id)
         span.set_attribute("gen_ai.tool.type", "function")
-        span.set_attribute("gen_ai.tool.call.arguments", json.dumps(block.input))
+        args, replaced = genai.content_json(block.input)
+        span.set_attribute("gen_ai.tool.call.arguments", args)
         try:
             if block.name != TOOL["name"]:
                 raise ValueError(f"unknown tool {block.name}")
-            out, err = json.dumps(check_refund(**block.input)), False
+            result, err = check_refund(**block.input), False
         except (TypeError, ValueError) as e:
-            out, err = json.dumps({"error": str(e)}), True
+            result, err = {"error": str(e)}, True
+        out, n = genai.content_json(result)
         span.set_attribute("gen_ai.tool.call.result", out)
+        if replaced + n:
+            span.set_attribute("app.content.surrogates_replaced", replaced + n)
     return {"type": "tool_result", "tool_use_id": block.id, "content": out, "is_error": err}
 
 

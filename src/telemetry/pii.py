@@ -2,6 +2,7 @@ import re
 from pathlib import Path
 
 MASK = "****"
+RE2_TO_PYTHON = {r"\p{Nd}": r"\d", r"\p{Zs}": " \u00a0\u1680\u2000-\u200a\u202f\u205f\u3000"}
 
 
 def _indent(line: str) -> int:
@@ -26,7 +27,10 @@ def patterns(config: Path) -> list[re.Pattern[str]]:
             continue
         if _indent(line) <= _indent(lines[at]) or not item.startswith("- "):
             break
-        items.append(re.compile(_unquote(item[2:].strip())))
+        pattern = _unquote(item[2:].strip())
+        for re2, python in RE2_TO_PYTHON.items():
+            pattern = pattern.replace(re2, python)
+        items.append(re.compile(pattern))
     if not items:
         raise ValueError(f"{config}: blocked_values is empty")
     return items

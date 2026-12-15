@@ -5,7 +5,6 @@ import re
 from collections import Counter
 from dataclasses import dataclass, replace
 
-from google.protobuf.message import DecodeError
 from opentelemetry.proto.collector.trace.v1.trace_service_pb2 import ExportTraceServiceRequest
 from opentelemetry.proto.common.v1.common_pb2 import AnyValue
 
@@ -50,6 +49,7 @@ KEEP_BUCKETS = 20
 ATE_ESCAPE = re.compile(r"(?<!\\)((?:\\\\)*)\\(?:u[0-9A-Fa-f]{0,3})?\*{4}")
 JSON_COMPACT = {"ensure_ascii": False, "separators": (",", ":")}
 SURROGATE_ESCAPE = re.compile(r"\\u[dD][89a-fA-F]")
+MAX_DEPTH = 100
 
 
 @dataclass(frozen=True, slots=True)
@@ -145,20 +145,34 @@ def _mask(value: object, pats: list[re.Pattern[str]]) -> tuple[object, int]:
     return value, 0
 
 
-def _utf8(value: object, text: str) -> object:
+def _depth(value: object) -> int:
+    deepest, stack = 0, [(value, 1)]
+    while stack:
+        v, d = stack.pop()
+        deepest = max(deepest, d)
+        if isinstance(v, dict):
+            v = list(v.values())
+        if isinstance(v, list):
+            stack.extend((x, d + 1) for x in v)
+    return deepest
+
+
+def _landable(value: object, text: str) -> object:
     if SURROGATE_ESCAPE.search(text):
         json.dumps(value, **JSON_COMPACT).encode()
+    if _depth(value) > MAX_DEPTH:
+        raise ValueError(f"nested deeper than {MAX_DEPTH}")
     return value
 
 
 def _content(text: str, counts: Counter[str]) -> object:
     try:
-        return _utf8(json.loads(text), text)
-    except ValueError:
+        return _landable(json.loads(text), text)
+    except (ValueError, RecursionError):
         pass
     try:
-        value = _utf8(json.loads(ATE_ESCAPE.sub(r"\1****", text)), text)
-    except ValueError:
+        value = _landable(json.loads(ATE_ESCAPE.sub(r"\1****", text)), text)
+    except (ValueError, RecursionError):
         counts["content_not_json"] += 1
         return text
     counts["content_mask_repaired"] += 1
@@ -198,13 +212,12 @@ def decode(body: bytes, offset: int, pats: list[re.Pattern[str]]) -> Decoded:
                 if (
                     len(s.trace_id) != 16
                     or len(s.span_id) != 8
+                    or len(s.parent_span_id) not in (0, 8)
                     or not any(s.trace_id)
                     or not any(s.span_id)
                 ):
                     counts["spans_invalid"] += 1
                     continue
-                if len(s.parent_span_id) not in (0, 8):
-                    raise DecodeError(f"parent_span_id of {len(s.parent_span_id)} bytes")
                 typed: dict[str, object] = {}
                 legacy: dict[str, object] = {}
                 extra: dict[str, object] = {}

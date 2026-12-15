@@ -1,0 +1,174 @@
+M3.1 write path round 2 (Sol C1 review fixes). run_id 2026-12-15-M3.1f4, agent etl-developer
+git head at start: 2a3b94f
+date: 2026-12-15T01:55:03Z
+RED = new test against the code before the item's fix; GREEN = after. Commands run from the repo root.
+
+== 1 RED (otlp.py raises DecodeError on a wrong-length parent)
+$ uv run pytest tests/unit/telemetry/test_otlp.py::test_a_parent_span_id_of_the_wrong_length_is_an_invalid_span_and_its_sibling_lands tests/integration/test_lander.py::test_a_parent_span_id_of_the_wrong_length_is_counted_invalid_and_its_sibling_lands -q
+E                       google.protobuf.message.DecodeError: parent_span_id of 4 bytes
+FAILED tests/unit/telemetry/test_otlp.py::test_a_parent_span_id_of_the_wrong_length_is_an_invalid_span_and_its_sibling_lands
+FAILED tests/integration/test_lander.py::test_a_parent_span_id_of_the_wrong_length_is_counted_invalid_and_its_sibling_lands
+2 failed in 1.84s
+== 1 GREEN
+$ uv run pytest tests/unit/telemetry/test_otlp.py tests/integration/test_lander.py -q
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+32 passed, 1 warning in 21.24s
+
+== 2 RED (lander skips on any ValueError; 500-deep content raises RecursionError; no depth cap)
+$ uv run pytest tests/unit/telemetry/test_otlp.py::test_content_nested_deeper_than_100_lands_as_the_raw_string tests/integration/test_lander.py::test_a_value_error_out_of_decode_stops_the_lander_and_dead_letters_nothing tests/integration/test_lander.py::test_content_nested_500_deep_lands_as_raw_string_and_is_counted -q
+E       AssertionError: assert Counter({'spans_decoded': 1}) == {'spans_decod..._not_json': 1}
+E           RecursionError: maximum recursion depth exceeded
+E       Failed: DID NOT RAISE ValueError
+E           RecursionError: maximum recursion depth exceeded
+FAILED tests/unit/telemetry/test_otlp.py::test_content_nested_deeper_than_100_lands_as_the_raw_string[101-counts1-202-content_json1]
+FAILED tests/unit/telemetry/test_otlp.py::test_content_nested_deeper_than_100_lands_as_the_raw_string[500-counts2-1000-content_json2]
+FAILED tests/integration/test_lander.py::test_a_value_error_out_of_decode_stops_the_lander_and_dead_letters_nothing
+FAILED tests/integration/test_lander.py::test_content_nested_500_deep_lands_as_raw_string_and_is_counted
+4 failed, 1 passed in 4.25s
+== 2 GREEN
+$ uv run pytest tests/unit/telemetry/test_otlp.py tests/integration/test_lander.py -q
+37 passed, 1 warning in 22.68s
+depth 100000 probe (json.loads itself raises RecursionError): decode -> {'spans_decoded': 1, 'content_not_json': 1}
+RecursionError at 500 deep comes from _text_bytes (genexpr, 2 frames per level), not json.loads
+(json.loads of 5000 deep parses on CPython 3.12.3); the depth cap guards every walker after parse.
+Exceptions decode() can raise, per case (before -> after):
+- otlp.py:206 DecodeError, parent_span_id not 0 or 8 bytes -> span-level spans_invalid (item 1)
+- otlp.py:155,159 JSONDecodeError (ValueError) -> content fallback, content_not_json (unchanged)
+- otlp.py:149 UnicodeEncodeError (ValueError), lone surrogate -> content fallback (unchanged)
+- RecursionError (not ValueError) from _text_bytes/_mask/json.loads on deep content -> content
+  fallback; MAX_DEPTH 100 makes it deterministic
+- ParseFromString: truncated body, invalid UTF-8 in a string field -> DecodeError (checked:
+  b'\xed\xa0' in a span name raises DecodeError, not ValueError) -> message skip
+- no other ValueError path: json.dumps(extra) keys are str and allow_nan is on; SpanRow does not
+  validate; re.subn, int.from_bytes, base64 do not raise on these inputs. The lander now skips
+  on DecodeError only; any other exception propagates and stops it.
+
+== 3 RED (agent.py json.dumps: ASCII escapes, split surrogate survives)
+$ uv run pytest tests/unit/assistant/test_assistant_agent.py::test_tool_arguments_and_result_are_utf8_json_with_lone_surrogates_replaced -q
+E       assert '{"days_since...567 \\ud83d"}' == '{"days_since...-123-4567 �"}'
+E         
+E         - {"days_since_delivery":10,"item_state":"📱 555-123-4567 �"}
+E         ?                                         ^              ^
+E         + {"days_since_delivery": 10, "item_state": "\ud83d\udcf1 555-123-4567 \ud83d"}
+E         ?                        +   +             + ^^^^^^^^^^^^              ^^^^^^
+== 3 GREEN
+$ uv run pytest tests/unit/assistant tests/unit/genai -q
+46 passed in 1.40s
+
+== 4 RED (exports capped by span count only)
+$ uv run pytest tests/unit/genai/test_genai.py::test_exports_are_split_so_content_bytes_stay_at_most_8_mib -q
+E       assert [(21, 30408704), (1, 0)] == [(8, 8388608)...7184), (1, 0)]
+E         
+E         At index 0 diff: (21, 30408704) != (8, 8388608)
+E         Right contains 3 more items, first extra item: (4, 4194304)
+E         Use -v to get more diff
+== 4 GREEN
+$ uv run pytest tests/unit/genai tests/unit/assistant tests/unit/traffic -q
+70 passed in 1.32s
+
+== 5 and 6 RED (prompt_version not exempt; Collector \d \s ASCII, lander Unicode)
+$ uv run pytest tests/unit/telemetry/test_pii.py tests/integration/test_collector_redaction.py -q
+FAILED tests/unit/telemetry/test_pii.py::test_lander_masks_digits_and_spaces_like_the_collector[line_separator_is_not_a_space]
+FAILED tests/unit/telemetry/test_pii.py::test_the_space_class_is_unicode_zs_plus_ascii_tab_newline_form_feed_return
+ERROR tests/integration/test_collector_redaction.py::test_collector_masks_content_and_keeps_the_conversation_id_and_prompt_version
+ERROR tests/integration/test_collector_redaction.py::test_collector_and_lander_mask_the_same_text[ascii]
+ERROR tests/integration/test_collector_redaction.py::test_collector_and_lander_mask_the_same_text[arabic_indic_digits]
+ERROR tests/integration/test_collector_redaction.py::test_collector_and_lander_mask_the_same_text[nbsp_separator]
+ERROR tests/integration/test_collector_redaction.py::test_collector_and_lander_mask_the_same_text[line_separator_is_not_a_space]
+ERROR tests/integration/test_collector_redaction.py::test_collector_and_lander_mask_the_same_text[iso_timestamp]
+ERROR tests/integration/test_collector_redaction.py::test_collector_and_lander_mask_the_same_text[hex_hash_digit_run]
+ERROR tests/integration/test_collector_redaction.py::test_collector_and_lander_mask_the_same_text[dotted_version]
+2 failed, 11 passed, 8 errors in 1.81s
+(collector test fixed: str.splitlines split the file exporter's JSON line at U+2028; rerun)
+$ uv run pytest tests/unit/telemetry/test_pii.py tests/integration/test_collector_redaction.py -q
+E       AssertionError: assert 'call ****' == 'call 555\u2028123\u20284567'
+E       AssertionError: assert {'\t', '\n', ..., '\x1c', ...} == {'\t', '\n', ...' ', '-', ...}
+E       AssertionError: assert 'assistant-****' == 'assistant-2026121501'
+E       AssertionError: assert 'call ٥٥٥-١٢٣-٤٥٦٧' == 'call ****'
+E       AssertionError: assert 'call 555\xa0123\xa04567' == 'call ****'
+E       AssertionError: assert 'call ****' == 'call 555\u2028123\u20284567'
+FAILED tests/unit/telemetry/test_pii.py::test_lander_masks_digits_and_spaces_like_the_collector[line_separator_is_not_a_space]
+FAILED tests/unit/telemetry/test_pii.py::test_the_space_class_is_unicode_zs_plus_ascii_tab_newline_form_feed_return
+FAILED tests/integration/test_collector_redaction.py::test_collector_masks_content_and_keeps_the_conversation_id_and_prompt_version
+FAILED tests/integration/test_collector_redaction.py::test_collector_and_lander_mask_the_same_text[arabic_indic_digits]
+FAILED tests/integration/test_collector_redaction.py::test_collector_and_lander_mask_the_same_text[nbsp_separator]
+FAILED tests/integration/test_collector_redaction.py::test_collector_and_lander_mask_the_same_text[line_separator_is_not_a_space]
+6 failed, 15 passed in 1.63s
+== 5 GREEN (app.prompt_version in ignored_keys)
+$ uv run pytest tests/integration/test_collector_redaction.py::test_collector_masks_content_and_keeps_the_conversation_id_and_prompt_version -q
+1 passed in 1.04s
+== 6 GREEN (config \p{Nd} and [\t\n\f\r\p{Zs}.-]; pii.py translates the two tokens for Python re)
+$ uv run pytest tests/unit/telemetry/test_pii.py tests/integration/test_collector_redaction.py -q
+21 passed in 1.87s
+$ docker run --rm -e RABBITMQ_DEFAULT_USER=x -e RABBITMQ_DEFAULT_PASS=y -v "$PWD/collector/config.yaml:/c.yaml:ro" otel/opentelemetry-collector-contrib:0.167.0 validate --config=/c.yaml
+exit=0
+validate prints nothing on success; the scratch Collector (ltw-scratch-<pid>, own network, file
+exporter, removed after) ran the same pattern and masked the Arabic-Indic and NBSP cases, so RE2
+compiled and applied \p{Nd} and \p{Zs}.
+Item 5 token-boundary decisions (pattern unchanged):
+- iso_timestamp 2024-02-14T10:23:45.123456Z kept: its digit groups (4-2-2, 2-2-2, 6) never form 3-3-4.
+- hex_hash_digit_run masked: a \b boundary would also stop masking a phone right after a JSON
+  escape (\n555-...: n is a word char) and RE2 has no lookbehind; ids that carry hashes are
+  ignored_keys, so over-masking free text is the safe side. Keep.
+- dotted_version v123.456.7890 masked: the same shape as a dotted US phone number; no simple rule
+  tells them apart. Keep.
+Item 6 parity: the space class is written [\t\n\f\r\p{Zs}.-], not [\s\p{Zs}]: Python \s also
+matches \v, \x1c-\x1f, \x85, U+2028, U+2029 and RE2 \s does not (case line_separator_is_not_a_space).
+
+== 7 and 8 on the current code: crash-after-skip-commit (test after code, see mutation M9), 100000-deep case for the RecursionError catch (M4), item 8 RED (extra print on skip)
+$ uv run pytest tests/integration/test_lander.py::test_a_crash_after_the_skip_commit_resumes_after_the_skipped_offset tests/integration/test_lander.py::test_undecodable_message_commits_the_buffer_then_is_dead_lettered_with_a_page tests/unit/telemetry/test_otlp.py::test_content_nested_deeper_than_100_lands_as_the_raw_string -q
+E       AssertionError: assert 'lander: page' not in 'lander: pag...ffset is 3\n'
+FAILED tests/integration/test_lander.py::test_undecodable_message_commits_the_buffer_then_is_dead_lettered_with_a_page
+1 failed, 5 passed in 3.65s
+== 8 GREEN (print dropped; sink.alert keeps the log line)
+$ uv run pytest tests/integration/test_lander.py tests/unit/telemetry/test_otlp.py -q
+39 passed, 1 warning in 31.72s
+
+== Mutation check (one run for the suite; each mutant under timeout 60; killed = pytest exit 1)
+$ uv run python docs/evidence/M3.1/scripts/mutants_r2.py
+baseline exit 0 31 passed in 8.56s
+M1 parent length check dropped: killed; 1 failed in 0.05s
+M2 lander skips on ValueError again: killed; 1 failed in 1.88s
+M3 depth cap 1000: killed; 1 failed, 1 passed in 0.05s
+M4 RecursionError not caught: killed; 1 failed, 3 passed in 0.06s
+M5 tool args via json.dumps: killed; 1 failed in 1.20s
+M6 byte cap 1 GiB: killed; 1 failed in 0.07s
+M7 prompt_version not ignored: killed; 1 failed in 1.20s
+M8 Zs translated to Python \s: killed; 1 failed in 0.11s
+M9 skip writes no ledger row: killed; 1 failed in 1.71s
+M10 print on skip back: killed; 1 failed in 1.73s
+
+== Final runs at c8d012c, 2026-12-15T02:04:11Z
+upb probe: a 60-deep nested AnyValue array raises DecodeError 'Exceeded upb_DecodeOptions_MaxDepth', so non-string content never reaches the Python walkers deep enough to recurse.
+$ uv run pytest tests/integration/test_lander.py -q
+16 passed, 1 warning in 24.32s
+exit=0
+$ uv run pytest tests/integration/test_collector_redaction.py -q
+8 passed in 1.15s
+exit=0
+$ uv run pytest tests/unit -q
+1 failed, 333 passed, 2 skipped in 5.81s
+exit=1
+tests/unit/test_stream_isolation.py failed: its grep flags the literal 4318 in the new collector test (a random host port mapped to the scratch container, not the dev Collector). The test now reads the container's http port from the config. Rerun:
+$ uv run python docs/evidence/M3.1/scripts/mutants_r2.py
+baseline exit 0 31 passed in 7.69s
+M1 parent length check dropped: killed; 1 failed in 0.04s
+M2 lander skips on ValueError again: killed; 1 failed in 1.74s
+M3 depth cap 1000: killed; 1 failed, 1 passed in 0.04s
+M4 RecursionError not caught: killed; 1 failed, 3 passed in 0.06s
+M5 tool args via json.dumps: killed; 1 failed in 1.13s
+M6 byte cap 1 GiB: killed; 1 failed in 0.06s
+M7 prompt_version not ignored: killed; 1 failed in 1.11s
+M8 Zs translated to Python \s: killed; 1 failed in 0.08s
+M9 skip writes no ledger row: killed; 1 failed in 1.76s
+M10 print on skip back: killed; 1 failed in 1.84s
+$ uv run pytest tests/integration/test_lander.py -q
+16 passed, 1 warning in 26.11s
+exit=0
+$ uv run pytest tests/integration/test_collector_redaction.py -q
+8 passed in 1.19s
+exit=0
+$ uv run pytest tests/unit -q
+334 passed, 2 skipped in 6.09s
+exit=0
+skips in tests/unit: test_label_sets.py:29 'make labels first', test_throughput.py:47 'RUN_PERF=1 only' (not run)
