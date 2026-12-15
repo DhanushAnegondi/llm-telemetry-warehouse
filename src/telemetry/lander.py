@@ -127,7 +127,6 @@ def dead_letter(conn: psycopg.Connection, offset: int, error: Exception) -> bool
             return False
         page = sink.Alert("undecodable", STREAM, "page", CONSUMER, message, f"undecodable:{offset}")
         sink.alert(conn, page)
-    print(f"lander: page: {message}", file=sys.stderr)
     return True
 
 

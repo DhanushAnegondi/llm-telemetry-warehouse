@@ -114,3 +114,12 @@ Item 5 token-boundary decisions (pattern unchanged):
   tells them apart. Keep.
 Item 6 parity: the space class is written [\t\n\f\r\p{Zs}.-], not [\s\p{Zs}]: Python \s also
 matches \v, \x1c-\x1f, \x85, U+2028, U+2029 and RE2 \s does not (case line_separator_is_not_a_space).
+
+== 7 and 8 on the current code: crash-after-skip-commit (test after code, see mutation M9), 100000-deep case for the RecursionError catch (M4), item 8 RED (extra print on skip)
+$ uv run pytest tests/integration/test_lander.py::test_a_crash_after_the_skip_commit_resumes_after_the_skipped_offset tests/integration/test_lander.py::test_undecodable_message_commits_the_buffer_then_is_dead_lettered_with_a_page tests/unit/telemetry/test_otlp.py::test_content_nested_deeper_than_100_lands_as_the_raw_string -q
+E       AssertionError: assert 'lander: page' not in 'lander: pag...ffset is 3\n'
+FAILED tests/integration/test_lander.py::test_undecodable_message_commits_the_buffer_then_is_dead_lettered_with_a_page
+1 failed, 5 passed in 3.65s
+== 8 GREEN (print dropped; sink.alert keeps the log line)
+$ uv run pytest tests/integration/test_lander.py tests/unit/telemetry/test_otlp.py -q
+39 passed, 1 warning in 31.72s

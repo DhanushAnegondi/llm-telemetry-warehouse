@@ -220,6 +220,12 @@ def test_a_mask_that_split_a_surrogate_pair_lands_as_content_not_json():
         (100, {"spans_decoded": 1}, 0, "[" * 100 + "]" * 100),
         (101, {"spans_decoded": 1, "content_not_json": 1}, 202, '"' + "[" * 101 + "]" * 101 + '"'),
         (500, {"spans_decoded": 1, "content_not_json": 1}, 1000, '"' + "[" * 500 + "]" * 500 + '"'),
+        (
+            10**5,
+            {"spans_decoded": 1, "content_not_json": 1},
+            2 * 10**5,
+            '"' + "[" * 10**5 + "]" * 10**5 + '"',
+        ),
     ],
 )
 def test_content_nested_deeper_than_100_lands_as_the_raw_string(
