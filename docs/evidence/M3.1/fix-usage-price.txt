@@ -95,3 +95,20 @@ FAILED tests/integration/test_prices.py::test_reverting_to_an_older_rate_is_a_ne
 == item 3 GREEN ==
 $ uv run pytest tests/integration/test_prices.py tests/unit/traffic/test_prices.py tests/unit/drills -q
 63 passed in 3.70s
+
+== mutation check (each mutant under timeout 60, files restored after) ==
+M1-drop-official-key: FAILED tests/unit/telemetry/test_otlp.py::test_cache_write_under_either_spelling_prices_to_the_hand_derived_cost[gen_ai.usage.cache_creation.input_tokens]
+M1-drop-official-key: 1 failed, 19 passed in 0.07s
+M1-drop-official-key exit=1
+M2-no-range-check: FAILED tests/unit/telemetry/test_cost.py::test_a_count_above_the_int4_range_is_bad_usage_and_unpriced[usage0]
+M2-no-range-check: 1 failed, 7 passed in 0.04s
+M2-no-range-check exit=1
+M3-no-monitor-rule: FAILED tests/unit/telemetry/test_monitor.py::test_one_iteration_gives_the_exact_results
+M3-no-monitor-rule: 1 failed in 0.11s
+M3-no-monitor-rule exit=1
+M4-skip-any-same-key: FAILED tests/integration/test_prices.py::test_a_corrected_rate_for_the_same_version_is_appended_and_wins
+M4-skip-any-same-key: 1 failed, 4 passed in 0.71s
+M4-skip-any-same-key exit=1
+
+$ uv run pytest tests/unit -q
+332 passed, 2 skipped
