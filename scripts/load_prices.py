@@ -51,7 +51,12 @@ def same(left: str, right: str, columns: list[str]) -> str:
 def load_sql(text: str) -> str:
     out = StringIO()
     writer = csv.writer(out, lineterminator="\n")
+    seen = set()
     for r in csv.DictReader(StringIO(text, newline="")):
+        key = tuple(r[c] for c in KEY)
+        if key in seen:
+            raise ValueError(f"price version {key} is in the seed twice")
+        seen.add(key)
         writer.writerow([r[c] for c in COLUMNS])
     return Template(LOAD).substitute(
         columns=", ".join(COLUMNS),

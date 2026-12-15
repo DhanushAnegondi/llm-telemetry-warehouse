@@ -28,6 +28,8 @@ def patterns(config: Path) -> list[re.Pattern[str]]:
         if _indent(line) <= _indent(lines[at]) or not item.startswith("- "):
             break
         pattern = _unquote(item[2:].strip())
+        if r"\p{Zs}" in re.sub(r"\[[^\]]*\]", "", pattern):
+            raise ValueError(f"{config}: \\p{{Zs}} is supported only inside [...]: {pattern}")
         for re2, python in RE2_TO_PYTHON.items():
             pattern = pattern.replace(re2, python)
         items.append(re.compile(pattern))

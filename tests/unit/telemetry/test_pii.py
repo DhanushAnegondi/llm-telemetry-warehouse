@@ -67,3 +67,10 @@ def test_the_space_class_is_unicode_zs_plus_ascii_tab_newline_form_feed_return()
     other = (chr(c) for c in range(0x110000) if unicodedata.category(chr(c)) != "Nd")
     hits = {c for c in other if phone.fullmatch(f"555{c}123{c}4567")}
     assert hits == spaces | set(".-")
+
+
+def test_a_space_class_outside_brackets_is_refused(tmp_path):
+    config = tmp_path / "c.yaml"
+    config.write_text("blocked_values:\n  - 'a\\p{Zs}b'\n")
+    with pytest.raises(ValueError, match="inside"):
+        pii.patterns(config)

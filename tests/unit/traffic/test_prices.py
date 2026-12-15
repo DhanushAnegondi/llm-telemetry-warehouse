@@ -1,6 +1,7 @@
 import csv
 from pathlib import Path
 
+import pytest
 from scripts.load_prices import load_sql
 
 SEED = Path(__file__).parents[3] / "sql" / "seed" / "prices.csv"
@@ -20,3 +21,9 @@ def test_a_reload_on_another_day_is_the_same_price_version():
     assert "observed_on is not distinct" not in sql
     assert "p.valid_from is not distinct from s.valid_from" in sql
     assert "p.drill is not distinct from s.drill" in sql
+
+
+def test_two_seed_rows_for_one_price_version_are_refused():
+    header, first = SEED.read_text().splitlines()[:2]
+    with pytest.raises(ValueError, match="twice"):
+        load_sql(f"{header}\n{first}\n{first}\n")

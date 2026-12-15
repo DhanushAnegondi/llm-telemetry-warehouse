@@ -87,7 +87,9 @@ def build(spans: Sequence[SpanRow], prices: Sequence[Price]) -> TraceResult:
             above_inference.update(_ancestors(s, by_id))
     leaves = [s for s in spans if s.operation in INFERENCE and s.span_id not in above_inference]
     calls = [_call(s, prices) for s in leaves]
-    counted = [Usage(0, 0) if out_of_range(c.usage) else c.usage for c in calls]
+    bad = sum(1 for c in calls if bad_usage(c.usage))
+    calls = [replace(c, usage=Usage(0, 0)) if out_of_range(c.usage) else c for c in calls]
+    counted = [c.usage for c in calls]
     first_leaf = leaves[0] if leaves else None
 
     def attr(name: str, default=None):
@@ -133,7 +135,6 @@ def build(spans: Sequence[SpanRow], prices: Sequence[Price]) -> TraceResult:
         last_file_id=max(s.file_id for s in spans),
     )
     end_ns = max(s.end_ns for s in spans)
-    bad = sum(1 for c in calls if bad_usage(c.usage))
     return TraceResult(row, calls, end_ns, conflicts, len(leaves) - len(with_usage), bad)
 
 

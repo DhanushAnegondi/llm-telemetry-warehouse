@@ -3,7 +3,7 @@ from decimal import Decimal
 
 import pytest
 
-from telemetry.cost import Price, Usage, bad_usage, call_cost, pick_price
+from telemetry.cost import Price, Usage, bad_usage, call_cost, out_of_range, pick_price
 
 
 def ns(text: str) -> int:
@@ -149,3 +149,8 @@ def test_a_count_above_the_int4_range_is_bad_usage_and_unpriced(usage):
 def test_a_count_at_the_int4_maximum_is_still_priced():
     assert not bad_usage(Usage(INT4_MAX, INT4_MAX))
     assert call_cost(Usage(INT4_MAX, 0), HAIKU) == Decimal(INT4_MAX) * Decimal("0.1") / 10**6
+
+
+def test_a_count_below_the_int4_range_is_out_of_range():
+    assert out_of_range(Usage(10, -(2**31) - 1))
+    assert not out_of_range(Usage(10, -(2**31)))

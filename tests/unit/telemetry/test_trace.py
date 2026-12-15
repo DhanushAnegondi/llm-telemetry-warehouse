@@ -164,3 +164,12 @@ def test_an_out_of_range_call_is_unpriced_counted_and_keeps_the_row_inside_int4(
         unpriced_calls=1,
     )
     assert (subset(result.row, want), result.bad_usage_calls) == (want, 1)
+
+
+def test_an_out_of_range_call_carries_zero_tokens_into_the_gold_calls_too():
+    spans = [span(1, None, "invoke_agent ltw-assistant", 0, **APP)]
+    spans.append(chat(2, 1, 1, 500, 100))
+    spans.append(chat(3, 1, 2, 100, -(2**31) - 1))
+    result = build(spans, [HAIKU])
+    assert result.row["max_call_output_tokens"] == 100
+    assert sorted((c.usage.input, c.usage.output) for c in result.calls) == [(0, 0), (500, 100)]

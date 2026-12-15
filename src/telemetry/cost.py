@@ -45,7 +45,9 @@ def pick_price(
 
 
 def out_of_range(u: Usage) -> bool:
-    return max(u.input, u.output, u.cache_read, u.cache_write) > INT4_MAX
+    return any(
+        not -INT4_MAX - 1 <= n <= INT4_MAX for n in (u.input, u.output, u.cache_read, u.cache_write)
+    )
 
 
 def bad_usage(u: Usage) -> bool:
