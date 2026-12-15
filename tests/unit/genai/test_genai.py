@@ -88,7 +88,7 @@ def test_provider_usage_counts_cache_tokens_in_input():
         "gen_ai.usage.input_tokens": 125,
         "gen_ai.usage.output_tokens": 7,
         "gen_ai.usage.cache_read.input_tokens": 20,
-        "gen_ai.usage.cache_creation.input_tokens": 5,
+        "gen_ai.usage.cache_write.input_tokens": 5,
         "app.usage_source": "provider",
     }
 

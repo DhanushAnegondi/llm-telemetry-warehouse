@@ -31,7 +31,7 @@ TYPED = {
     "gen_ai.usage.input_tokens": ("input_tokens", INT),
     "gen_ai.usage.output_tokens": ("output_tokens", INT),
     "gen_ai.usage.cache_read.input_tokens": ("cache_read_tokens", INT),
-    "gen_ai.usage.cache_creation.input_tokens": ("cache_write_tokens", INT),
+    "gen_ai.usage.cache_write.input_tokens": ("cache_write_tokens", INT),
     "gen_ai.conversation.id": ("conversation_id", STR),
     "app.feature": ("feature", STR),
     "app.tenant": ("tenant", STR),
@@ -42,7 +42,7 @@ TYPED = {
     "app.redacted": ("redacted", BOOL),
     "app.usage_source": ("usage_source", STR),
 }
-LEGACY_USAGE = {"gen_ai.usage.cache_write.input_tokens": ("cache_write_tokens", INT)}
+DEPRECATED_USAGE = {"gen_ai.usage.cache_creation.input_tokens": ("cache_write_tokens", INT)}
 STATUS_ERROR = 2
 LONG_OUTPUT_TOKENS = 1018
 LONG_TURN_INDEX = 8
@@ -216,8 +216,8 @@ def decode(body: bytes, offset: int, pats: list[re.Pattern[str]]) -> Decoded:
                             content[kv.key] = _plain(kv.value)
                             continue
                         content[kv.key] = _content(kv.value.string_value, counts)
-                    elif kv.key in TYPED or kv.key in LEGACY_USAGE:
-                        column, want = TYPED.get(kv.key) or LEGACY_USAGE[kv.key]
+                    elif kv.key in TYPED or kv.key in DEPRECATED_USAGE:
+                        column, want = TYPED.get(kv.key) or DEPRECATED_USAGE[kv.key]
                         if branch == want:
                             (typed if kv.key in TYPED else legacy)[column] = getattr(kv.value, want)
                         else:

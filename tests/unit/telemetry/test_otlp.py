@@ -216,8 +216,8 @@ def test_a_mask_that_split_a_surrogate_pair_lands_as_content_not_json():
     assert json.loads(d.payloads[0].content_json) == attr
 
 
-OFFICIAL_WRITE = "gen_ai.usage.cache_creation.input_tokens"
-LEGACY_WRITE = "gen_ai.usage.cache_write.input_tokens"
+CURRENT_WRITE = "gen_ai.usage.cache_write.input_tokens"
+DEPRECATED_WRITE = "gen_ai.usage.cache_creation.input_tokens"
 HAIKU_PRICE = Price(
     1,
     "anthropic",
@@ -247,7 +247,7 @@ def priced(row: otlp.SpanRow):
     return build([TraceSpan(**{c: getattr(row, c) for c in COLUMNS})], [HAIKU_PRICE])
 
 
-@pytest.mark.parametrize("spelling", [OFFICIAL_WRITE, LEGACY_WRITE])
+@pytest.mark.parametrize("spelling", [CURRENT_WRITE, DEPRECATED_WRITE])
 def test_cache_write_under_either_spelling_prices_to_the_hand_derived_cost(spelling):
     usage = {"gen_ai.usage.input_tokens": 1100, "gen_ai.usage.output_tokens": 10, spelling: 1000}
     result = priced(haiku_call(usage))
@@ -256,7 +256,7 @@ def test_cache_write_under_either_spelling_prices_to_the_hand_derived_cost(spell
     assert (result.row["unpriced_calls"], result.bad_usage_calls) == (0, 0)
 
 
-@pytest.mark.parametrize("spelling", [OFFICIAL_WRITE, LEGACY_WRITE])
+@pytest.mark.parametrize("spelling", [CURRENT_WRITE, DEPRECATED_WRITE])
 def test_cache_write_above_input_under_either_spelling_is_unpriced_and_counted(spelling):
     usage = {"gen_ai.usage.input_tokens": 100, "gen_ai.usage.output_tokens": 10, spelling: 1000}
     result = priced(haiku_call(usage))
@@ -264,7 +264,9 @@ def test_cache_write_above_input_under_either_spelling_is_unpriced_and_counted(s
     assert (result.row["unpriced_calls"], result.bad_usage_calls) == (1, 1)
 
 
-@pytest.mark.parametrize("order", [(OFFICIAL_WRITE, LEGACY_WRITE), (LEGACY_WRITE, OFFICIAL_WRITE)])
+@pytest.mark.parametrize(
+    "order", [(CURRENT_WRITE, DEPRECATED_WRITE), (DEPRECATED_WRITE, CURRENT_WRITE)]
+)
 def test_the_official_spelling_wins_when_a_span_carries_both(order):
-    values = {OFFICIAL_WRITE: 1000, LEGACY_WRITE: 5}
+    values = {CURRENT_WRITE: 1000, DEPRECATED_WRITE: 5}
     assert haiku_call({k: values[k] for k in order}).cache_write_tokens == 1000

@@ -168,7 +168,7 @@ def record_usage(
     if cache_read is not None:
         span.set_attribute("gen_ai.usage.cache_read.input_tokens", cache_read)
     if cache_write is not None:
-        span.set_attribute("gen_ai.usage.cache_creation.input_tokens", cache_write)
+        span.set_attribute("gen_ai.usage.cache_write.input_tokens", cache_write)
     span.set_attribute("app.usage_source", source)
 
 

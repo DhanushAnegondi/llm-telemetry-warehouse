@@ -204,7 +204,7 @@ def test_span_usage_mapping_d006(tmp_path, spans):
     assert a["gen_ai.usage.input_tokens"] == 2100
     assert a["gen_ai.usage.output_tokens"] == 50
     assert a["gen_ai.usage.cache_read.input_tokens"] == 900
-    assert a["gen_ai.usage.cache_creation.input_tokens"] == 0
+    assert a["gen_ai.usage.cache_write.input_tokens"] == 0
     assert a["app.usage_source"] == "provider"
 
 

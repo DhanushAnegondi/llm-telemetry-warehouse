@@ -130,7 +130,7 @@ Attributes set (semconv): `gen_ai.operation.name` (`chat`, `invoke_agent`, `exec
 (`openai`, `anthropic`), `gen_ai.request.model`, `gen_ai.response.model` (live: the API `model` field, cl-6; replay:
 equal to the request model, WildChat stores the pinned version), `gen_ai.response.id` (live only),
 `gen_ai.response.finish_reasons` (live only), `gen_ai.usage.input_tokens`, `gen_ai.usage.output_tokens`,
-`gen_ai.usage.cache_read.input_tokens`, `gen_ai.usage.cache_creation.input_tokens` (ingest also reads the legacy `cache_write` spelling), `gen_ai.conversation.id`,
+`gen_ai.usage.cache_read.input_tokens`, `gen_ai.usage.cache_write.input_tokens` (ingest also reads the deprecated `cache_creation` spelling; renamed in semantic-conventions-genai v0.1.0, genai-11), `gen_ai.conversation.id`,
 `gen_ai.agent.name`, `gen_ai.tool.name`, `gen_ai.tool.call.id`, `gen_ai.tool.type`, content attributes in section 4.
 Tracer `schema_url` = `https://opentelemetry.io/schemas/semconv-genai-dev/0.1.0-dev` (genai-3). Older names
 (`gen_ai.system`, `gen_ai.usage.prompt_tokens`) are not read: both producers are ours.
