@@ -1,7 +1,9 @@
 from datetime import UTC, datetime
 from decimal import Decimal
 
-from telemetry.cost import Price, Usage, call_cost, pick_price
+import pytest
+
+from telemetry.cost import Price, Usage, bad_usage, call_cost, pick_price
 
 
 def ns(text: str) -> int:
@@ -125,3 +127,25 @@ def test_cache_tokens_above_input_or_a_negative_count_is_unpriced():
     for bad in (Usage(-1, 10), Usage(100, -1), Usage(100, 10, -1, 0), Usage(100, 10, 0, -1)):
         assert call_cost(bad, HAIKU) is None
     assert call_cost(Usage(100, 10, 60, 40), HAIKU) == Decimal("0.0000106")
+
+
+INT4_MAX = 2**31 - 1
+
+
+@pytest.mark.parametrize(
+    "usage",
+    [
+        Usage(INT4_MAX + 1, 0),
+        Usage(10, INT4_MAX + 1),
+        Usage(INT4_MAX + 1, 5, cache_read=INT4_MAX + 1),
+        Usage(INT4_MAX + 1, 5, cache_write=INT4_MAX + 1),
+    ],
+)
+def test_a_count_above_the_int4_range_is_bad_usage_and_unpriced(usage):
+    assert bad_usage(usage)
+    assert call_cost(usage, HAIKU) is None
+
+
+def test_a_count_at_the_int4_maximum_is_still_priced():
+    assert not bad_usage(Usage(INT4_MAX, INT4_MAX))
+    assert call_cost(Usage(INT4_MAX, 0), HAIKU) == Decimal(INT4_MAX) * Decimal("0.1") / 10**6

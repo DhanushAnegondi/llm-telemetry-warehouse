@@ -1,0 +1,114 @@
+run_id=2026-12-15-M3.1f5
+git_head=19db8b2
+date_utc=Tue Dec 15 01:53:49 AM UTC 2026
+
+== item 1 (D-006) RED, unchanged code ==
+$ uv run pytest tests/unit/telemetry/test_otlp.py tests/unit/genai tests/unit/assistant/test_assistant_agent.py -q
+E       assert 0 == 1000
+E       AssertionError: assert Decimal('0.000015') == 0
+E       assert 5 == 1000
+E        +  where 5 = SpanRow(stream_offset=1, trace_id=b'\x16\xc2\x94\xc9\x9ek~V;\x9f\xd4\x1a.\xd5\xdfp', span_id=b'd\xaa\x0es\xd3\xb8\t\xa... usage_source=None, payload_kept=True, content_bytes=0, attrs_json='{"gen_ai.usage.cache_creation.input_tokens":1000}').cache_write_tokens
+E        +    where SpanRow(stream_offset=1, trace_id=b'\x16\xc2\x94\xc9\x9ek~V;\x9f\xd4\x1a.\xd5\xdfp', span_id=b'd\xaa\x0es\xd3\xb8\t\xa... usage_source=None, payload_kept=True, content_bytes=0, attrs_json='{"gen_ai.usage.cache_creation.input_tokens":1000}') = haiku_call({'gen_ai.usage.cache_creation.input_tokens': 1000, 'gen_ai.usage.cache_write.input_tokens': 5})
+E       assert 5 == 1000
+E        +  where 5 = SpanRow(stream_offset=1, trace_id=b'\x16\xc2\x94\xc9\x9ek~V;\x9f\xd4\x1a.\xd5\xdfp', span_id=b'd\xaa\x0es\xd3\xb8\t\xa... usage_source=None, payload_kept=True, content_bytes=0, attrs_json='{"gen_ai.usage.cache_creation.input_tokens":1000}').cache_write_tokens
+E        +    where SpanRow(stream_offset=1, trace_id=b'\x16\xc2\x94\xc9\x9ek~V;\x9f\xd4\x1a.\xd5\xdfp', span_id=b'd\xaa\x0es\xd3\xb8\t\xa... usage_source=None, payload_kept=True, content_bytes=0, attrs_json='{"gen_ai.usage.cache_creation.input_tokens":1000}') = haiku_call({'gen_ai.usage.cache_write.input_tokens': 5, 'gen_ai.usage.cache_creation.input_tokens': 1000})
+E           TypeError: record_usage() got an unexpected keyword argument 'uncached_input_tokens'
+E       KeyError: 'gen_ai.usage.cache_creation.input_tokens'
+E       AssertionError: assert [((1200, 50, 900, 300), {})] == [((), {'uncac...write': 300})]
+E         
+E         At index 0 diff: ((1200, 50, 900, 300), {}) != ((), {'uncached_input_tokens': 1200, 'output_tokens': 50, 'cache_read': 900, 'cache_write': 300})
+E         Use -v to get more diff
+FAILED tests/unit/telemetry/test_otlp.py::test_cache_write_under_either_spelling_prices_to_the_hand_derived_cost[gen_ai.usage.cache_creation.input_tokens]
+FAILED tests/unit/telemetry/test_otlp.py::test_cache_write_above_input_under_either_spelling_is_unpriced_and_counted[gen_ai.usage.cache_creation.input_tokens]
+FAILED tests/unit/telemetry/test_otlp.py::test_the_official_spelling_wins_when_a_span_carries_both[order0]
+FAILED tests/unit/telemetry/test_otlp.py::test_the_official_spelling_wins_when_a_span_carries_both[order1]
+FAILED tests/unit/genai/test_genai.py::test_provider_usage_counts_cache_tokens_in_input
+FAILED tests/unit/assistant/test_assistant_agent.py::test_span_usage_mapping_d006
+FAILED tests/unit/assistant/test_assistant_agent.py::test_record_usage_gets_raw_api_numbers
+7 failed, 63 passed in 1.36s
+exit=1
+
+== item 1 GREEN ==
+$ uv run pytest tests/unit/telemetry/test_otlp.py tests/unit/genai tests/unit/assistant tests/unit/traffic -q
+.....................                                                    [100%]
+93 passed in 1.52s
+
+== item 2 (D-019) RED, unchanged code ==
+$ uv run pytest tests/unit/telemetry/test_cost.py tests/unit/telemetry/test_trace.py tests/unit/telemetry/test_monitor.py -q; uv run pytest tests/integration/test_modeler.py tests/integration/test_monitor.py -q -k "int4 or bad_usage"
+E       assert False
+E        +  where False = bad_usage(Usage(input=2147483648, output=0, cache_read=0, cache_write=0))
+E       assert False
+E        +  where False = bad_usage(Usage(input=10, output=2147483648, cache_read=0, cache_write=0))
+E       assert False
+E        +  where False = bad_usage(Usage(input=2147483648, output=5, cache_read=2147483648, cache_write=0))
+E       assert False
+E        +  where False = bad_usage(Usage(input=2147483648, output=5, cache_read=0, cache_write=2147483648))
+E       AssertionError: assert ({'n_calls': ...3648, ...}, 0) == ({'n_calls': ... 100, ...}, 1)
+E         
+E         At index 0 diff: {'n_calls': 2, 'input_tokens': 600, 'output_tokens': 2147483748, 'max_call_output_tokens': 2147483648, 'cost_usd': Decimal('1073.741934'), 'unpriced_calls': 0} != {'n_calls': 2, 'input_tokens': 500, 'output_tokens': 100, 'max_call_output_tokens': 100, 'cost_usd': Decimal('0.0001'), 'unpriced_calls': 1}
+E         Use -v to get more diff
+E       AssertionError: assert [('orphan_spa...n', ...), ...] == [('orphan_spa...n', ...), ...]
+E         
+E         At index 14 diff: ('pii_leak_hits', 'lander', 2.0, 0.0, False, 'page', 'collector') != ('bad_usage_calls', 'ops.metric', 0.0, 0.0, True, 'warn', 'modeler')
+E         Right contains one more item: ('payload_oldest_days', 'payloads', 25.0, 21, False, 'warn', ...)
+E         Use -v to get more diff
+E       StopIteration
+FAILED tests/unit/telemetry/test_cost.py::test_a_count_above_the_int4_range_is_bad_usage_and_unpriced[usage0]
+FAILED tests/unit/telemetry/test_cost.py::test_a_count_above_the_int4_range_is_bad_usage_and_unpriced[usage1]
+FAILED tests/unit/telemetry/test_cost.py::test_a_count_above_the_int4_range_is_bad_usage_and_unpriced[usage2]
+FAILED tests/unit/telemetry/test_cost.py::test_a_count_above_the_int4_range_is_bad_usage_and_unpriced[usage3]
+FAILED tests/unit/telemetry/test_trace.py::test_an_out_of_range_call_is_unpriced_counted_and_keeps_the_row_inside_int4
+FAILED tests/unit/telemetry/test_monitor.py::test_one_iteration_gives_the_exact_results
+FAILED tests/unit/telemetry/test_monitor.py::test_a_bad_usage_call_in_the_window_warns_the_modeler_owner
+7 failed, 28 passed in 0.16s
+E           psycopg.errors.NumericValueOutOfRange: integer out of range
+E       KeyError: 'bad_usage_calls'
+FAILED tests/integration/test_modeler.py::test_a_count_above_int4_is_bad_usage_and_the_pass_completes
+FAILED tests/integration/test_monitor.py::test_a_bad_usage_metric_in_the_window_alerts_once
+2 failed, 1 passed, 15 deselected in 0.51s
+
+== item 2 GREEN ==
+$ uv run pytest tests/unit/telemetry -q
+84 passed, 1 skipped in 0.48s
+$ uv run pytest tests/integration/test_modeler.py tests/integration/test_monitor.py -q
+18 passed in 2.21s
+
+== item 3 (D-009) RED, unchanged code ==
+$ uv run pytest tests/integration/test_prices.py -q
+E       AssertionError: assert [(1, Decimal(...'30.000000'))] == [(1, 10, 30), (2, 10, 36)]
+E         
+E         Right contains one more item: (2, 10, 36)
+E         Use -v to get more diff
+E       AssertionError: assert 1 == 2
+E        +  where 1 = len([(1, Decimal('10.000000'), Decimal('30.000000'))])
+E        +    where [(1, Decimal('10.000000'), Decimal('30.000000'))] = <function loader.<locals>.load at 0x79f1a457f100>('provider,model,min_prompt_tokens,valid_from,input_per_mtok,output_per_mtok,cache_read_per_mtok,cache_write_per_mtok,b...rd,source_url,observed_on\nopenai,gpt-4-1106-preview,0,2024-01-01T00:00:00Z,10,36,,,,false,card,https://x,2026-12-15\n')
+E        +      where 'provider,model,min_prompt_tokens,valid_from,input_per_mtok,output_per_mtok,cache_read_per_mtok,cache_write_per_mtok,b...rd,source_url,observed_on\nopenai,gpt-4-1106-preview,0,2024-01-01T00:00:00Z,10,36,,,,false,card,https://x,2026-12-15\n' = seed_csv('36')
+E       AssertionError: assert 1 == 3
+E        +  where 1 = len([(1, Decimal('10.000000'), Decimal('30.000000'))])
+E        +    where [(1, Decimal('10.000000'), Decimal('30.000000'))] = <function loader.<locals>.load at 0x79f1a457f420>('provider,model,min_prompt_tokens,valid_from,input_per_mtok,output_per_mtok,cache_read_per_mtok,cache_write_per_mtok,b...rd,source_url,observed_on\nopenai,gpt-4-1106-preview,0,2024-01-01T00:00:00Z,10,30,,,,false,card,https://x,2026-12-15\n')
+E        +      where 'provider,model,min_prompt_tokens,valid_from,input_per_mtok,output_per_mtok,cache_read_per_mtok,cache_write_per_mtok,b...rd,source_url,observed_on\nopenai,gpt-4-1106-preview,0,2024-01-01T00:00:00Z,10,30,,,,false,card,https://x,2026-12-15\n' = seed_csv('30')
+FAILED tests/integration/test_prices.py::test_a_corrected_rate_for_the_same_version_is_appended_and_wins
+FAILED tests/integration/test_prices.py::test_an_identical_reload_inserts_nothing
+FAILED tests/integration/test_prices.py::test_reverting_to_an_older_rate_is_a_new_row_not_a_skip
+3 failed, 5 passed in 1.71s
+
+== item 3 GREEN ==
+$ uv run pytest tests/integration/test_prices.py tests/unit/traffic/test_prices.py tests/unit/drills -q
+63 passed in 3.70s
+
+== mutation check (each mutant under timeout 60, files restored after) ==
+M1-drop-official-key: FAILED tests/unit/telemetry/test_otlp.py::test_cache_write_under_either_spelling_prices_to_the_hand_derived_cost[gen_ai.usage.cache_creation.input_tokens]
+M1-drop-official-key: 1 failed, 19 passed in 0.07s
+M1-drop-official-key exit=1
+M2-no-range-check: FAILED tests/unit/telemetry/test_cost.py::test_a_count_above_the_int4_range_is_bad_usage_and_unpriced[usage0]
+M2-no-range-check: 1 failed, 7 passed in 0.04s
+M2-no-range-check exit=1
+M3-no-monitor-rule: FAILED tests/unit/telemetry/test_monitor.py::test_one_iteration_gives_the_exact_results
+M3-no-monitor-rule: 1 failed in 0.11s
+M3-no-monitor-rule exit=1
+M4-skip-any-same-key: FAILED tests/integration/test_prices.py::test_a_corrected_rate_for_the_same_version_is_appended_and_wins
+M4-skip-any-same-key: 1 failed, 4 passed in 0.71s
+M4-skip-any-same-key exit=1
+
+$ uv run pytest tests/unit -q
+332 passed, 2 skipped

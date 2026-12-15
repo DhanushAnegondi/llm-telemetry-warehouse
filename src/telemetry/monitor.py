@@ -51,6 +51,7 @@ COUNTERS: dict[str, tuple[Severity, str]] = {
     "content_not_json": ("warn", "lander"),
     "span_conflicts": ("warn", "modeler"),
     "calls_without_usage": ("warn", "modeler"),
+    "bad_usage_calls": ("warn", "modeler"),
 }
 RETIRED_CHECKS = {"orphan_rate", "stream_silent"}
 SQL_DIR = Path(__file__).resolve().parents[2] / "sql" / "monitor"

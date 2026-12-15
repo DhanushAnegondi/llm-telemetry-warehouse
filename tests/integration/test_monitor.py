@@ -173,3 +173,14 @@ def test_the_alert_of_a_past_day_is_resolved_when_the_next_day_is_ok(db):
     settled = keys(admin)
     one_iteration(app)
     assert keys(admin) == settled
+
+
+def test_a_bad_usage_metric_in_the_window_alerts_once(db):
+    admin, app = db
+    admin.execute(
+        "insert into ops.metric (at, name, labels, value)"
+        " values ('2026-12-14 11:45Z', 'bad_usage_calls', '{}', 2)"
+    )
+    findings, first = one_iteration(app)
+    assert {f.result.check_id: f.result.value for f in findings}["bad_usage_calls"] == 2.0
+    assert "bad_usage_calls:ops.metric:warn" in {a.dedup_key for a in first}

@@ -154,21 +154,21 @@ def chat_span(
 
 def record_usage(
     span: Span,
-    input_tokens: int,
+    uncached_input_tokens: int,
     output_tokens: int,
+    *,
     cache_read: int | None = None,
     cache_write: int | None = None,
     source: str = "provider",
 ) -> None:
-    """input_tokens excludes cache tokens (Anthropic); the span total includes them (D-006)."""
     span.set_attribute(
-        "gen_ai.usage.input_tokens", input_tokens + (cache_read or 0) + (cache_write or 0)
+        "gen_ai.usage.input_tokens", uncached_input_tokens + (cache_read or 0) + (cache_write or 0)
     )
     span.set_attribute("gen_ai.usage.output_tokens", output_tokens)
     if cache_read is not None:
         span.set_attribute("gen_ai.usage.cache_read.input_tokens", cache_read)
     if cache_write is not None:
-        span.set_attribute("gen_ai.usage.cache_write.input_tokens", cache_write)
+        span.set_attribute("gen_ai.usage.cache_creation.input_tokens", cache_write)
     span.set_attribute("app.usage_source", source)
 
 

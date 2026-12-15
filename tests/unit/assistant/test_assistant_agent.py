@@ -204,7 +204,7 @@ def test_span_usage_mapping_d006(tmp_path, spans):
     assert a["gen_ai.usage.input_tokens"] == 2100
     assert a["gen_ai.usage.output_tokens"] == 50
     assert a["gen_ai.usage.cache_read.input_tokens"] == 900
-    assert a["gen_ai.usage.cache_write.input_tokens"] == 0
+    assert a["gen_ai.usage.cache_creation.input_tokens"] == 0
     assert a["app.usage_source"] == "provider"
 
 
@@ -216,8 +216,17 @@ def test_record_usage_gets_raw_api_numbers(tmp_path, monkeypatch, spans):
     )
     client = FakeClient(text_msg(inp=1200, out=50, read=900, write=300))
     agent.answer("hi", "assistant-v1", client, tmp_path / "u.jsonl", producer=spans.producer)
-    # genai sums (D-006), so the agent must pass input_tokens without the cache tokens
-    assert seen == [((1200, 50, 900, 300), {})]
+    assert seen == [
+        (
+            (),
+            {
+                "uncached_input_tokens": 1200,
+                "output_tokens": 50,
+                "cache_read": 900,
+                "cache_write": 300,
+            },
+        )
+    ]
 
 
 def test_usage_log_line_shape(tmp_path, spans):

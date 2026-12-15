@@ -3,7 +3,7 @@ from dataclasses import dataclass, fields, replace
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 
-from telemetry.cost import Price, Usage, bad_usage, call_cost, pick_price
+from telemetry.cost import Price, Usage, bad_usage, call_cost, out_of_range, pick_price
 
 INFERENCE = {"chat", "text_completion", "generate_content"}
 ENTRY_SPANS = ("chat_turn", "invoke_agent")
@@ -87,6 +87,7 @@ def build(spans: Sequence[SpanRow], prices: Sequence[Price]) -> TraceResult:
             above_inference.update(_ancestors(s, by_id))
     leaves = [s for s in spans if s.operation in INFERENCE and s.span_id not in above_inference]
     calls = [_call(s, prices) for s in leaves]
+    counted = [Usage(0, 0) if out_of_range(c.usage) else c.usage for c in calls]
     first_leaf = leaves[0] if leaves else None
 
     def attr(name: str, default=None):
@@ -118,11 +119,11 @@ def build(spans: Sequence[SpanRow], prices: Sequence[Price]) -> TraceResult:
         n_errors=sum(1 for s in spans if s.status_code == STATUS_ERROR),
         orphan_spans=missing if entry else len(spans),
         depth=max(len(_ancestors(s, by_id)) + 1 for s in spans),
-        input_tokens=sum(c.usage.input for c in calls),
-        output_tokens=sum(c.usage.output for c in calls),
-        cache_read_tokens=sum(c.usage.cache_read for c in calls),
-        cache_write_tokens=sum(c.usage.cache_write for c in calls),
-        max_call_output_tokens=max((c.usage.output for c in calls), default=0),
+        input_tokens=sum(u.input for u in counted),
+        output_tokens=sum(u.output for u in counted),
+        cache_read_tokens=sum(u.cache_read for u in counted),
+        cache_write_tokens=sum(u.cache_write for u in counted),
+        max_call_output_tokens=max((u.output for u in counted), default=0),
         cost_usd=sum((c.cost for c in calls if c.cost is not None), Decimal(0)),
         unpriced_calls=sum(1 for c in calls if c.cost is None),
         drill_priced=any(c.drill for c in calls),

@@ -83,6 +83,7 @@ def test_one_iteration_gives_the_exact_results():
         ("content_not_json", "ops.metric", 0.0, 0.0, True, "warn", "lander"),
         ("span_conflicts", "ops.metric", 0.0, 0.0, True, "warn", "modeler"),
         ("calls_without_usage", "ops.metric", 0.0, 0.0, True, "warn", "modeler"),
+        ("bad_usage_calls", "ops.metric", 0.0, 0.0, True, "warn", "modeler"),
         ("pii_leak_hits", "lander", 2.0, 0.0, False, "page", "collector"),
         ("trace_close_lag_p95_s", "assistant", 700.0, 600, False, "warn", "modeler"),
         ("trace_close_lag_p95_s", "traffic", 40.0, 600, True, "warn", "modeler"),
@@ -245,3 +246,14 @@ def test_a_commit_older_than_the_limit_pages_while_the_stream_has_grown():
     assert [a.severity for a in alerts] == ["page"]
     _, alerts = lag_alerts(committed_next=500, last_commit_at=old, broker=broker(tail=500))
     assert alerts == []
+
+
+def test_a_bad_usage_call_in_the_window_warns_the_modeler_owner():
+    findings = evaluate(make_inputs(counters={"bad_usage_calls": 3.0}), NOW)
+    assert shape([pick(findings, "bad_usage_calls")]) == [
+        ("bad_usage_calls", "ops.metric", 3.0, 0.0, False, "warn", "modeler")
+    ]
+    alerts, _ = plan(findings)
+    assert [(a.check_id, a.severity, a.owner) for a in alerts] == [
+        ("bad_usage_calls", "warn", "modeler")
+    ]

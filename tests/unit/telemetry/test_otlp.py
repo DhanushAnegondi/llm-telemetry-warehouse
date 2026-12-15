@@ -1,5 +1,6 @@
 import json
 from dataclasses import replace
+from decimal import Decimal
 from pathlib import Path
 
 import pytest
@@ -22,6 +23,9 @@ from tests.unit.telemetry.spans import (
 )
 
 from telemetry import otlp, pii
+from telemetry.cost import Price
+from telemetry.trace import COLUMNS, build
+from telemetry.trace import SpanRow as TraceSpan
 
 PATS = pii.patterns(Path("collector/config.yaml"))
 
@@ -210,3 +214,57 @@ def test_a_mask_that_split_a_surrogate_pair_lands_as_content_not_json():
     d = otlp.decode(body, 3, PATS)
     assert d.counts == {"spans_decoded": 1, "content_not_json": 1}
     assert json.loads(d.payloads[0].content_json) == attr
+
+
+OFFICIAL_WRITE = "gen_ai.usage.cache_creation.input_tokens"
+LEGACY_WRITE = "gen_ai.usage.cache_write.input_tokens"
+HAIKU_PRICE = Price(
+    1,
+    "anthropic",
+    "claude-haiku-5-5",
+    0,
+    0,
+    None,
+    Decimal("0.1"),
+    Decimal("0.5"),
+    Decimal("0.01"),
+    Decimal("0.125"),
+)
+
+
+def haiku_call(attrs: dict) -> otlp.SpanRow:
+    base = {
+        "gen_ai.operation.name": "chat",
+        "gen_ai.provider.name": "anthropic",
+        "gen_ai.response.model": "claude-haiku-5-5",
+    }
+    chat = span(TRACE_A, CHAT_A, "chat claude-haiku-5-5", H05, H05 + S, base | attrs)
+    (row,) = otlp.decode(request(("assistant", [chat])), 1, PATS).spans
+    return row
+
+
+def priced(row: otlp.SpanRow):
+    return build([TraceSpan(**{c: getattr(row, c) for c in COLUMNS})], [HAIKU_PRICE])
+
+
+@pytest.mark.parametrize("spelling", [OFFICIAL_WRITE, LEGACY_WRITE])
+def test_cache_write_under_either_spelling_prices_to_the_hand_derived_cost(spelling):
+    usage = {"gen_ai.usage.input_tokens": 1100, "gen_ai.usage.output_tokens": 10, spelling: 1000}
+    result = priced(haiku_call(usage))
+    assert result.row["cache_write_tokens"] == 1000
+    assert result.row["cost_usd"] == Decimal("0.00014")
+    assert (result.row["unpriced_calls"], result.bad_usage_calls) == (0, 0)
+
+
+@pytest.mark.parametrize("spelling", [OFFICIAL_WRITE, LEGACY_WRITE])
+def test_cache_write_above_input_under_either_spelling_is_unpriced_and_counted(spelling):
+    usage = {"gen_ai.usage.input_tokens": 100, "gen_ai.usage.output_tokens": 10, spelling: 1000}
+    result = priced(haiku_call(usage))
+    assert result.row["cost_usd"] == 0
+    assert (result.row["unpriced_calls"], result.bad_usage_calls) == (1, 1)
+
+
+@pytest.mark.parametrize("order", [(OFFICIAL_WRITE, LEGACY_WRITE), (LEGACY_WRITE, OFFICIAL_WRITE)])
+def test_the_official_spelling_wins_when_a_span_carries_both(order):
+    values = {OFFICIAL_WRITE: 1000, LEGACY_WRITE: 5}
+    assert haiku_call({k: values[k] for k in order}).cache_write_tokens == 1000

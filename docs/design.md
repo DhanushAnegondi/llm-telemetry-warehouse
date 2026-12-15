@@ -130,14 +130,14 @@ Attributes set (semconv): `gen_ai.operation.name` (`chat`, `invoke_agent`, `exec
 (`openai`, `anthropic`), `gen_ai.request.model`, `gen_ai.response.model` (live: the API `model` field, cl-6; replay:
 equal to the request model, WildChat stores the pinned version), `gen_ai.response.id` (live only),
 `gen_ai.response.finish_reasons` (live only), `gen_ai.usage.input_tokens`, `gen_ai.usage.output_tokens`,
-`gen_ai.usage.cache_read.input_tokens`, `gen_ai.usage.cache_write.input_tokens`, `gen_ai.conversation.id`,
+`gen_ai.usage.cache_read.input_tokens`, `gen_ai.usage.cache_creation.input_tokens` (ingest also reads the legacy `cache_write` spelling), `gen_ai.conversation.id`,
 `gen_ai.agent.name`, `gen_ai.tool.name`, `gen_ai.tool.call.id`, `gen_ai.tool.type`, content attributes in section 4.
 Tracer `schema_url` = `https://opentelemetry.io/schemas/semconv-genai-dev/0.1.0-dev` (genai-3). Older names
-(`gen_ai.system`, `gen_ai.usage.prompt_tokens`, `cache_creation`) are not read: both producers are ours.
+(`gen_ai.system`, `gen_ai.usage.prompt_tokens`) are not read: both producers are ours.
 
 `input_tokens` includes cache reads and writes (genai-10). Anthropic `usage.input_tokens` excludes them (cl-1), so
-`genai.record_usage` sets `gen_ai.usage.input_tokens = input_tokens + cache_read_input_tokens +
-cache_creation_input_tokens` (D-006). A call that failed before usage came back (status ERROR) has no usage
+`genai.record_usage` sets `gen_ai.usage.input_tokens = uncached_input_tokens + cache_read +
+cache_write` (D-006). A call that failed before usage came back (status ERROR) has no usage
 attributes.
 
 App attributes, set on the root and on every priced leaf (an orphan leaf still carries its attribution):
@@ -497,7 +497,7 @@ alerts through `obskit.sink.alert`: `ops.alert` row (unique dedup_key) + log lin
 | `payload_oldest_days` | `$PAYLOADS` walk | > 21 d (lander expiry not running) | warn |
 | `pii_leak_hits` | patterns over payload files since the last scan and every eval version | > 0 | page |
 | `lander_pii_hits` | `ops.metric` | > 0 (a Collector miss) | page |
-| `attr_type_errors`, `content_not_json`, `span_conflicts`, `calls_without_usage` (non-error calls) | `ops.metric` | > 0 | warn |
+| `attr_type_errors`, `content_not_json`, `span_conflicts`, `calls_without_usage` (non-error calls), `bad_usage_calls` (D-019) | `ops.metric` | > 0 | warn |
 
 DQ checks (`dq/checks`, found via `DQ_CHECKS_DIR`, run by `make dq` and after `load-daily`; `PG_DSN`):
 `hourly_equals_traces.error.sql`, `hourly_vs_daily.error.sql`, `trace_vs_gold.error.py` (cost = sum of leaves, no
@@ -563,8 +563,9 @@ Signatures only; bodies come in M1.x. Interchange types are frozen dataclasses. 
 # src/genai/__init__.py  (M1.3)
 def setup(service: str, endpoint: str, id_source: str | None = None) -> TracerProvider: ...
 def chat_span(model: str, provider: str, start_ns: int | None = None) -> ContextManager[Span]: ...
-def record_usage(span: Span, input_tokens: int, output_tokens: int,
-                 cache_read: int = 0, cache_write: int = 0, source: str = "provider") -> None: ...
+def record_usage(span: Span, uncached_input_tokens: int, output_tokens: int, *,
+                 cache_read: int | None = None, cache_write: int | None = None,
+                 source: str = "provider") -> None: ...
 def record_content(span: Span, inputs: list[dict], outputs: list[dict],
                    system: list[dict] | None = None) -> None: ...   # sets JSON strings (D-015)
 def submit_in_context(pool: ThreadPoolExecutor, fn: Callable, *args) -> Future: ...

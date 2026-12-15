@@ -24,13 +24,28 @@ COLUMNS = [
 ]
 
 KEY = ["provider", "model", "min_prompt_tokens", "valid_from", "drill"]
+RATES = [
+    "input_per_mtok",
+    "output_per_mtok",
+    "cache_read_per_mtok",
+    "cache_write_per_mtok",
+    "batch_factor",
+]
 
 LOAD = """create temp table seed as select $columns from ref.price with no data;
 copy seed ($columns) from stdin with (format csv);
 $rows\\.
 insert into ref.price ($columns) select $columns from seed s
-where not exists (select 1 from ref.price p where $same_version);
+where not exists (
+  select 1 from ref.price p
+  where $same_version and $same_rates
+    and p.price_id = (select max(l.price_id) from ref.price l where $latest_version)
+);
 """
+
+
+def same(left: str, right: str, columns: list[str]) -> str:
+    return " and ".join(f"{left}.{c} is not distinct from {right}.{c}" for c in columns)
 
 
 def load_sql(text: str) -> str:
@@ -41,7 +56,9 @@ def load_sql(text: str) -> str:
     return Template(LOAD).substitute(
         columns=", ".join(COLUMNS),
         rows=out.getvalue(),
-        same_version=" and ".join(f"p.{c} is not distinct from s.{c}" for c in KEY),
+        same_version=same("p", "s", KEY),
+        same_rates=same("p", "s", RATES),
+        latest_version=same("l", "s", KEY),
     )
 
 
