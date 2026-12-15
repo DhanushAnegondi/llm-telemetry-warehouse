@@ -1,12 +1,13 @@
 import contextlib
 import subprocess
+import threading
 from datetime import date
 from decimal import Decimal as D
 from types import SimpleNamespace
 
 import psycopg
 import pytest
-from scripts.drills import common, devenv, late_child, price
+from scripts.drills import common, devenv, lander_crash, late_child, price
 
 from telemetry import otlp, rmq
 
@@ -183,3 +184,31 @@ def test_backlog_reaches_the_broker_through_the_devenv_default_when_the_env_is_u
     conn = Session(lambda q: (4,))
     assert common.backlog(conn) == 6
     assert urls == [devenv.AMQP]
+
+
+def kill_harness(monkeypatch, lake):
+    seen = []
+    monkeypatch.setenv("LTW_LAKE", str(lake))
+    monkeypatch.setattr(
+        lander_crash, "docker", lambda *a: seen.append((a, len(list(lake.rglob("*.tmp")))))
+    )
+    monkeypatch.setattr(lander_crash, "dev_conn", lambda: contextlib.nullcontext("conn"))
+    monkeypatch.setattr(lander_crash, "left_by_the_kill", lambda conn: (1, [], []))
+    return seen
+
+
+def test_the_lander_kill_waits_for_a_tmp_file_and_then_sends_sigkill(monkeypatch, tmp_path):
+    (tmp_path / "spans").mkdir()
+    seen = kill_harness(monkeypatch, tmp_path)
+    timer = threading.Timer(0.15, (tmp_path / "spans" / "a.parquet.1.tmp").write_bytes, [b"x"])
+    timer.start()
+    lander_crash.kill()
+    timer.join()
+    assert seen == [(("kill", "-s", "KILL", "ltw-lander"), 1)]
+
+
+def test_the_lander_kill_waits_a_bounded_time_and_kills_anyway(monkeypatch, tmp_path):
+    seen = kill_harness(monkeypatch, tmp_path)
+    monkeypatch.setattr(lander_crash, "KILL_WAIT_S", 0.1, raising=False)
+    assert lander_crash.kill() == (1, [], [])
+    assert seen == [(("kill", "-s", "KILL", "ltw-lander"), 0)]

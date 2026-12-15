@@ -106,7 +106,9 @@ print `turns_sent`, then wait up to `--settle` seconds (default 600) for `mart.t
 `turns_sent` and for the lander ledger to reach the stream tail. Counts are scoped to the replay day (`mart.trace` rows of source `traffic` whose `start_at` is
 that UTC day) and the day must hold 0 traces before the drill, so run them on a reset stack
 (Reset the dev pipeline), one at a time. A replay that ends before `--after` seconds never got the
-fault: the drill FAILs `fault_injected`, never passes. `lander_crash` also FAILs `kill_mid_write`
+fault: the drill FAILs `fault_injected`, never passes. `lander_crash` waits up to 90 s after
+`--after` for a `.tmp` file in the lake (the lander flushes about every 30 s) and kills then; it also
+FAILs `kill_mid_write`
 when the kill left no `.tmp` and no unmanifested span file, and checks `landing_orphans` lists
 the unmanifested files. `late_child` reads the `late_spans` metric total before it starts and checks the difference.
 

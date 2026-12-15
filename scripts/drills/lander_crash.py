@@ -1,5 +1,6 @@
 import importlib.util
 import os
+import time
 from decimal import Decimal
 from pathlib import Path
 
@@ -15,6 +16,8 @@ from scripts.drills.common import (
 
 NAME = "Lander crash mid-file"
 NEEDS = ("day", "clean_cost")
+KILL_WAIT_S = 90
+POLL_S = 0.02
 
 
 def checks(rep, base, traces, lag, cost, clean_cost, evidence, listed, unmanifested):
@@ -49,7 +52,14 @@ def left_by_the_kill(conn) -> tuple[int, list[str], list[str]]:
     return tmp, listed, sorted(on_disk - manifest)
 
 
+def wait_for_write(lake: Path, timeout_s: float) -> None:
+    deadline = time.monotonic() + timeout_s
+    while not any(lake.rglob("*.tmp")) and time.monotonic() < deadline:
+        time.sleep(POLL_S)
+
+
 def kill():
+    wait_for_write(Path(os.environ["LTW_LAKE"]), KILL_WAIT_S)
     docker("kill", "-s", "KILL", "ltw-lander")
     with dev_conn() as conn:
         return left_by_the_kill(conn)

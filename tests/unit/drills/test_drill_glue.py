@@ -376,9 +376,11 @@ def test_replay_drill_baselines_the_day_then_waits_for_the_day_count_and_an_empt
     assert (base, traces, lag, cost) == (0, 5, 0, D("0.5"))
 
 
-def test_the_lander_kill_is_a_sigkill_of_ltw_lander_and_returns_what_it_left(monkeypatch):
+def test_the_lander_kill_is_a_sigkill_of_ltw_lander_and_returns_what_it_left(monkeypatch, tmp_path):
     calls = []
+    monkeypatch.setenv("LTW_LAKE", str(tmp_path))
     monkeypatch.setattr(lander_crash, "docker", lambda *a: calls.append(a))
+    monkeypatch.setattr(lander_crash, "KILL_WAIT_S", 0, raising=False)
     monkeypatch.setattr(lander_crash, "dev_conn", lambda: contextlib.nullcontext("conn"))
     monkeypatch.setattr(lander_crash, "left_by_the_kill", lambda conn: (conn, [], []))
     assert lander_crash.kill() == ("conn", [], [])
