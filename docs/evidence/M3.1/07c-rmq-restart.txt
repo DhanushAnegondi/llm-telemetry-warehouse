@@ -1,0 +1,16 @@
+M3.1 governor C3: rmq_restart rerun at the final drill code. run_id 2026-12-15-M3.1-C3, head 0d50c59, start 2026-12-15T02:07:47Z
+$ make drill NAME=rmq_restart ARGS='--day 2024-03-15'
+uv run python -m scripts.drills rmq_restart --day 2024-03-15
+drill rmq_restart: RabbitMQ restart
+PASS rmq_restart day_empty_before_drill: want 0 got 0
+PASS rmq_restart fault_injected: want True got True
+PASS rmq_restart trace_count_equals_turns_sent: want 5441 got 5441
+PASS rmq_restart spans_dropped: want 0 got 0
+PASS rmq_restart stream_backlog: want 0 got 0
+PASS rmq_restart: 5/5 checks
+exit=0
+$ make daily DAY=2024-03-15 SOURCE=traffic
+gold run-2819-1a1c0b1bc57d rows=5441 traces=5441 seconds=38.2
+load-daily day=2024-03-15 source=traffic upserted=111 deleted=0
+exit=0
+end 2026-12-15T02:10:56Z
