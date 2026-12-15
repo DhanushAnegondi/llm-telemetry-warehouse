@@ -123,3 +123,52 @@ FAILED tests/integration/test_lander.py::test_undecodable_message_commits_the_bu
 == 8 GREEN (print dropped; sink.alert keeps the log line)
 $ uv run pytest tests/integration/test_lander.py tests/unit/telemetry/test_otlp.py -q
 39 passed, 1 warning in 31.72s
+
+== Mutation check (one run for the suite; each mutant under timeout 60; killed = pytest exit 1)
+$ uv run python docs/evidence/M3.1/scripts/mutants_r2.py
+baseline exit 0 31 passed in 8.56s
+M1 parent length check dropped: killed; 1 failed in 0.05s
+M2 lander skips on ValueError again: killed; 1 failed in 1.88s
+M3 depth cap 1000: killed; 1 failed, 1 passed in 0.05s
+M4 RecursionError not caught: killed; 1 failed, 3 passed in 0.06s
+M5 tool args via json.dumps: killed; 1 failed in 1.20s
+M6 byte cap 1 GiB: killed; 1 failed in 0.07s
+M7 prompt_version not ignored: killed; 1 failed in 1.20s
+M8 Zs translated to Python \s: killed; 1 failed in 0.11s
+M9 skip writes no ledger row: killed; 1 failed in 1.71s
+M10 print on skip back: killed; 1 failed in 1.73s
+
+== Final runs at c8d012c, 2026-12-15T02:04:11Z
+upb probe: a 60-deep nested AnyValue array raises DecodeError 'Exceeded upb_DecodeOptions_MaxDepth', so non-string content never reaches the Python walkers deep enough to recurse.
+$ uv run pytest tests/integration/test_lander.py -q
+16 passed, 1 warning in 24.32s
+exit=0
+$ uv run pytest tests/integration/test_collector_redaction.py -q
+8 passed in 1.15s
+exit=0
+$ uv run pytest tests/unit -q
+1 failed, 333 passed, 2 skipped in 5.81s
+exit=1
+tests/unit/test_stream_isolation.py failed: its grep flags the literal 4318 in the new collector test (a random host port mapped to the scratch container, not the dev Collector). The test now reads the container's http port from the config. Rerun:
+$ uv run python docs/evidence/M3.1/scripts/mutants_r2.py
+baseline exit 0 31 passed in 7.69s
+M1 parent length check dropped: killed; 1 failed in 0.04s
+M2 lander skips on ValueError again: killed; 1 failed in 1.74s
+M3 depth cap 1000: killed; 1 failed, 1 passed in 0.04s
+M4 RecursionError not caught: killed; 1 failed, 3 passed in 0.06s
+M5 tool args via json.dumps: killed; 1 failed in 1.13s
+M6 byte cap 1 GiB: killed; 1 failed in 0.06s
+M7 prompt_version not ignored: killed; 1 failed in 1.11s
+M8 Zs translated to Python \s: killed; 1 failed in 0.08s
+M9 skip writes no ledger row: killed; 1 failed in 1.76s
+M10 print on skip back: killed; 1 failed in 1.84s
+$ uv run pytest tests/integration/test_lander.py -q
+16 passed, 1 warning in 26.11s
+exit=0
+$ uv run pytest tests/integration/test_collector_redaction.py -q
+8 passed in 1.19s
+exit=0
+$ uv run pytest tests/unit -q
+334 passed, 2 skipped in 6.09s
+exit=0
+skips in tests/unit: test_label_sets.py:29 'make labels first', test_throughput.py:47 'RUN_PERF=1 only' (not run)

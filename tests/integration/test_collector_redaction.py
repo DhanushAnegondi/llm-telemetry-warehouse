@@ -1,5 +1,6 @@
 import json
 import os
+import re
 import subprocess
 import time
 import urllib.error
@@ -40,7 +41,7 @@ def scratch_config(out):
     path = out / "config.yaml"
     path.write_text(cfg)
     path.chmod(0o644)
-    return path
+    return path, re.search(r"http:\n\s+endpoint: 0\.0\.0\.0:(\d+)", cfg)[1]
 
 
 def docker(*args):
@@ -63,10 +64,16 @@ def collected(tmp_path_factory):
     docker("network", "create", name)
     try:
         run = ["run", "-d", "--name", name, "--network", name, "--memory", "512m", "-e"]
-        run += ["RABBITMQ_DEFAULT_USER=x", "-e", "RABBITMQ_DEFAULT_PASS=y", "-p", "127.0.0.1::4318"]
-        run += ["-v", f"{scratch_config(out)}:/etc/otelcol-contrib/config.yaml:ro"]
+        config, http_port = scratch_config(out)
+        run += ["RABBITMQ_DEFAULT_USER=x", "-e", "RABBITMQ_DEFAULT_PASS=y"]
+        run += [
+            "-p",
+            f"127.0.0.1::{http_port}",
+            "-v",
+            f"{config}:/etc/otelcol-contrib/config.yaml:ro",
+        ]
         docker(*run, "-v", f"{out}:/out", IMAGE)
-        port = docker("port", name, "4318/tcp").split(":")[-1].strip()
+        port = docker("port", name, f"{http_port}/tcp").split(":")[-1].strip()
         for _ in range(60):
             try:
                 assert collector_up(f"http://127.0.0.1:{port}", body) == 200
