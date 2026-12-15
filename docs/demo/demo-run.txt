@@ -84,3 +84,11 @@ frame 8: 01:49:16 otlp_spans	2082
 
 ## modeler, last pass
 modeler pass files=21 written=0 restated=0 still_open=0 late_spans=0 span_conflicts=0 calls_without_usage=0 bad_usage_calls=0
+
+== new alerts during the demo window (added 2026-12-15T02:17:51Z for the README fact-check; read-only)
+q "select count(*) new_alerts from ops.alert where at >= '2026-12-15 01:46:36+00' and at < '2026-12-15 01:49:00+00'"
+ new_alerts 
+------------
+          0
+(1 row)
+

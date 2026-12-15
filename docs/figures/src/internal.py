@@ -341,7 +341,7 @@ def eval_loop():
             gw,
             h2,
             "peach",
-            "Gate, rule D-010",
+            "Gate rule",
             [
                 "Dataset V runs with prompt v1 and v2, both",
                 "judged by fingerprint F. Gated items:",
@@ -369,7 +369,7 @@ def eval_loop():
         1200,
         680,
         "The eval loop",
-        "Dataset track and calibrated-judge track meet at gate rule D-010.",
+        "Dataset track and calibrated-judge track meet at the gate rule.",
         "".join(b),
     )
 

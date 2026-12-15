@@ -5,8 +5,8 @@ OpenTelemetry GenAI spans. A Collector redacts them and puts them on a RabbitMQ 
 writes them to a Parquet lake. A modeler builds cost marts in Postgres, and Spark builds a daily
 mart. A Claude judge scores the answers. A regression gate uses the judge only for rubric items
 that agree with human labels. The traffic is real: one month of WildChat-1M (February 2024)
-replayed with its original event time, plus a live Claude agent. Everything runs in Docker on one
-host.
+replayed with its original event time, plus a live Claude agent. The services run in Docker. The command-line
+tools run on the same host.
 
 ![Animated capture: the Grafana dashboard for 2024-02-20 while make replay DAY=2024-02-20 runs a
 second time; the mart numbers do not change](docs/demo/demo.gif)
@@ -18,7 +18,7 @@ Source: [demo-run.txt](docs/demo/demo-run.txt). Date: 2026-12-15, revision `19db
 ## Results
 
 The main run replayed February 2024 at 2000x and added 150 live agent calls on a reset dev stack.
-Every row links to a file with the commands and the verbatim output.
+Every row links to the file that holds the commands and the verbatim output.
 
 | Claim | Measured | Evidence |
 |---|---|---|
@@ -27,11 +27,11 @@ Every row links to a file with the commands and the verbatim output.
 | Cost matches an independent invoice recompute | $3,206.6387085 over 89,336 calls; difference 0 for every model | [04-close-oracle.txt](docs/evidence/M3.1/04-close-oracle.txt) |
 | The hourly and daily paths agree | 0 of 2,416 groups differ | [05-daily.txt](docs/evidence/M3.1/05-daily.txt) |
 | Data quality | 18 of 19 checks pass; `landing_orphans` warns on 52 files left by the crash drills | [06-checks.txt](docs/evidence/M3.1/06-checks.txt), [10-after-drills.txt](docs/evidence/M3.1/10-after-drills.txt) |
-| Service levels | 5 of 5 pass: freshness p95 232 s, Grafana panels p95 81 ms, 0 duplicate spans, invoice difference 0% | [09-slo.txt](docs/evidence/M3.1/09-slo.txt) |
-| Failure drills | 5 of 5 pass | [07b-drills-fixed.txt](docs/evidence/M3.1/07b-drills-fixed.txt) |
+| Service levels | 5 of 5 pass: freshness p95 232 s, Grafana panel queries p95 81 ms (SQL only, render time not included), 0 duplicate spans, invoice difference 0% | [09-slo.txt](docs/evidence/M3.1/09-slo.txt) |
+| Failure drills | 5 of 5 pass | [07b-drills-fixed.txt](docs/evidence/M3.1/07b-drills-fixed.txt), [07c-rmq-restart.txt](docs/evidence/M3.1/07c-rmq-restart.txt) |
 | The judge does not reach the human-agreement target (a miss) | Cohen's kappa 0.306, 0.190 and 0.374 against a target of 0.7 | [calibration.md](docs/evidence/M1.10/calibration.md) |
 | The gate is closed by design | No item is gated. A planted bad prompt moves `answers_request` by -0.141. A no-change prompt moves it by 0.000 | [08-gate.txt](docs/evidence/M3.1/08-gate.txt) |
-| Live agent cost | $0.0377 for 150 traces | [00-summary.md](docs/evidence/M3.1/00-summary.md) |
+| Live agent cost | $0.0377 for 150 traces | [03-assistant.txt](docs/evidence/M3.1/03-assistant.txt) |
 | A fresh gate run is too expensive | $18.62 against a $15 guard (a miss) | [09-slo.txt](docs/evidence/M3.1/09-slo.txt) |
 
 ## Architecture
@@ -45,7 +45,7 @@ the span path in blue.
 |---|---|---|
 | Replayer (`src/traffic`) | Sends WildChat-1M turns as GenAI spans. It keeps the original event time. | Python 3.12 |
 | Live agent (`src/assistant`) | Makes real Claude calls and exports a span for each call. | Claude Haiku 5.5 |
-| OpenTelemetry Collector | Masks email addresses and phone numbers. Batches 128 spans. Publishes to RabbitMQ. | contrib 0.167.0 |
+| OpenTelemetry Collector | Masks email addresses and phone numbers. Batches up to 128 spans (1 s timeout). Publishes to RabbitMQ. | contrib 0.167.0 |
 | RabbitMQ | Keeps the spans on the stream `otlp_spans` for 7 days. | 4.4.1 |
 | `lander` | Reads the stream. Writes hourly span Parquet files and a restricted payload store. | Python 3.12 |
 | Parquet lake | Holds the span files. It is the source of truth for every mart. | pyarrow 17 or newer |
@@ -53,8 +53,8 @@ the span path in blue.
 | Postgres | Holds the schemas `mart`, `ops`, `ref` and `eval`. | 17.12 |
 | Spark `daily` | Reads one day of span files. Writes the gold `llm_calls` Parquet. | 4.3.0 |
 | `evals` | Samples a dataset, runs the judge, calibrates it, and runs the gate. | Claude Sonnet 5.5 |
-| `dqkit` and `monitor` | Run data quality checks. Raise alerts every 60 s. | in `src/` |
-| Grafana | Reads the marts. It never writes. | OSS 12.3.1 |
+| `dqkit` and `monitor` | `dqkit` runs the data quality checks on demand (`make dq`). `monitor` checks the pipeline every 60 s and raises alerts. | in `src/` |
+| Grafana | Reads the `mart` and `eval` schemas and `ops.alert` as `ltw_reader`. It never writes. | OSS 12.3.1 |
 
 ## How a span moves
 
@@ -70,7 +70,9 @@ Postgres holds no raw span row. The span rows come from the Parquet file that th
 **1. The span rows.** Query `ops.landing_file` for `file_id` 1719 to find the file. The file is in
 `spans/source=traffic/event_date=2024-02-17/hour=03/` and has the offsets 682 to 708 in its name.
 The trace has two spans, both at stream offset 702. These fields come from that file. The prompt
-and answer text is not in a span row. The lander writes it to the restricted payload store.
+and answer text is never in a span row. When payload sampling keeps a span, the lander writes
+its text to the restricted payload store. For this trace `payload_kept` is `False`, so the text
+is not stored.
 
 ```text
 name            chat gpt-3.5-turbo-0613      name            chat_turn
@@ -174,8 +176,9 @@ passes 5 of 5 ([07b-drills-fixed.txt](docs/evidence/M3.1/07b-drills-fixed.txt)).
 Two paths build cost: the modeler for each hour and Spark for each day. Two code bases can drift
 apart. Both paths call one pure function, `telemetry.trace.build`. It removes duplicate spans,
 finds the root, counts only leaf calls, and applies the price at call start. Two checks compare
-the results. `hourly_vs_daily` found 0 differing groups of 2,416
-([05-daily.txt](docs/evidence/M3.1/05-daily.txt)). A separate recompute, `oracle/invoice.py`,
+the results. A parity query found 0 differing groups of 2,416
+([05-daily.txt](docs/evidence/M3.1/05-daily.txt)), and the `hourly_vs_daily` check passes
+([10-after-drills.txt](docs/evidence/M3.1/10-after-drills.txt)). A separate recompute, `oracle/invoice.py`,
 imports nothing from `src/`. It matches $3,206.6387085 with a difference of 0 for every model
 ([04-close-oracle.txt](docs/evidence/M3.1/04-close-oracle.txt)).
 
@@ -183,9 +186,9 @@ imports nothing from `src/`. It matches $3,206.6387085 with a difference of 0 fo
 
 ![The eval loop](docs/figures/eval-loop.png)
 
-The eval loop freezes a dataset version, runs two prompt versions over it, and scores each answer
-with a Claude Sonnet 5.5 judge on three binary items: `answers_request`, `correct` and `coherent`.
-The target was set before any run: Cohen's kappa of 0.7 or more against human labels. The human
+The eval loop freezes a dataset version and runs two prompt versions over it. A Claude Sonnet 5.5
+judge scores each answer on three binary items: `answers_request`, `correct` and `coherent`. The
+target came before any run: Cohen's kappa of 0.7 or more against human labels. The human
 label is a HelpSteer2 attribute of 3 or more. Each label set holds 300 rows.
 
 | Judge and rubric | Label set | `answers_request` | `correct` | `coherent` |
@@ -196,9 +199,9 @@ label is a HelpSteer2 attribute of 3 or more. Each label set holds 300 rows.
 The brackets are 95% bootstrap intervals. Source: [calibration.md](docs/evidence/M1.10/calibration.md).
 Five calibration runs on three label sets gave kappa from 0.141 to 0.384. No run reached 0.7.
 
-**Gate rule (D-010).** The gate gates only items with kappa of 0.7 or more under the judge
-fingerprint. For each gated item, `delta` is the pass rate of the new prompt minus the pass rate
-of the old prompt, with a paired bootstrap interval. The gate fails if a gated item has a
+**Gate rule.** The gate gates only items with kappa of 0.7 or more under the judge
+fingerprint. For each gated item, `delta` is the new prompt's pass rate minus the old prompt's
+pass rate. A paired bootstrap gives its 95% interval. The gate fails if a gated item has a
 `ci_high` below 0 and a `delta` of -0.03 or less. The gate also fails if no item is gated.
 Because no item reaches 0.7, no item is gated and the gate fails closed. The runs below use the
 `--informational` flag, which still judges and reports the deltas.
@@ -215,15 +218,15 @@ Both runs exit 1 with the verdict `fail (no gated item)`. The planted prompt is 
 a clear signal on `answers_request`, and the no-change control stays at 0.000 there.
 
 The no-change control has a false positive on `correct`: delta -0.032 with the interval below 0.
-The D-010 rule would fail it if `correct` were gated. The bootstrap resamples items only. It
+The gate rule would fail it if `correct` were gated. The bootstrap resamples items only. It
 does not cover the variance of answer generation. This is the reason that `correct` stays
 ungated, and the reason that kappa 0.190 is not good enough.
 
 ## Failure drills
 
 Each drill injects one fault, then checks the result against the clean run. All five pass on the
-fixed harness. The first run found four defects in the drill code, not in the pipeline. They are
-fixed, and the four drills were run again. The first run is in
+fixed harness. The first run found four defects in the drill code and one in the pipeline: the
+monitor stopped when Postgres went down. All five are fixed, and the rerun passes. The first run is in
 [07-drills.txt](docs/evidence/M3.1/07-drills.txt). The rerun is in
 [07b-drills-fixed.txt](docs/evidence/M3.1/07b-drills-fixed.txt).
 
@@ -232,7 +235,7 @@ fixed, and the four drills were run again. The first run is in
 | Late child span | Exports the second call of a 2-call trace after the trace closed | `revision` 2, both calls priced, `late_spans` 1, 2 calls in `cost_hourly` | PASS 5/5 |
 | Mid-month price change | Adds a drill price from the 15th, reprices February, then undoes it | Days before the 15th unchanged, days from the 15th at the drill rate, undo restores, `drill_priced` 0 | PASS 5/5 |
 | Postgres down | Stops `ltw-postgres` during a day replay | Trace count 4,517 equals `turns_sent`, 0 spans dropped, stream backlog 0 | PASS 5/5 |
-| Lander crash | Kills the lander with `kill -9` during a file write | Trace count 5,108 equals `turns_sent`, cost $155.1031915 equals the clean run, `landing_orphans` lists the 26 unmanifested files | PASS 8/8 |
+| Lander crash | Kills the lander with `kill -9` during a file write | Trace count 5,108 equals `turns_sent`, cost $155.1031915 equals the clean run, `landing_orphans` lists all 26 unmanifested span files (7 from this kill, 19 from the earlier `pg_down` runs) | PASS 8/8 |
 | RabbitMQ restart | Restarts `ltw-rabbitmq` during a day replay | Trace count 4,363 equals `turns_sent`, 0 spans dropped, stream backlog 0 | PASS 5/5 |
 
 The drill code is in `scripts/drills/`. The `make drill` command in [Run it](#run-it) starts one.
@@ -243,19 +246,19 @@ The drill code is in `scripts/drills/`. The `make drill` command in [Run it](#ru
 |---|---|---|
 | The gate costs too much | A fresh gate run costs $18.62 (baseline $7.90, candidate $10.71). The guard is $15. Each item carries the whole conversation: 5,812 input tokens on average against 450 planned. The judge is about 90% of the cost. | [09-slo.txt](docs/evidence/M3.1/09-slo.txt), [00-summary.md](docs/evidence/M3.1/00-summary.md) |
 | The no-change control fails on `correct` | `correct` moved by -0.032 with no prompt change. The item stays ungated. | [gate-noop.json](docs/evidence/M3.1/gate-noop.json) |
-| Some separators are not masked | The Collector (RE2) and the lander (Python) now use the same digit class (`\p{Nd}`) and the same separators (ASCII space, tab, newline, `.`, `-` and Unicode space separators `\p{Zs}`). A phone number split by a line separator (U+2028) passes both. | [fix-writepath-r2.txt](docs/evidence/M3.1/fix-writepath-r2.txt) |
-| One very large span is refused | The producer splits each export below 8 MiB of content. A single span with more than 20 MiB of content still goes alone, and the Collector refuses it. February 2024 held none. | [fix-writepath-r2.txt](docs/evidence/M3.1/fix-writepath-r2.txt) |
-| Landing orphans after crashes | A killed lander leaves files that are not in the manifest. The crash drills left 26 span files and 26 payload files on 2024-03-06, 2024-03-10 and 2024-03-11. `make dq` warns. February has none. | [00-summary.md](docs/evidence/M3.1/00-summary.md) |
-| The batch processor is deprecated | Collector 0.167.0 marks the `batch` processor as deprecated. This project still uses it. The replacement, `queue_batch`, is beta. | [otel-collector.md](docs/sources/otel-collector.md) |
+| The phone pattern misses one separator | The Collector (RE2) and the lander (Python) share the digit class `\p{Nd}` and the separators `[\t\n\f\r\p{Zs}.-]` plus escaped `\n`, `\r` and `\t`. A phone number split by a line separator (U+2028) passes both. | [fix-writepath-r2.txt](docs/evidence/M3.1/fix-writepath-r2.txt) |
+| One very large span is refused | The producer splits each export at 8 MiB of string attributes. A single span above the Collector's 20 MiB request limit still goes alone, and the Collector refuses it. The largest February 2024 content was 622,562 bytes. | [fix-writepath-r2.txt](docs/evidence/M3.1/fix-writepath-r2.txt), [design.md](docs/design.md) |
+| Landing orphans after crashes | A killed lander, or a Postgres outage before the commit, leaves files that are not in the manifest. The `pg_down` and `lander_crash` drills left 26 span files and 26 payload files on 2024-03-06, 2024-03-10 and 2024-03-11. `make dq` warns. February has none. | [00-summary.md](docs/evidence/M3.1/00-summary.md) |
+| The batch processor is deprecated | Collector 0.167.0 marks the `batch` processor as deprecated. This project still uses it. The replacement, `queue_batch`, is beta for traces. | [batch processor README v0.167.0](https://github.com/open-telemetry/opentelemetry-collector/blob/v0.167.0/processor/batchprocessor/README.md), [queue_batch README](https://github.com/open-telemetry/opentelemetry-collector/blob/v0.167.0/processor/queuebatchprocessor/README.md) |
 
 ## Run it
 
-**Prerequisites.** You need Docker with Compose v2, GNU make, [uv](https://docs.astral.sh/uv/),
+**Prerequisites.** You need Docker with Compose v2, GNU make, curl, [uv](https://docs.astral.sh/uv/),
 git and Python 3.12 or newer. The live agent and the
 evals need an Anthropic API key. The replay does not.
 
 **Data.** Run `make data`. It downloads the two public datasets from Hugging Face (about 3.3 GB)
-into `data/raw/`. A file that is already there with the correct size is kept. The replay reads
+into `data/raw/`. It keeps a file that already has the remote size. The replay reads
 this layout:
 
 ```text
@@ -305,7 +308,8 @@ PG_DSN=postgresql://ltw_app:<LTW_APP_PASSWORD>@127.0.0.1:55432/ltw \
 
 ```bash
 PG_DSN=postgresql://ltw_app:<LTW_APP_PASSWORD>@127.0.0.1:55432/ltw \
-  LTW_LAKE=$PWD/data/lake LTW_PAYLOADS=$PWD/data/payloads LTW_DATA=$PWD/data make dq
+  LTW_LAKE=$PWD/data/lake LTW_PAYLOADS=$PWD/data/payloads LTW_DATA=$PWD/data \
+  LTW_EVALS=$PWD/data/evals make dq
 ```
 
 **Run a failure drill.** The replay drills need a reset stack: the day must hold 0 traces first.
@@ -316,17 +320,19 @@ make drill NAME=late_child
 make drill NAME=pg_down ARGS='--day 2024-03-10'
 ```
 
-**Run the gate.** This calls the Claude API and costs money: $18.62 for the run in
-[08-gate.txt](docs/evidence/M3.1/08-gate.txt). It needs `ANTHROPIC_API_KEY`, `PG_DSN` and
-`LTW_EVALS`. Freeze a dataset version once, then run the gate.
+**Run the gate.** This calls the Claude API and costs money: $18.62 for a fresh two-prompt run
+([08-gate.txt](docs/evidence/M3.1/08-gate.txt)). It needs `ANTHROPIC_API_KEY`, `PG_DSN`,
+`LTW_EVALS` and `LTW_PAYLOADS`. Freeze a dataset version once. Record the judge calibration
+once. Then run the gate.
 
 ```bash
-export LTW_EVALS=$PWD/data/evals
+export LTW_EVALS=$PWD/data/evals LTW_PAYLOADS=$PWD/data/payloads
 uv run python -m evals freeze --dataset wildchat-en \
   --start 2024-02-01T00:00:00Z --end 2024-03-01T00:00:00Z
+uv run python -m evals record docs/evidence/M1.10/calibration-hs2-val-300-s3-r3.json
 uv run python -m evals gate --dataset wildchat-en --version 1 \
   --baseline-prompt assistant-v1 --candidate-prompt assistant-v2-planted \
-  --rubric r3 --label-set hs2-val-300-s3 --budget 12.40 --informational \
+  --rubric r3 --label-set hs2-val-300-s3 --budget 20 --informational \
   --out gate-planted.json
 ```
 
@@ -345,7 +351,7 @@ to a replayed day, for example 2024-02-17.
 | Model prices | `ref.price`: Anthropic ([pricing page](https://platform.claude.com/docs/en/about-claude/pricing#model-pricing)) and OpenAI ([function calling update](https://openai.com/index/function-calling-and-other-api-updates/), [DevDay](https://openai.com/index/new-models-and-developer-products-announced-at-devday/), [embedding update](https://openai.com/index/new-embedding-models-and-api-updates/)) | Public price lists; each row keeps its source URL and date |
 
 Credit: AI2 for WildChat and NVIDIA for HelpSteer2. WildChat moved from the AI2 ImpACT licence to
-ODC-BY in June 2024. The ODC-BY attribution terms were not fetched, so check them before you
+ODC-BY in June 2024. Read the ODC-BY attribution terms before you
 redistribute data. Prompt and answer text goes only to the restricted payload store, never to
 Postgres, and it is not in this repository. Source cards: [datasets.md](docs/sources/datasets.md),
 [openai-prices.md](docs/sources/openai-prices.md).
